@@ -17,7 +17,7 @@
 
 ### 이름
 
-**Apis** (Agentic Programming Integrated System). apis는 라틴어로 꿀벌이다. 표기는 Apis로 쓰고, 약자 풀이는 README에 둔다.
+**Apis** (Agentic Programming Integrated System). apis는 라틴어로 꿀벌이다. "에이피스"로 읽는다. 표기는 Apis로 쓰고, 약자 풀이는 README에 둔다.
 
 소개 문구는 "One hive for every project."다.
 

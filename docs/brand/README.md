@@ -16,13 +16,13 @@
 
 ## 규칙
 
-- 워드마크는 18px 아래로 쓰지 않는다. 그 아래에서는 마크만 쓴다.
+- 워드마크는 18px 이상에서 쓴다. 그보다 작은 자리에는 마크만 쓴다.
 - 글로 이름을 적을 때는 `Apis`로 쓰고, 처음 나오는 곳에 발음 "에이피스(AY-pis)"를 함께 적는다.
 - 앱 안에서는 가운데 셀과 둘레 여섯 면이 에이전트 상태를 나타낸다. `docs/product-plan.md`의 결정 사항을 본다.
 
 ## 서체
 
-Marcellus는 Astigmatic(Brian J. Bonislawsky)의 서체이고 SIL Open Font License 1.1로 배포된다. 이 폴더에는 서체 파일이 없고, 네 글자의 윤곽선만 SVG에 들어 있다.
+Marcellus는 Astigmatic(Brian J. Bonislawsky)의 서체이고 SIL Open Font License 1.1로 배포된다. SVG에는 네 글자의 윤곽선이 들어 있다. 서체 파일은 design 레포 `works/2026-11-apis-logo/originals/marcellus/`에 둔다.
 
 ## 원본
 
