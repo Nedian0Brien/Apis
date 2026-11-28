@@ -17,13 +17,14 @@ date: 2026-11-28
 | `apple/project.yml` | xcodegen 프로젝트 정의 |
 | `apple/.gitignore` | 생성된 프로젝트와 빌드 폴더 제외 |
 | `apple/README.md` | 만드는 법과 실행 인자 |
-| `apple/Prototype/ApisPrototypeApp.swift` | 앱 진입점, 창, 실행 인자 읽기 |
+| `apple/Prototype/ApisPrototypeApp.swift` | 앱 진입점, 창, 메뉴, 창 없이 화면을 PNG로 쓰는 `-snapshot` |
 | `apple/Prototype/ZoomModel.swift` | 확대 값과 선택 상태 |
 | `apple/Prototype/SampleData.swift` | 예시 티켓과 턴 |
 | `apple/Prototype/ZoomScreen.swift` | 조작과 층 겹치기, 단계 표시 |
 | `apple/Prototype/KanbanLayer.swift` | 칸반과 티켓 카드 |
 | `apple/Prototype/ChatLayer.swift` | 채팅 틀과 턴 목록의 보간 |
 | `apple/Prototype/ApisMark.swift` | 로고 마크 그리기와 움직임 |
+| `apple/Prototype/Theme.swift` | 색과 보간 함수 |
 
 ## 작업 순서
 
@@ -38,12 +39,14 @@ date: 2026-11-28
 
 4단계. 요약, 상세, 도구 기록의 높이를 재는 것과 그리는 것이 서로를 다시 부르면 화면이 떨리거나 멈춘다. 높이는 숨긴 사본에서 한 번 재어 모델에 넣고, 그리는 쪽은 그 값만 읽는다. 풀리지 않으면 높이를 글자 수로 어림한 고정값으로 물러난다.
 
+구현하며 바뀐 점: 높이는 숨긴 사본 대신 `NSString.boundingRect`로 그리기 전에 잰다. 확대 값의 스프링은 SwiftUI 애니메이션 대신 모델이 직접 계산해, 중간 값에서도 같은 식으로 그려지게 했다. 요약과 상세는 같은 줄에서 겹쳐 보이지 않도록 요약이 먼저 사라지고 상세가 위에서부터 펼쳐진다.
+
 ## 검증
 
 ```
 cd apple && xcodegen generate
 xcodebuild -project ApisPrototype.xcodeproj -scheme ApisPrototype -destination 'platform=macOS' -derivedDataPath build build
-open build/Build/Products/Debug/ApisPrototype.app --args -zoom 1.5
+build/Build/Products/Debug/ApisPrototype.app/Contents/MacOS/ApisPrototype -zoom 1.5 -snapshot /tmp/z1.5.png
 ```
 
 확인할 화면: 확대 값 0, 0.5, 1, 1.5, 2, 2.5, 3. 조작 경로: 칸반에서 티켓 고르기 → 핀치로 끝까지 확대 → 끝까지 축소.

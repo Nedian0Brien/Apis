@@ -1,0 +1,107 @@
+import SwiftUI
+
+/// 칸반 층과 채팅 층을 겹쳐 그리고, 핀치와 단계 표시로 확대 값을 바꾼다.
+struct ZoomScreen: View {
+    let model: ZoomModel
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let zoom = model.zoom
+            let grow = smooth(zoom)
+            let ticket = model.ticket
+            let metrics = KanbanMetrics(size: size)
+            let place = model.position(of: ticket)
+            let card = metrics.cardFrame(column: place.column, row: place.row)
+            // 칸반은 고른 티켓의 왼쪽 위에 붙은 채로, 티켓이 커지는 만큼 함께 커지며 물러난다.
+            let scale = lerp(card.width, size.width, grow) / card.width
+            let originX = lerp(card.minX, 0, grow) - scale * card.minX
+            let originY = lerp(card.minY, 0, grow) - scale * card.minY
+
+            ZStack(alignment: .topLeading) {
+                Theme.background
+
+                KanbanLayer(model: model, size: size)
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .offset(x: originX, y: originY)
+                    .opacity(1 - smooth(grow * 1.7))
+                    .blur(radius: 10 * grow)
+                    .allowsHitTesting(zoom < 0.5)
+
+                ChatLayer(model: model, zoom: zoom, size: size)
+
+                VStack(spacing: 12) {
+                    PromptBar()
+                    LevelBar(model: model, zoom: zoom)
+                }
+                .frame(width: size.width)
+                .offset(y: size.height - 118)
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .clipped()
+            .contentShape(Rectangle())
+            .gesture(
+                MagnifyGesture()
+                    .onChanged { value in model.pinchChanged(value.magnification) }
+                    .onEnded { _ in model.pinchEnded() }
+            )
+        }
+        .ignoresSafeArea()
+        .background(Theme.background)
+    }
+}
+
+/// 말로 시키는 입력창의 자리. 이 프로토타입에서는 동작하지 않는다.
+struct PromptBar: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "mic")
+            Text("무엇을 시킬까요")
+            Spacer()
+            Text("프로토타입에서는 입력이 동작하지 않습니다")
+                .font(.system(size: 11.5))
+        }
+        .font(.system(size: 14))
+        .foregroundStyle(Theme.muted)
+        .padding(.horizontal, 16)
+        .frame(width: 620, height: 44)
+        .background(Color(hex: 0x121316), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
+        .opacity(0.6)
+        .accessibilityLabel("입력창, 사용할 수 없음")
+    }
+}
+
+/// 지금 단계를 보여 주고, 누르면 그 단계로 간다.
+struct LevelBar: View {
+    let model: ZoomModel
+    let zoom: Double
+    private let names = ["칸반", "요약본", "상세 메시지", "도구 사용 기록"]
+
+    var body: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 2) {
+                ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                    let near = 1 - min(1, abs(zoom - Double(index)))
+                    Button { model.snap(to: Double(index)) } label: {
+                        Text(name)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Theme.text.opacity(0.45 + 0.55 * near))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.10 * near), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(4)
+            .background(Color(hex: 0x121316), in: Capsule())
+            .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+
+            Text("예시 데이터 · 칸반의 열 구성은 가정")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.muted)
+        }
+    }
+}

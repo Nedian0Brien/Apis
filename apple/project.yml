@@ -1,0 +1,35 @@
+name: ApisPrototype
+options:
+  bundleIdPrefix: kr.ai.projects
+  deploymentTarget:
+    macOS: "27.0"
+  developmentLanguage: ko
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+
+targets:
+  ApisPrototype:
+    type: application
+    platform: macOS
+    sources:
+      - path: Prototype
+        type: syncedFolder
+        excludes: ["Info.plist"]
+    info:
+      path: Prototype/Info.plist
+      properties:
+        CFBundleDisplayName: Apis Prototype
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSHighResolutionCapable: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: kr.ai.projects.apis.prototype
+        ENABLE_PREVIEWS: YES
+        ENABLE_HARDENED_RUNTIME: NO
