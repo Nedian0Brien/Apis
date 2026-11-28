@@ -28,6 +28,7 @@ struct ApisPrototypeApp: App {
             ZoomScreen(model: model)
                 .frame(minWidth: 1000, minHeight: 660)
                 .preferredColorScheme(.dark)
+                .onAppear { WheelInput.shared.attach(model) }
         }
         .defaultSize(width: 1240, height: 800)
         .windowStyle(.hiddenTitleBar)

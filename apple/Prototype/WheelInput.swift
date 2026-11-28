@@ -1,0 +1,64 @@
+import AppKit
+
+/// ⌘를 누른 채 굴린 휠을 확대 값으로 바꾼다. ⌘ 없이 굴린 휠은 건드리지 않는다.
+@MainActor
+final class WheelInput {
+    static let shared = WheelInput()
+    private var monitor: Any?
+    private weak var model: ZoomModel?
+
+    /// 정밀 스크롤(트랙패드, Magic Mouse)에서 한 단계에 해당하는 거리.
+    private static let pointsPerLevel = 160.0
+    /// 눈금이 있는 휠의 한 눈금에 해당하는 확대 값.
+    private static let levelPerNotch = 0.3
+
+    func attach(_ model: ZoomModel) {
+        self.model = model
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            let command = event.modifierFlags.contains(.command)
+            let momentum = !event.momentumPhase.isEmpty
+            let ended = event.phase.contains(.ended) || event.phase.contains(.cancelled)
+            let precise = event.hasPreciseScrollingDeltas
+            // 시스템의 스크롤 방향 설정과 상관없이, 휠을 앞으로 굴리거나 손가락을 위로 밀면 확대다.
+            let forward = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+            var point = CGPoint.zero
+            var size = CGSize.zero
+            if let view = event.window?.contentView {
+                size = view.bounds.size
+                point = CGPoint(x: event.locationInWindow.x, y: size.height - event.locationInWindow.y)
+            }
+            let consumed = MainActor.assumeIsolated {
+                WheelInput.shared.handle(
+                    command: command, momentum: momentum, ended: ended, precise: precise,
+                    forward: forward, point: point, size: size
+                )
+            }
+            return consumed ? nil : event
+        }
+    }
+
+    private func handle(
+        command: Bool, momentum: Bool, ended: Bool, precise: Bool,
+        forward: Double, point: CGPoint, size: CGSize
+    ) -> Bool {
+        guard let model else { return false }
+        guard command else {
+            model.wheelEnded()
+            return false
+        }
+        // 손을 뗀 뒤 이어지는 관성 스크롤은 확대에 쓰지 않는다.
+        if momentum { return true }
+        if forward != 0, size.width > 0 {
+            if precise {
+                model.wheelChanged(by: forward / Self.pointsPerLevel, eased: false, at: point, in: size)
+            } else {
+                let notches = min(3, max(1, abs(forward)))
+                let delta = (forward > 0 ? 1 : -1) * notches * Self.levelPerNotch
+                model.wheelChanged(by: delta, eased: true, at: point, in: size)
+            }
+        }
+        if ended { model.wheelEnded() }
+        return true
+    }
+}

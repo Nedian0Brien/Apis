@@ -19,6 +19,7 @@ date: 2026-11-28
 | `apple/README.md` | 만드는 법과 실행 인자 |
 | `apple/Prototype/ApisPrototypeApp.swift` | 앱 진입점, 창, 메뉴, 창 없이 화면을 PNG로 쓰는 `-snapshot` |
 | `apple/Prototype/ZoomModel.swift` | 확대 값과 선택 상태 |
+| `apple/Prototype/WheelInput.swift` | ⌘ + 휠을 확대 값으로 바꾸기 |
 | `apple/Prototype/SampleData.swift` | 예시 티켓과 턴 |
 | `apple/Prototype/ZoomScreen.swift` | 조작과 층 겹치기, 단계 표시 |
 | `apple/Prototype/KanbanLayer.swift` | 칸반과 티켓 카드 |
@@ -40,6 +41,8 @@ date: 2026-11-28
 4단계. 요약, 상세, 도구 기록의 높이를 재는 것과 그리는 것이 서로를 다시 부르면 화면이 떨리거나 멈춘다. 높이는 숨긴 사본에서 한 번 재어 모델에 넣고, 그리는 쪽은 그 값만 읽는다. 풀리지 않으면 높이를 글자 수로 어림한 고정값으로 물러난다.
 
 구현하며 바뀐 점: 높이는 숨긴 사본 대신 `NSString.boundingRect`로 그리기 전에 잰다. 확대 값의 스프링은 SwiftUI 애니메이션 대신 모델이 직접 계산해, 중간 값에서도 같은 식으로 그려지게 했다. 요약과 상세는 같은 줄에서 겹쳐 보이지 않도록 요약이 먼저 사라지고 상세가 위에서부터 펼쳐진다.
+
+마우스 조작을 더했다(2026-11-28). ⌘ + 휠과 턴 더블클릭이다. 포인터 아래의 티켓과 턴은 화면에서 재지 않고 `KanbanMetrics`와 `TurnLayout`의 식으로 찾는다. 고른 턴이 바뀔 때 목록이 튀지 않도록 직전 턴과 새 턴의 자리 사이를 0.32초 동안 잇는다. 확대 값의 스프링은 목표가 바뀌어도 속도를 이어받는다.
 
 ## 검증
 

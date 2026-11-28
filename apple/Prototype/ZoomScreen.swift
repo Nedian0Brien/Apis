@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 칸반 층과 채팅 층을 겹쳐 그리고, 핀치와 단계 표시로 확대 값을 바꾼다.
+/// 칸반 층과 채팅 층을 겹쳐 그리고, 핀치와 단계 표시로 확대 값을 바꾼다. ⌘ + 휠은 `WheelInput`이 받는다.
 struct ZoomScreen: View {
     let model: ZoomModel
 
@@ -42,7 +42,7 @@ struct ZoomScreen: View {
             .contentShape(Rectangle())
             .gesture(
                 MagnifyGesture()
-                    .onChanged { value in model.pinchChanged(value.magnification) }
+                    .onChanged { value in model.pinchChanged(value.magnification, at: value.startLocation, in: size) }
                     .onEnded { _ in model.pinchEnded() }
             )
         }

@@ -67,6 +67,45 @@ enum TurnLayout {
     }
 }
 
+/// 티켓이 창을 채웠을 때의 자리 치수. 그리는 쪽과 포인터 아래의 턴을 찾는 쪽이 같은 값을 쓴다.
+enum ChatMetrics {
+    static let pad = 44.0
+    static let topPad = 52.0
+    static let markSize = 46.0
+    static let titleBlock = 50.0
+    static let headerGap = 30.0
+    /// 목록 아래에 입력창과 단계 표시를 위해 비워 두는 높이.
+    static let bottomReserve = 150.0
+    static var headerBottom: Double { topPad + max(markSize, titleBlock) + headerGap }
+    static func contentWidth(_ size: CGSize) -> Double { min(size.width - 2 * pad, 780.0) }
+}
+
+extension TurnLayout {
+    /// 고른 턴의 위쪽 끝을 요약본일 때의 높이에 붙들어 두려고 목록 전체를 옮기는 거리.
+    static func shift(frames: [TurnFrame], rest: [TurnFrame], focusID: String, previousID: String, blend: Double) -> Double {
+        guard !frames.isEmpty else { return 0 }
+        let focus = frames.firstIndex { $0.turn.id == focusID } ?? frames.count - 1
+        let from = frames.firstIndex { $0.turn.id == previousID } ?? focus
+        return lerp(rest[from].top - frames[from].top, rest[focus].top - frames[focus].top, smooth(blend))
+    }
+
+    /// 창 안의 한 점 아래에 있는 턴. 티켓이 창을 채운 상태(확대 값 1 이상)를 기준으로 한다.
+    static func turn(
+        at point: CGPoint, in size: CGSize, turns: [Turn], zoom: Double,
+        focusID: String, previousID: String, blend: Double
+    ) -> String? {
+        let width = ChatMetrics.contentWidth(size)
+        let listTop = ChatMetrics.headerBottom
+        let listBottom = size.height - ChatMetrics.bottomReserve
+        guard point.x >= ChatMetrics.pad, point.x <= ChatMetrics.pad + width,
+              point.y >= listTop, point.y <= listBottom else { return nil }
+        let now = Self.frames(turns, width: width, detail: smooth(zoom - 1), tools: smooth(zoom - 2))
+        let rest = Self.frames(turns, width: width, detail: 0, tools: 0)
+        let y = point.y - listTop - shift(frames: now, rest: rest, focusID: focusID, previousID: previousID, blend: blend)
+        return now.first { y >= $0.top - turnGap / 2 && y < $0.bottom + turnGap / 2 }?.turn.id
+    }
+}
+
 /// 고른 티켓의 틀. 확대 값 0에서는 칸반의 티켓과 같은 자리, 같은 모습이고 1에서 창을 채운다.
 struct ChatLayer: View {
     let model: ZoomModel
@@ -85,14 +124,14 @@ struct ChatLayer: View {
             x: lerp(card.minX, 0, grow), y: lerp(card.minY, 0, grow),
             width: lerp(card.width, size.width, grow), height: lerp(card.height, size.height, grow)
         )
-        let pad = lerp(14, 44, grow)
-        let topPad = lerp(14, 52, grow)
-        let markSize = lerp(28, 46, grow)
+        let pad = lerp(14, ChatMetrics.pad, grow)
+        let topPad = lerp(14, ChatMetrics.topPad, grow)
+        let markSize = lerp(28, ChatMetrics.markSize, grow)
         let radius = lerp(14, 0, grow)
-        let titleBlock = lerp(35.5, 50, grow)
+        let titleBlock = lerp(35.5, ChatMetrics.titleBlock, grow)
         let headerHeight = max(markSize, titleBlock)
-        let headerBottom = topPad + headerHeight + lerp(12, 30, grow)
-        let contentWidth = min(size.width - 88, 780.0)
+        let headerBottom = topPad + headerHeight + lerp(12, ChatMetrics.headerGap, grow)
+        let contentWidth = ChatMetrics.contentWidth(size)
 
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: radius).fill(Theme.card)
@@ -124,8 +163,8 @@ struct ChatLayer: View {
                 .offset(x: pad, y: topPad + headerHeight + 12)
                 .opacity(1 - smooth(grow * 3))
 
-            TurnList(model: model, ticket: ticket, width: contentWidth, height: max(0, size.height - headerBottom - 150), detail: detail, tools: tools)
-                .frame(width: contentWidth, height: max(0, size.height - headerBottom - 150), alignment: .topLeading)
+            TurnList(model: model, ticket: ticket, width: contentWidth, height: max(0, size.height - headerBottom - ChatMetrics.bottomReserve), detail: detail, tools: tools)
+                .frame(width: contentWidth, height: max(0, size.height - headerBottom - ChatMetrics.bottomReserve), alignment: .topLeading)
                 .offset(x: pad, y: headerBottom)
                 .opacity(smooth((grow - 0.45) / 0.55))
         }
@@ -150,7 +189,9 @@ struct TurnList: View {
         let frames = TurnLayout.frames(ticket.turns, width: width, detail: detail, tools: tools)
         let rest = TurnLayout.frames(ticket.turns, width: width, detail: 0, tools: 0)
         let focus = frames.firstIndex { $0.turn.id == model.turnID } ?? max(0, frames.count - 1)
-        let shift = frames.isEmpty ? 0 : rest[focus].top - frames[focus].top
+        let shift = TurnLayout.shift(
+            frames: frames, rest: rest, focusID: model.turnID, previousID: model.previousTurnID, blend: model.focusBlend
+        )
         let railBottom = frames.last.map { $0.answerTop + 10 } ?? 0
         // 목록이 아래로 넘치면 아래쪽 끝도 흐리게 지운다.
         let overflow = (frames.last?.bottom ?? 0) + shift - height
@@ -167,7 +208,9 @@ struct TurnList: View {
                     isLast: index == frames.count - 1, isFocused: index == focus, state: ticket.state
                 )
                 .offset(y: frame.top)
-                .onTapGesture { model.turnID = frame.turn.id }
+                .onTapGesture { model.focus(turn: frame.turn.id) }
+                // 더블클릭은 첫 클릭의 고르기를 늦추지 않도록 따로 받는다.
+                .simultaneousGesture(TapGesture(count: 2).onEnded { model.enter(turn: frame.turn.id) })
             }
         }
         .frame(width: width, alignment: .topLeading)
