@@ -23,7 +23,9 @@ date: 2026-11-28
 | `apple/Prototype/SampleData.swift` | 예시 티켓과 턴 |
 | `apple/Prototype/ZoomScreen.swift` | 조작과 층 겹치기, 단계 표시 |
 | `apple/Prototype/KanbanLayer.swift` | 칸반과 티켓 카드 |
-| `apple/Prototype/ChatLayer.swift` | 채팅 틀과 턴 목록의 보간 |
+| `apple/Prototype/ChatLayout.swift` | 채팅의 치수와 자리 계산 |
+| `apple/Prototype/ChatLayer.swift` | 채팅 틀과 턴 그리기 |
+| `apple/Prototype/ToolIcon.swift` | 도구 아이콘, 육각형과 원 흔적 |
 | `apple/Prototype/ApisMark.swift` | 로고 마크 그리기와 움직임 |
 | `apple/Prototype/Theme.swift` | 색과 보간 함수 |
 
@@ -43,6 +45,8 @@ date: 2026-11-28
 구현하며 바뀐 점: 높이는 숨긴 사본 대신 `NSString.boundingRect`로 그리기 전에 잰다. 확대 값의 스프링은 SwiftUI 애니메이션 대신 모델이 직접 계산해, 중간 값에서도 같은 식으로 그려지게 했다. 요약과 상세는 같은 줄에서 겹쳐 보이지 않도록 요약이 먼저 사라지고 상세가 위에서부터 펼쳐진다.
 
 마우스 조작을 더했다(2026-11-28). ⌘ + 휠과 턴 더블클릭이다. 포인터 아래의 티켓과 턴은 화면에서 재지 않고 `KanbanMetrics`와 `TurnLayout`의 식으로 찾는다. 고른 턴이 바뀔 때 목록이 튀지 않도록 직전 턴과 새 턴의 자리 사이를 0.32초 동안 잇는다. 확대 값의 스프링은 목표가 바뀌어도 속도를 이어받는다. 클릭은 줄마다 받지 않고 창 전체에서 누른 자리로 받는다. 첫 클릭으로 목록이 움직여도 두 번째 클릭이 처음 누른 턴으로 들어가게 하려는 것이다.
+
+채팅을 다시 짰다(2026-11-28). 턴을 요청, 걸음(메시지와 도구), 요약, 통계로 바꾸고, 자리 계산을 `ChatLayout` 하나로 모았다. 고른 턴을 붙드는 계산과 턴 더블클릭은 없앴고, 턴 클릭은 접기와 펼치기가 되었다. 누른 턴이나 포인터 아래의 턴을 화면의 같은 높이에 붙들어 두는 값 하나로 스크롤을 정한다. 치수는 `chat-motion.html`을 화면 밖에서 렌더링해 `getBoundingClientRect`로 잰 값이다.
 
 ## 검증
 

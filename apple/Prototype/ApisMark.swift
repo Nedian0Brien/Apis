@@ -169,35 +169,3 @@ enum MarkRenderer {
         canvas.fill(cell, with: .linearGradient(coreGradient, startPoint: CGPoint(x: 228, y: 216), endPoint: CGPoint(x: 284, y: 296)))
     }
 }
-
-/// 도구 사용 기록에 붙는 육각형. 안에 도구 아이콘이 든다.
-struct HexChip: View {
-    var symbol: String
-
-    var body: some View {
-        ZStack {
-            HexShape().fill(Color(hex: 0x121316))
-            HexShape().stroke(Color(hex: 0x383b41), lineWidth: 1.5)
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color(hex: 0xc9cdd2))
-        }
-        .frame(width: 28, height: 31)
-    }
-}
-
-struct HexShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let cx = rect.midX, cy = rect.midY
-        let rx = rect.width / 2 / cos(Double.pi / 6)
-        let radius = min(rect.height / 2, rx)
-        for i in 0..<6 {
-            let angle = (-90.0 + 60.0 * Double(i)) * Double.pi / 180
-            let point = CGPoint(x: cx + radius * cos(angle), y: cy + radius * sin(angle))
-            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        path.closeSubpath()
-        return path
-    }
-}

@@ -1,27 +1,39 @@
 import AppKit
 import SwiftUI
 
-/// 확대 값 하나가 화면 전체를 정한다. 0은 칸반, 1은 요약본, 2는 상세 메시지, 3은 도구 사용 기록이다.
+/// 확대 값 하나가 화면 전체의 기준을 정한다. 0은 칸반, 1은 요약본, 2는 상세 메시지, 3은 도구 사용 기록이다.
+/// 채팅 안에서는 턴마다 접고 펼친 상태가 그 기준 위에 얹힌다.
 @MainActor
 @Observable
 final class ZoomModel {
+    /// 목록에서 어느 턴을 화면의 어느 높이에 붙들어 둘지. 접고 펼치거나 확대하는 동안 그 턴이 제자리에 머문다.
+    enum ScrollAnchor {
+        /// 목록의 끝이 보이게 둔다. 티켓에 처음 들어왔을 때의 상태다.
+        case bottom
+        /// 그 턴의 위쪽 끝을 목록 창의 위에서 y만큼 떨어진 곳에 둔다.
+        case turn(id: String, y: Double)
+    }
+
     var zoom: Double = 0
     var ticketID: String
-    var turnID: String
-    /// 고른 턴을 바꾸기 직전의 턴. 목록이 새 자리로 튀지 않고 옮겨 가도록 둘 사이를 잇는다.
-    var previousTurnID: String
-    /// 0이면 직전 턴, 1이면 지금 고른 턴이 제자리에 머문다.
-    var focusBlend: Double = 1
+    /// 턴마다 기준에 더하는 값. +2는 어느 단계에서든 펼침, −2는 어느 단계에서든 접힘, 0은 확대 단계를 따름.
+    var offsets: [String: Double] = [:]
+    var anchor: ScrollAnchor = .bottom
     /// 실행 인자 `-zoom`으로 값을 고정했는지. 고정하면 핀치나 휠을 놓아도 정수 단계로 붙지 않는다.
     var pinned = false
+    /// 실행 인자 `-depth`. 모든 턴을 이 깊이(0 접힘, 1 메시지까지, 2 전부)로 그린다. 화면을 찍어 확인할 때 쓴다.
+    var depthOverride: Double?
 
     let tickets = SampleData.tickets
     @ObservationIgnored private var pinchBase: Double?
     @ObservationIgnored private var animation: Task<Void, Never>?
     @ObservationIgnored private var goal = 0.0
     @ObservationIgnored private var velocity = 0.0
-    @ObservationIgnored private var focusAnimation: Task<Void, Never>?
-    @ObservationIgnored private var lastClick: (turn: String, point: CGPoint, time: ContinuousClock.Instant)?
+    /// 마지막으로 향한 확대 단계. 단계가 바뀌면 턴마다 접고 펼친 것을 기본으로 되돌린다.
+    @ObservationIgnored private var level = 0.0
+    @ObservationIgnored private var offsetGoals: [String: Double] = [:]
+    @ObservationIgnored private var offsetVelocity: [String: Double] = [:]
+    @ObservationIgnored private var offsetAnimation: Task<Void, Never>?
     @ObservationIgnored private var wheelStart: Double?
     @ObservationIgnored private var wheelTarget = 0.0
     @ObservationIgnored private var wheelEased = false
@@ -32,16 +44,20 @@ final class ZoomModel {
         let first = defaults.string(forKey: "ticket").flatMap { id in SampleData.tickets.first { $0.id == id } }
             ?? SampleData.tickets.first { $0.id == "summary-api" }
             ?? SampleData.tickets[0]
-        let turn = defaults.string(forKey: "turn").flatMap { id in first.turns.first { $0.id == id }?.id }
-            ?? first.turns.last?.id ?? ""
         ticketID = first.id
-        turnID = turn
-        previousTurnID = turn
         if defaults.object(forKey: "zoom") != nil {
             zoom = min(3, max(0, defaults.double(forKey: "zoom")))
             pinned = true
         }
+        if defaults.object(forKey: "depth") != nil {
+            depthOverride = min(2, max(0, defaults.double(forKey: "depth")))
+        }
+        if defaults.string(forKey: "scroll") == "top", let id = first.turns.first?.id {
+            anchor = .turn(id: id, y: 0)
+        }
         goal = zoom
+        level = zoom.rounded()
+        resetFolding()
     }
 
     var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets[0] }
@@ -55,6 +71,42 @@ final class ZoomModel {
         return (column, row)
     }
 
+    // MARK: 채팅의 자리
+
+    /// 확대 단계가 정하는 기준 깊이. 요약본에서 0, 상세 메시지에서 1, 도구 사용 기록에서 2다.
+    private var baseDepth: Double { min(2, max(0, zoom - 1)) }
+
+    func depth(of turn: Turn) -> Double {
+        depthOverride ?? min(2, max(0, baseDepth + (offsets[turn.id] ?? 0)))
+    }
+
+    func layout(in size: CGSize) -> ChatLayout {
+        ChatLayout.make(turns: ticket.turns, depths: ticket.turns.map(depth(of:)), width: ChatMetrics.columnWidth(size))
+    }
+
+    /// 붙들어 둔 턴이 제자리에 오도록 하는 스크롤 값. 목록의 끝을 넘지 않는다.
+    func scroll(for layout: ChatLayout, viewport: Double) -> Double {
+        let limit = max(0, layout.height - viewport)
+        switch anchor {
+        case .bottom:
+            return limit
+        case .turn(let id, let y):
+            let top = layout.turns.first { $0.id == id }?.top ?? 0
+            return min(limit, max(0, top - y))
+        }
+    }
+
+    /// 창 안의 한 점(왼쪽 위가 원점) 아래에 있는 턴과, 그 턴의 위쪽 끝이 목록 창에서 놓인 높이.
+    private func turn(at point: CGPoint, in size: CGSize) -> (id: String, y: Double)? {
+        let viewport = ChatMetrics.viewport(size)
+        let local = CGPoint(x: point.x - ChatMetrics.columnX(size), y: point.y - ChatMetrics.headerBottom)
+        guard local.y >= 0, local.y <= viewport else { return nil }
+        let layout = layout(in: size)
+        let scroll = scroll(for: layout, viewport: viewport)
+        guard let box = layout.turn(at: CGPoint(x: local.x, y: local.y + scroll), width: ChatMetrics.columnWidth(size)) else { return nil }
+        return (box.id, box.top - scroll)
+    }
+
     // MARK: 고르기
 
     func open(_ id: String) {
@@ -63,64 +115,33 @@ final class ZoomModel {
     }
 
     private func select(ticket id: String) {
-        guard id != ticketID, let next = tickets.first(where: { $0.id == id }) else { return }
-        focusAnimation?.cancel()
-        ticketID = next.id
-        turnID = next.turns.last?.id ?? ""
-        previousTurnID = turnID
-        focusBlend = 1
+        guard id != ticketID, tickets.contains(where: { $0.id == id }) else { return }
+        ticketID = id
+        resetFolding()
     }
 
-    /// 턴을 고른다. 확대하는 동안 이 턴의 위쪽 끝이 같은 높이에 머문다.
-    func focus(turn id: String) {
-        guard id != turnID, ticket.turns.contains(where: { $0.id == id }) else { return }
-        previousTurnID = turnID
-        turnID = id
-        focusBlend = 0
-        focusAnimation?.cancel()
-        focusAnimation = Task { [weak self] in
-            let start = ContinuousClock.now
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(8))
-                guard let self, !Task.isCancelled else { return }
-                let progress = Self.seconds(ContinuousClock.now - start) / 0.32
-                self.focusBlend = min(1, progress)
-                if progress >= 1 { return }
-            }
-        }
+    /// 티켓에 들어왔을 때의 상태: 마지막 턴만 펼치고 그 위는 접는다. 목록의 끝이 보이게 둔다.
+    private func resetFolding() {
+        offsetAnimation?.cancel()
+        offsetAnimation = nil
+        offsetVelocity = [:]
+        offsets = ticket.turns.last.map { [$0.id: 2] } ?? [:]
+        offsetGoals = offsets
+        if case .turn = anchor, UserDefaults.standard.string(forKey: "scroll") == "top" { return }
+        anchor = .bottom
     }
 
-    /// 채팅에서 누른 자리를 받는다. 한 번 누르면 그 아래의 턴을 고르고, 같은 자리를 이어서 한 번 더 누르면 한 단계 들어간다.
-    /// 첫 클릭으로 목록이 움직여도 두 번째 클릭은 처음 누른 턴으로 친다.
+    /// 채팅에서 누른 자리를 받는다. 그 아래의 턴이 펼쳐져 있으면 접고, 아니면 끝까지 펼친다.
     func clicked(at point: CGPoint, in size: CGSize) {
-        guard zoom > 0.98 else {
-            lastClick = nil
-            return
-        }
-        let now = ContinuousClock.now
-        if let last = lastClick, Self.seconds(now - last.time) < NSEvent.doubleClickInterval,
-           abs(point.x - last.point.x) < 6, abs(point.y - last.point.y) < 6 {
-            lastClick = nil
-            enter(turn: last.turn)
-            return
-        }
-        lastClick = nil
-        // 티켓을 눌러 들어오는 중의 클릭은 턴을 고르는 데 쓰지 않는다.
-        guard animation == nil else { return }
-        let hit = TurnLayout.turn(
-            at: point, in: size, turns: ticket.turns, zoom: zoom,
-            focusID: turnID, previousID: previousTurnID, blend: focusBlend
-        )
-        guard let hit else { return }
-        lastClick = (hit, point, now)
-        focus(turn: hit)
-    }
-
-    /// 그 턴을 고르고 한 단계 더 들어간다.
-    func enter(turn id: String) {
-        focus(turn: id)
-        let level = (animation == nil ? zoom : goal).rounded()
-        if level < 3 { snap(to: max(1, level) + 1) }
+        // 티켓을 눌러 들어오는 중의 클릭은 턴에 쓰지 않는다.
+        guard zoom > 0.98, animation == nil, depthOverride == nil else { return }
+        guard let hit = turn(at: point, in: size), let turn = ticket.turns.first(where: { $0.id == hit.id }) else { return }
+        let now = depth(of: turn)
+        anchor = .turn(id: hit.id, y: hit.y)
+        // 지금 보이는 깊이에서 출발하게 맞춘 뒤 목표로 보낸다. 기준에 가려 있던 만큼을 건너뛴다.
+        offsets[hit.id] = now - baseDepth
+        offsetGoals[hit.id] = now > 1.5 ? -2 : 2
+        animateOffsets()
     }
 
     /// 확대를 시작할 때 포인터가 가리키는 티켓이나 턴을 기준으로 삼는다. 좌표는 창의 왼쪽 위가 원점이다.
@@ -132,12 +153,57 @@ final class ZoomModel {
                 return metrics.cardFrame(column: place.column, row: place.row).contains(point)
             }
             if let hit { select(ticket: hit.id) }
-        } else if zoom > 0.98 {
-            let hit = TurnLayout.turn(
-                at: point, in: size, turns: ticket.turns, zoom: zoom,
-                focusID: turnID, previousID: previousTurnID, blend: focusBlend
-            )
-            if let hit { focus(turn: hit) }
+        } else if zoom > 0.98, let hit = turn(at: point, in: size) {
+            anchor = .turn(id: hit.id, y: hit.y)
+        }
+    }
+
+    /// ⌘ 없이 굴린 휠: 목록을 올리고 내린다. 받았으면 참을 돌려준다.
+    func scrolled(by delta: Double, in size: CGSize) -> Bool {
+        guard zoom > 0.98 else { return false }
+        let viewport = ChatMetrics.viewport(size)
+        let layout = layout(in: size)
+        let limit = max(0, layout.height - viewport)
+        let next = min(limit, max(0, scroll(for: layout, viewport: viewport) + delta))
+        if next >= limit - 0.5 {
+            anchor = .bottom
+        } else if let first = layout.turns.first {
+            anchor = .turn(id: first.id, y: -next)
+        }
+        return true
+    }
+
+    private func animateOffsets() {
+        guard offsetAnimation == nil else { return }
+        offsetAnimation = Task { [weak self] in
+            var last = ContinuousClock.now
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(8))
+                guard let self, !Task.isCancelled else { return }
+                let now = ContinuousClock.now
+                let dt = min(0.032, Self.seconds(now - last))
+                last = now
+                var busy = false
+                for (id, goal) in self.offsetGoals {
+                    var value = self.offsets[id] ?? 0
+                    var speed = self.offsetVelocity[id] ?? 0
+                    guard value != goal || speed != 0 else { continue }
+                    speed += (110 * (goal - value) - 21 * speed) * dt
+                    value += speed * dt
+                    if abs(goal - value) < 0.002, abs(speed) < 0.02 {
+                        value = goal
+                        speed = 0
+                    } else {
+                        busy = true
+                    }
+                    self.offsets[id] = value
+                    self.offsetVelocity[id] = speed
+                }
+                if !busy {
+                    self.offsetAnimation = nil
+                    return
+                }
+            }
         }
     }
 
@@ -212,7 +278,26 @@ final class ZoomModel {
     func step(_ delta: Double) { snap(to: ((animation == nil ? zoom : goal) + delta).rounded()) }
 
     /// 목표 단계로 스프링처럼 다가간다. 넘치지 않고 멎는 감쇠를 쓴다.
-    func snap(to target: Double) { chase(min(3, max(0, target))) }
+    /// 단계가 바뀌면 클릭으로 따로 접고 펼친 턴을 기본으로 되돌린다. 확대는 모든 턴의 기준을 다시 정하는 조작이다.
+    func snap(to target: Double) {
+        let next = min(3, max(0, target))
+        if next != level {
+            if level < 1 { anchor = .bottom }
+            level = next
+            if next >= 1 { restoreFolding() }
+        }
+        chase(next)
+    }
+
+    /// 마지막 턴은 펼침, 나머지는 확대 단계를 따름. 지금 보이는 깊이에서 출발해 그 상태로 옮겨 간다.
+    private func restoreFolding() {
+        let last = ticket.turns.last?.id
+        for turn in ticket.turns {
+            offsets[turn.id] = depth(of: turn) - baseDepth
+            offsetGoals[turn.id] = turn.id == last ? 2 : 0
+        }
+        animateOffsets()
+    }
 
     /// 움직이는 중에 목표가 바뀌면 속도를 이어받아 새 목표로 간다.
     private func chase(_ target: Double) {

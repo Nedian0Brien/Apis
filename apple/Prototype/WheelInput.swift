@@ -1,6 +1,6 @@
 import AppKit
 
-/// ⌘를 누른 채 굴린 휠을 확대 값으로 바꾼다. ⌘ 없이 굴린 휠은 건드리지 않는다.
+/// ⌘를 누른 채 굴린 휠은 확대 값으로, ⌘ 없이 굴린 휠은 채팅 목록의 스크롤로 바꾼다.
 @MainActor
 final class WheelInput {
     static let shared = WheelInput()
@@ -20,6 +20,7 @@ final class WheelInput {
             let momentum = !event.momentumPhase.isEmpty
             let ended = event.phase.contains(.ended) || event.phase.contains(.cancelled)
             let precise = event.hasPreciseScrollingDeltas
+            let rawY = event.scrollingDeltaY
             // 시스템의 스크롤 방향 설정과 상관없이, 휠을 앞으로 굴리거나 손가락을 위로 밀면 확대다.
             let forward = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
             var point = CGPoint.zero
@@ -31,7 +32,7 @@ final class WheelInput {
             let consumed = MainActor.assumeIsolated {
                 WheelInput.shared.handle(
                     command: command, momentum: momentum, ended: ended, precise: precise,
-                    forward: forward, point: point, size: size
+                    forward: forward, rawY: rawY, point: point, size: size
                 )
             }
             return consumed ? nil : event
@@ -40,12 +41,13 @@ final class WheelInput {
 
     private func handle(
         command: Bool, momentum: Bool, ended: Bool, precise: Bool,
-        forward: Double, point: CGPoint, size: CGSize
+        forward: Double, rawY: Double, point: CGPoint, size: CGSize
     ) -> Bool {
         guard let model else { return false }
         guard command else {
             model.wheelEnded()
-            return false
+            // 시스템이 준 방향 그대로 쓴다. 눈금이 있는 휠은 줄 수로 오므로 한 줄을 24pt로 친다.
+            return model.scrolled(by: -rawY * (precise ? 1 : 24), in: size)
         }
         // 손을 뗀 뒤 이어지는 관성 스크롤은 확대에 쓰지 않는다.
         if momentum { return true }
