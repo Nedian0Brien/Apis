@@ -34,6 +34,7 @@ final class ZoomModel {
     @ObservationIgnored private var offsetGoals: [String: Double] = [:]
     @ObservationIgnored private var offsetVelocity: [String: Double] = [:]
     @ObservationIgnored private var offsetAnimation: Task<Void, Never>?
+    @ObservationIgnored private var lastClick: (point: CGPoint, time: ContinuousClock.Instant)?
     @ObservationIgnored private var wheelStart: Double?
     @ObservationIgnored private var wheelTarget = 0.0
     @ObservationIgnored private var wheelEased = false
@@ -114,8 +115,9 @@ final class ZoomModel {
         snap(to: 1)
     }
 
+    /// 칸반에서 티켓으로 들어갈 때 부른다. 같은 티켓에 다시 들어가도 접고 펼친 상태와 스크롤이 처음으로 돌아간다.
     private func select(ticket id: String) {
-        guard id != ticketID, tickets.contains(where: { $0.id == id }) else { return }
+        guard tickets.contains(where: { $0.id == id }) else { return }
         ticketID = id
         resetFolding()
     }
@@ -135,12 +137,21 @@ final class ZoomModel {
     func clicked(at point: CGPoint, in size: CGSize) {
         // 티켓을 눌러 들어오는 중의 클릭은 턴에 쓰지 않는다.
         guard zoom > 0.98, animation == nil, depthOverride == nil else { return }
+        // 더블클릭의 두 번째 클릭은 버린다. 첫 클릭으로 목록이 움직인 뒤라 다른 턴에 떨어질 수 있다.
+        let time = ContinuousClock.now
+        if let last = lastClick, Self.seconds(time - last.time) < NSEvent.doubleClickInterval,
+           abs(point.x - last.point.x) < 6, abs(point.y - last.point.y) < 6 {
+            return
+        }
+        lastClick = (point, time)
         guard let hit = turn(at: point, in: size), let turn = ticket.turns.first(where: { $0.id == hit.id }) else { return }
         let now = depth(of: turn)
+        // 접을지 펼칠지는 지금 보이는 깊이가 아니라 향하고 있는 깊이로 정한다. 움직이는 중에 눌러도 반대로 간다.
+        let heading = min(2, max(0, baseDepth + (offsetGoals[hit.id] ?? 0)))
         anchor = .turn(id: hit.id, y: hit.y)
         // 지금 보이는 깊이에서 출발하게 맞춘 뒤 목표로 보낸다. 기준에 가려 있던 만큼을 건너뛴다.
         offsets[hit.id] = now - baseDepth
-        offsetGoals[hit.id] = now > 1.5 ? -2 : 2
+        offsetGoals[hit.id] = heading > 1.5 ? -2 : 2
         animateOffsets()
     }
 
@@ -152,7 +163,7 @@ final class ZoomModel {
                 let place = position(of: ticket)
                 return metrics.cardFrame(column: place.column, row: place.row).contains(point)
             }
-            if let hit { select(ticket: hit.id) }
+            select(ticket: hit?.id ?? ticketID)
         } else if zoom > 0.98, let hit = turn(at: point, in: size) {
             anchor = .turn(id: hit.id, y: hit.y)
         }

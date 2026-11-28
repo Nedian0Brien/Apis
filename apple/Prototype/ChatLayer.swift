@@ -17,11 +17,17 @@ struct ChatLayer: View {
             width: lerp(card.width, size.width, grow), height: lerp(card.height, size.height, grow)
         )
         let columnWidth = ChatMetrics.columnWidth(size)
-        let pad = lerp(14, ChatMetrics.columnX(size), grow)
-        let topPad = lerp(14, ChatMetrics.topPad, grow)
-        let markSize = lerp(28, ChatMetrics.markSize, grow)
+        // 머리글은 처음에는 칸반과 같은 배율로 커지다가 제 크기에 닿으면 멈춘다. 그래야 커지는 티켓이 이웃 카드와 같은 크기로 보인다.
+        // 기둥 자리로 옮겨 가는 것은 칸반이 사라진 뒤에 한다.
+        let scale = frame.width / card.width
+        let shift = smooth((grow - 0.4) / 0.6)
+        let pad = lerp(min(14 * scale, 44), ChatMetrics.columnX(size), shift)
+        let topPad = min(14 * scale, ChatMetrics.topPad)
+        let markSize = min(28 * scale, ChatMetrics.markSize)
         let radius = lerp(14, 0, grow)
-        let titleBlock = lerp(35.5, ChatMetrics.titleBlock, grow)
+        let titleBlock = min(35.5 * scale, ChatMetrics.titleBlock)
+        let titleSize = min(15 * scale, 24)
+        let repoSize = min(12 * scale, 13.5)
         let headerHeight = max(markSize, titleBlock)
         let headerBottom = topPad + headerHeight + lerp(12, ChatMetrics.headerGap, grow)
         let layout = model.layout(in: size)
@@ -38,16 +44,16 @@ struct ChatLayer: View {
                 .opacity(grow)
             RoundedRectangle(cornerRadius: radius).stroke(Theme.line, lineWidth: 1).opacity(1 - grow)
 
-            HStack(spacing: lerp(10, 16, grow)) {
+            HStack(spacing: min(10 * scale, 16)) {
                 ApisMark(state: ticket.state)
                     .frame(width: markSize, height: markSize)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ticket.title)
-                        .font(.system(size: lerp(15, 24, grow), weight: .semibold))
+                        .font(.system(size: titleSize, weight: .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Text(ticket.repo)
-                        .font(.system(size: lerp(12, 13.5, grow)))
+                        .font(.system(size: repoSize))
                         .foregroundStyle(Theme.muted)
                 }
             }
@@ -56,11 +62,11 @@ struct ChatLayer: View {
 
             // 칸반에서 보이던 마지막 한 줄. 커지는 동안 먼저 사라진다.
             Text(ticket.lastLine)
-                .font(.system(size: 12.5))
+                .font(.system(size: 12.5 * min(scale, 1.6)))
                 .foregroundStyle(Theme.secondary)
                 .lineLimit(2)
-                .frame(width: card.width - 28, alignment: .leading)
-                .offset(x: pad, y: topPad + headerHeight + 12)
+                .frame(width: (card.width - 28) * min(scale, 1.6), alignment: .leading)
+                .offset(x: pad, y: topPad + headerHeight + 12 * min(scale, 1.6))
                 .opacity(1 - smooth(grow * 3))
 
             TurnList(layout: layout, width: columnWidth, viewport: viewport, scroll: scroll, state: ticket.state)

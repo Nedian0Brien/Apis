@@ -46,8 +46,11 @@ final class WheelInput {
         guard let model else { return false }
         guard command else {
             model.wheelEnded()
-            // 시스템이 준 방향 그대로 쓴다. 눈금이 있는 휠은 줄 수로 오므로 한 줄을 24pt로 친다.
-            return model.scrolled(by: -rawY * (precise ? 1 : 24), in: size)
+            // 시스템이 준 방향 그대로 쓴다. 눈금이 있는 휠은 줄 수로 오고, 천천히 굴리면 한 눈금이 1보다 작게 온다.
+            // 한 눈금을 적어도 40pt로 친다.
+            if rawY == 0 { return model.scrolled(by: 0, in: size) }
+            let delta = precise ? -rawY : (rawY > 0 ? -1 : 1) * max(1, abs(rawY)) * 40
+            return model.scrolled(by: delta, in: size)
         }
         // 손을 뗀 뒤 이어지는 관성 스크롤은 확대에 쓰지 않는다.
         if momentum { return true }
