@@ -104,6 +104,14 @@
 - 지침 점검, Mac: 스킬이나 규칙을 새로 넣은 뒤 지침 계층 화면에서 중복과 충돌을 검사한다.
 - 탐구, Vision Pro: 공간에 창을 띄우고 코딩하며, 코드베이스의 3D 구조를 살펴본다.
 
+## 범위와 제약
+
+### 바탕과 클라이언트
+
+- Paseo 원본은 커밋 `e994be295`(2026-11-28)에서 고정한다. 이후의 원본 변경은 따라가지 않고 독립 프로젝트로 간다. 데몬과 프로토콜도 필요한 대로 고친다.
+- 데몬은 Paseo의 Node 데몬을 바탕으로 쓴다.
+- Mac 클라이언트는 Swift로 만든다. 화면은 SwiftUI이고, 데몬과 주고받는 프로토콜도 Swift로 구현한다.
+
 ## 기능 범위
 
 제품 정의 단계에서 먼저 정해진 기능이다. 각 기능의 동작은 기능 상세 단계에서 정한다.
@@ -127,6 +135,8 @@
 | 포인트 색은 웜 플래티넘(따뜻한 회색). 워드마크의 A와 마크의 가운데 셀에 같은 색을 쓴다 | 사용자 선택. 처음 고른 티타늄보다 채도가 낮은 색으로 다시 탐색해 정했다. A만 색을 달리해 "APIs"가 아니라 "A, pis"로 읽히게 한다 |
 | 마크의 가운데 셀과 둘레 여섯 면은 앱 안에서 에이전트 상태를 나타낸다. 일하는 동안에는 하는 일에 따라 움직임이 다르다: 준비 중은 빛이 도는 움직임, 생성 중은 면이 차례로 솟는 물결, 실행 중은 아래에서 위로 차오르는 빛 | 사용자 답. 상태 묶음은 Paseo 프로토콜의 done, running, needs_input, attention, failed를 따른다. 색과 동작은 기능 상세 단계에서 정한다. 모션 시안: https://claude.ai/artifact/CLFu7mtHNLKGs4sLamZfqk |
 | 워드마크 서체는 Marcellus. 글자의 윤곽선을 쓴다 | 사용자 선택: 직접 그린 가는 글자는 가벼워 보였고, 넓은 그로테스크보다 시각적으로 낫다. 서체는 SIL Open Font License 1.1이다. 18px 아래에서는 마크만 쓴다 |
+| Mac 클라이언트는 Swift로 만들고 프로토콜도 Swift로 구현한다 | 사용자 답: 에이전트로 개발하므로 규모는 큰 문제가 아니다 |
+| Paseo 원본은 커밋 `e994be295`에서 고정하고 독립 프로젝트로 간다 | 사용자 답 |
 | GitHub 레포 이름은 `Apis`로 쓴다 | 사용자 지적. 소문자 `apis`는 API의 복수형으로 읽힌다 |
 | 방식이 곧 제품 | 사용자 답: "이 제품 하나만 설치하면 내 하네스와 스킬이 그대로 셋업되도록" |
 | 오픈소스 | 사용자 답 |
@@ -165,12 +175,18 @@
 
 - 채팅 요약본을 누가 언제 만드는가: 에이전트가 턴을 마칠 때 쓰는 보고를 쓸지, Paseo의 메타데이터 생성처럼 별도 모델 호출로 만들지 (`public-docs/metadata-generation.md`)
 
-- Paseo에서 무엇을 유지하고 무엇을 새로 쓰는가: 전체 유지, 데몬과 프로토콜만 유지하고 SwiftUI 클라이언트 작성, 플러그인으로 추가
+- Swift 프로토콜 구현의 범위: Paseo의 세션 메시지는 클라이언트에서 데몬으로 239종, 데몬에서 클라이언트로 262종이다(`packages/protocol/src/messages.ts`, 조사 에이전트의 집계). 원본을 고정했으므로 Apis 화면이 쓰는 메시지만 남길 수 있다. 메시지 정의(Zod)에서 JSON Schema를 뽑아 Swift 타입을 생성하는 방법은 시험하지 않았다.
+- Electron 앱이 맡던 일을 네이티브 앱이 넘겨받는다: Node와 데몬 싣기, 데몬 실행과 감시, 앱 업데이트, 로그인 셸 환경 가져오기, CLI 설치, 딥 링크, 에이전트가 조종하는 내장 브라우저(`packages/desktop/src`).
+- 에이전트 하나는 작업 디렉터리 하나에 묶이고 만든 뒤에는 바꿀 수 없다(`docs/data-model.md`). 여러 레포에 걸친 작업은 부모 에이전트가 다른 워크스페이스에 자식 에이전트를 만드는 방식이다. "티켓 하나가 채팅 하나"에서 티켓이 부모인지 자식마다인지 정보 구조 단계에서 정한다.
+- Paseo의 턴 요약 줄은 도구 호출 개수를 세어 만든 문장이다(`packages/app/src/agent-stream/turn-collapse/`). 요약본 단계에는 내용을 요약한 글이 따로 필요하다.
+- Paseo에는 티켓이나 칸반에 해당하는 것이 없고, 상태 묶음은 워크스페이스 단위다(`packages/protocol/src/agent-state-bucket.ts`). 에이전트에는 자유 라벨과 플러그인 메타데이터가 붙는다.
+- 이슈는 목록 조회와 검색만 된다(`packages/server/src/services/forge-service.ts`). 이슈 만들기와 고치기, 사용자 할 일 목록은 새로 만든다.
+- HTML 파일 패널이 이미 있고 외부 네트워크를 막은 채 자체 완결 페이지를 그린다(`packages/app/src/file-panels/`). 아티팩트 패널의 참고가 된다.
+- 릴레이는 Noise NK(X25519, ChaChaPoly, SHA256)로 암호화하고 운영 서버는 Paseo의 별도 레포다(`packages/relay/src/noise/`). 데몬에는 TLS가 없어 직접 연결은 프록시나 VPN 없이는 평문이다(`packages/server/src/server/bootstrap.ts`).
 - 이 레포의 `AGENTS.md`와 `CLAUDE.md`는 Paseo의 지침이다. 이 레포에서 여는 세션에 그대로 적용되므로, 무엇으로 바꿀지 정한다.
 - Paseo의 GitHub Actions 워크플로(CI, 패키징, 배포)를 이 레포에서 어떻게 할 것인가
 - 설치와 셋업이 Windows PC와 클라우드 VM까지 포함하는가
-- visionOS에서 앱이 시선 위치를 읽을 수 있는가, 창과 볼륨의 제약은 무엇인가, Paseo의 Electron·Expo 클라이언트가 visionOS를 지원하는가 (Apple 공식 문서로 확인)
-- Paseo의 에이전트 하나가 여러 레포를 넘나들 수 있는가 (`docs/data-model.md`, `public-docs/workspaces.md`로 확인)
+- visionOS는 사용자가 탭하기 전의 시선 위치를 앱에 주지 않는다. 바라보고 집어서 선택하는 조작은 시스템이 탭으로 알려 주지만, 바라보기만으로 동작을 실행할 수는 없다(Apple Human Interface Guidelines, Eyes). 창과 볼륨의 제약은 정보 구조 단계에서 확인한다.
 - iPhone·iPad·Vision Pro는 에이전트 CLI를 직접 실행하지 못해 원격 클라이언트가 된다는 전제 (범위 단계에서 확인)
 - Agent SDK 세션에서 Claude 아티팩트 도구를 켤 수 있는가, 내장 터미널의 Claude Code CLI에서 발행한 아티팩트를 훅으로 감지할 수 있는가 (기술 설계 단계에서 실험)
 - 기획 보드, 홈 대시보드처럼 Claude 아티팩트 도구를 부르는 스킬을 자체 패널로 내보내도록 고치는 방법
@@ -194,3 +210,4 @@
 - Codex 앱의 파일 미리보기: https://learn.chatgpt.com/docs/artifacts-viewer.md
 - Codex Sites: https://learn.chatgpt.com/docs/sites
 - Apis 별자리 유래: https://cseligman.com/text/atlas/apis.htm
+- visionOS의 시선 정보: https://developer.apple.com/design/human-interface-guidelines/eyes
