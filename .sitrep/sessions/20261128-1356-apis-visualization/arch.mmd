@@ -1,0 +1,20 @@
+flowchart TD
+  P[기획서 진행 순서] --> V[시각화 단계]
+  V --> Z[확대·축소 전환]
+  Z --> M[ZoomModel 확대 값 0~3]
+  M --> K[KanbanLayer 칸반]
+  M --> C[ChatLayer 요약·상세·도구]
+  Z --> S[정지 화면 확인]
+  Z --> L{실시간 조작 확인}
+  V --> T2[칸반 화면]
+  V --> T3[채팅 화면]
+  V --> T4[지시 · 아티팩트 패널]
+  V --> T6[첫 실행 · 컴패니언]
+  classDef done fill:#d1fae5,stroke:#059669,color:#000000
+  classDef doing fill:#fef3c7,stroke:#d97706,color:#000000
+  classDef decide fill:#fee2e2,stroke:#dc2626,color:#000000
+  classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4,color:#000000
+  class P,M,K,C,S done
+  class V,Z doing
+  class L decide
+  class T2,T3,T4,T6 todo
