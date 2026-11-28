@@ -1,0 +1,49 @@
+---
+title: 확대·축소 전환 프로토타입 (Mac)
+slug: zoom-prototype
+stage: plan
+status: accepted
+intent: .intent/intent_zoom-prototype.md
+spec: .intent/spec_zoom-prototype.md
+date: 2026-11-28
+---
+
+# 확대·축소 전환 프로토타입 (Mac) — 구현 계획
+
+## 바뀌는 파일
+
+| 파일 | 무엇을 |
+|---|---|
+| `apple/project.yml` | xcodegen 프로젝트 정의 |
+| `apple/.gitignore` | 생성된 프로젝트와 빌드 폴더 제외 |
+| `apple/README.md` | 만드는 법과 실행 인자 |
+| `apple/Prototype/ApisPrototypeApp.swift` | 앱 진입점, 창, 실행 인자 읽기 |
+| `apple/Prototype/ZoomModel.swift` | 확대 값과 선택 상태 |
+| `apple/Prototype/SampleData.swift` | 예시 티켓과 턴 |
+| `apple/Prototype/ZoomScreen.swift` | 조작과 층 겹치기, 단계 표시 |
+| `apple/Prototype/KanbanLayer.swift` | 칸반과 티켓 카드 |
+| `apple/Prototype/ChatLayer.swift` | 채팅 틀과 턴 목록의 보간 |
+| `apple/Prototype/ApisMark.swift` | 로고 마크 그리기와 움직임 |
+
+## 작업 순서
+
+1. 프로젝트 뼈대와 `ApisMark`를 만들고 빌드한다. 마크만 띄워 모양을 확인한다.
+2. `SampleData`, `ZoomModel`, `KanbanLayer`를 만든다. 칸반이 보인다.
+3. `ChatLayer`의 틀 보간(0~1)을 만든다.
+4. 턴 목록의 높이 보간과 고른 턴 고정(1~3)을 만든다.
+5. 핀치, 단축키, 단계 표시, 실행 인자를 잇는다.
+6. 확대 값 일곱 개에서 창을 찍어 겹침과 잘림을 고친다.
+
+## 가장 위험한 단계
+
+4단계. 요약, 상세, 도구 기록의 높이를 재는 것과 그리는 것이 서로를 다시 부르면 화면이 떨리거나 멈춘다. 높이는 숨긴 사본에서 한 번 재어 모델에 넣고, 그리는 쪽은 그 값만 읽는다. 풀리지 않으면 높이를 글자 수로 어림한 고정값으로 물러난다.
+
+## 검증
+
+```
+cd apple && xcodegen generate
+xcodebuild -project ApisPrototype.xcodeproj -scheme ApisPrototype -destination 'platform=macOS' -derivedDataPath build build
+open build/Build/Products/Debug/ApisPrototype.app --args -zoom 1.5
+```
+
+확인할 화면: 확대 값 0, 0.5, 1, 1.5, 2, 2.5, 3. 조작 경로: 칸반에서 티켓 고르기 → 핀치로 끝까지 확대 → 끝까지 축소.
