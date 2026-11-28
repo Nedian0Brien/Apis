@@ -1,14 +1,30 @@
 # Apis 브랜드 파일
 
-마크는 여섯 면을 깎은 육각 링과 가운데 셀이다. 빛은 왼쪽 위에서 온다. 바탕은 검은색, 마크는 메탈릭이다.
+마크는 여섯 면을 깎은 육각 링과 가운데 셀이다. 빛은 왼쪽 위에서 온다. 바탕은 검은색, 마크는 메탈릭이고 포인트 색은 티타늄이다.
+
+워드마크는 Marcellus 글자의 윤곽선이다. A에만 티타늄을 쓰고 p, i, s는 한 덩어리로 은색에 둔다. "APIs"가 아니라 "A, pis"(에이피스)로 읽히게 하려는 것이다. 마크의 가운데 셀과 A가 같은 색이다.
 
 | 파일 | 쓰는 곳 |
 | --- | --- |
 | `apis-mark.svg` | 메탈릭 마크. 검은 배경 |
-| `apis-mark-mono.svg` | 한 색 마크. `currentColor`를 따른다. 16px 이하와 밝은 배경 |
-| `apis-wordmark.svg`, `apis-wordmark-mono.svg` | 글꼴 없이 그린 워드마크. A의 가로획과 i의 점이 육각 셀이다 |
-| `apis-lockup.svg`, `apis-lockup-mono.svg` | 마크와 워드마크 조합 |
+| `apis-mark-mono.svg` | 한 색 마크. `currentColor`를 따른다. 18px 아래에서는 이 마크만 쓴다 |
+| `apis-wordmark.svg` | 메탈릭 워드마크 |
+| `apis-lockup.svg` | 메탈릭 마크와 워드마크 조합. 큰 크기와 검은 배경 |
+| `apis-lockup-flat-dark.svg`, `apis-lockup-flat-light.svg` | 그라디언트 없는 조합. 작은 크기에서 어두운 배경과 밝은 배경에 쓴다 |
+| `apis-lockup-mono.svg`, `apis-wordmark-mono.svg` | 한 색 조합과 워드마크. `currentColor`를 따른다 |
 | `apis-app-icon.svg`, `apis-app-icon.png` | 앱 아이콘. 1024px 캔버스에 824px 타일 |
+
+## 규칙
+
+- 워드마크는 18px 아래로 쓰지 않는다. 그 아래에서는 마크만 쓴다.
+- 글로 이름을 적을 때는 `Apis`로 쓰고, 처음 나오는 곳에 발음 "에이피스(AY-pis)"를 함께 적는다.
+- 앱 안에서는 가운데 셀과 둘레 여섯 면이 에이전트 상태를 나타낸다. `docs/product-plan.md`의 결정 사항을 본다.
+
+## 서체
+
+Marcellus는 Astigmatic(Brian J. Bonislawsky)의 서체이고 SIL Open Font License 1.1로 배포된다. 이 폴더에는 서체 파일이 없고, 네 글자의 윤곽선만 SVG에 들어 있다.
+
+## 원본
 
 시안과 생성 스크립트는 design 레포 `works/2026-11-apis-logo/`에 있다. 파일을 고칠 때는 그 폴더의 `make-final.py`를 고쳐 다시 만든다.
 
