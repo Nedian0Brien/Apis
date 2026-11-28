@@ -124,9 +124,8 @@ struct ChatLayer: View {
                 .offset(x: pad, y: topPad + headerHeight + 12)
                 .opacity(1 - smooth(grow * 3))
 
-            TurnList(model: model, ticket: ticket, width: contentWidth, detail: detail, tools: tools)
-                .frame(width: contentWidth, height: max(0, size.height - headerBottom - 132), alignment: .topLeading)
-                .clipped()
+            TurnList(model: model, ticket: ticket, width: contentWidth, height: max(0, size.height - headerBottom - 150), detail: detail, tools: tools)
+                .frame(width: contentWidth, height: max(0, size.height - headerBottom - 150), alignment: .topLeading)
                 .offset(x: pad, y: headerBottom)
                 .opacity(smooth((grow - 0.45) / 0.55))
         }
@@ -143,6 +142,7 @@ struct TurnList: View {
     let model: ZoomModel
     let ticket: Ticket
     let width: Double
+    let height: Double
     let detail: Double
     let tools: Double
 
@@ -152,6 +152,8 @@ struct TurnList: View {
         let focus = frames.firstIndex { $0.turn.id == model.turnID } ?? max(0, frames.count - 1)
         let shift = frames.isEmpty ? 0 : rest[focus].top - frames[focus].top
         let railBottom = frames.last.map { $0.answerTop + 10 } ?? 0
+        // 목록이 아래로 넘치면 아래쪽 끝도 흐리게 지운다.
+        let overflow = (frames.last?.bottom ?? 0) + shift - height
 
         ZStack(alignment: .topLeading) {
             Rectangle()
@@ -171,7 +173,7 @@ struct TurnList: View {
         .frame(width: width, alignment: .topLeading)
         .offset(y: shift)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .mask(EdgeFade(top: 28 * clamp01(-shift / 30)))
+        .mask(EdgeFade(top: 28 * clamp01(-shift / 30), bottom: 36 * clamp01(overflow / 30)))
     }
 }
 
