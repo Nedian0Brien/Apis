@@ -112,6 +112,15 @@
 - 데몬은 Paseo의 Node 데몬을 바탕으로 쓴다.
 - Mac 클라이언트는 Swift로 만든다. 화면은 SwiftUI이고, 데몬과 주고받는 프로토콜도 Swift로 구현한다.
 
+### 실행 위치와 연결
+
+- iPhone, iPad, Vision Pro 앱도 SwiftUI로 만든다. 프로토콜과 동기화는 Swift 패키지 하나로 만들어 네 기기가 함께 쓴다.
+- 에이전트는 Mac과, SSH로 연결한 리눅스 서버 같은 원격 환경에서 실행된다. iPhone, iPad, Vision Pro는 그 데몬에 붙는 원격 클라이언트다.
+- 데이터는 데몬이 도는 기기와 Git 레포에만 둔다. 계정과 클라우드 저장소를 두지 않고, 컴패니언은 캐시만 갖는다.
+- 밖에서는 자체 릴레이로 붙는다. 릴레이는 사용자의 오라클 서버에서 운영하고, 통신은 끝에서 끝까지 암호화한다. Paseo의 공용 릴레이는 쓰지 않는다.
+- 같은 네트워크나 VPN에서는 릴레이 없이 직접 붙는다.
+- 다른 사용자는 각자 릴레이를 올리거나 직접 연결을 쓴다. 첫 버전에서 공용 릴레이를 운영하지 않는다.
+
 ## 기능 범위
 
 제품 정의 단계에서 먼저 정해진 기능이다. 각 기능의 동작은 기능 상세 단계에서 정한다.
@@ -137,6 +146,9 @@
 | 워드마크 서체는 Marcellus. 글자의 윤곽선을 쓴다 | 사용자 선택: 직접 그린 가는 글자는 가벼워 보였고, 넓은 그로테스크보다 시각적으로 낫다. 서체는 SIL Open Font License 1.1이다. 18px 아래에서는 마크만 쓴다 |
 | Mac 클라이언트는 Swift로 만들고 프로토콜도 Swift로 구현한다 | 사용자 답: 에이전트로 개발하므로 규모는 큰 문제가 아니다 |
 | Paseo 원본은 커밋 `e994be295`에서 고정하고 독립 프로젝트로 간다 | 사용자 답 |
+| SSH로 연결한 리눅스 서버 등 원격 환경에서도 에이전트를 실행한다 | 사용자 답 |
+| 릴레이는 사용자의 오라클 서버에서 운영한다 | 사용자 답 |
+| 채팅 화면에서 로고 오브젝트가 직접 움직이며 메시지와 도구 사용 흔적을 남긴다. 도구를 쓸 때는 육각형 안쪽이 넓어지며 그 도구의 아이콘이 뜬다 | 사용자 답. 모션 시안: https://claude.ai/artifact/PmHwDB6XTrJt2WBjkyjSm3 |
 | GitHub 레포 이름은 `Apis`로 쓴다 | 사용자 지적. 소문자 `apis`는 API의 복수형으로 읽힌다 |
 | 방식이 곧 제품 | 사용자 답: "이 제품 하나만 설치하면 내 하네스와 스킬이 그대로 셋업되도록" |
 | 오픈소스 | 사용자 답 |
@@ -182,6 +194,8 @@
 - Paseo에는 티켓이나 칸반에 해당하는 것이 없고, 상태 묶음은 워크스페이스 단위다(`packages/protocol/src/agent-state-bucket.ts`). 에이전트에는 자유 라벨과 플러그인 메타데이터가 붙는다.
 - 이슈는 목록 조회와 검색만 된다(`packages/server/src/services/forge-service.ts`). 이슈 만들기와 고치기, 사용자 할 일 목록은 새로 만든다.
 - HTML 파일 패널이 이미 있고 외부 네트워크를 막은 채 자체 완결 페이지를 그린다(`packages/app/src/file-panels/`). 아티팩트 패널의 참고가 된다.
+- 오라클 서버에서 돌릴 릴레이 서버: 이 레포의 릴레이 코드는 암호화 채널과 Cloudflare Workers용 어댑터이고(`packages/relay/src/`), Paseo의 운영 서버는 별도 레포다. 서버에서 실행할 릴레이를 새로 만들지, 어댑터를 옮길지 정한다.
+- 원격 환경 연결: Paseo는 SSH로 원격 호스트의 데몬에 터널을 연다(`packages/client/src/node/ssh-tunnel.ts`, `packages/desktop/src/daemon/ssh-proxy.ts`, `public-docs/connectivity.md`). 원격 호스트에 데몬을 설치하고 띄우는 일은 사용자가 한다. Swift 클라이언트에서 이 터널을 어떻게 만들지, 원격 설치를 앱이 도울지 정한다.
 - 릴레이는 Noise NK(X25519, ChaChaPoly, SHA256)로 암호화하고 운영 서버는 Paseo의 별도 레포다(`packages/relay/src/noise/`). 데몬에는 TLS가 없어 직접 연결은 프록시나 VPN 없이는 평문이다(`packages/server/src/server/bootstrap.ts`).
 - 이 레포의 `AGENTS.md`와 `CLAUDE.md`는 Paseo의 지침이다. 이 레포에서 여는 세션에 그대로 적용되므로, 무엇으로 바꿀지 정한다.
 - Paseo의 GitHub Actions 워크플로(CI, 패키징, 배포)를 이 레포에서 어떻게 할 것인가
