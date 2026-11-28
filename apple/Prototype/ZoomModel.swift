@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// 확대 값 하나가 화면 전체를 정한다. 0은 칸반, 1은 요약본, 2는 상세 메시지, 3은 도구 사용 기록이다.
@@ -20,6 +21,7 @@ final class ZoomModel {
     @ObservationIgnored private var goal = 0.0
     @ObservationIgnored private var velocity = 0.0
     @ObservationIgnored private var focusAnimation: Task<Void, Never>?
+    @ObservationIgnored private var lastClick: (turn: String, point: CGPoint, time: ContinuousClock.Instant)?
     @ObservationIgnored private var wheelStart: Double?
     @ObservationIgnored private var wheelTarget = 0.0
     @ObservationIgnored private var wheelEased = false
@@ -88,7 +90,33 @@ final class ZoomModel {
         }
     }
 
-    /// 더블클릭: 그 턴을 고르고 한 단계 더 들어간다.
+    /// 채팅에서 누른 자리를 받는다. 한 번 누르면 그 아래의 턴을 고르고, 같은 자리를 이어서 한 번 더 누르면 한 단계 들어간다.
+    /// 첫 클릭으로 목록이 움직여도 두 번째 클릭은 처음 누른 턴으로 친다.
+    func clicked(at point: CGPoint, in size: CGSize) {
+        guard zoom > 0.98 else {
+            lastClick = nil
+            return
+        }
+        let now = ContinuousClock.now
+        if let last = lastClick, Self.seconds(now - last.time) < NSEvent.doubleClickInterval,
+           abs(point.x - last.point.x) < 6, abs(point.y - last.point.y) < 6 {
+            lastClick = nil
+            enter(turn: last.turn)
+            return
+        }
+        lastClick = nil
+        // 티켓을 눌러 들어오는 중의 클릭은 턴을 고르는 데 쓰지 않는다.
+        guard animation == nil else { return }
+        let hit = TurnLayout.turn(
+            at: point, in: size, turns: ticket.turns, zoom: zoom,
+            focusID: turnID, previousID: previousTurnID, blend: focusBlend
+        )
+        guard let hit else { return }
+        lastClick = (hit, point, now)
+        focus(turn: hit)
+    }
+
+    /// 그 턴을 고르고 한 단계 더 들어간다.
     func enter(turn id: String) {
         focus(turn: id)
         let level = (animation == nil ? zoom : goal).rounded()

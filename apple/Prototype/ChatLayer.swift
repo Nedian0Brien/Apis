@@ -208,9 +208,6 @@ struct TurnList: View {
                     isLast: index == frames.count - 1, isFocused: index == focus, state: ticket.state
                 )
                 .offset(y: frame.top)
-                .onTapGesture { model.focus(turn: frame.turn.id) }
-                // 더블클릭은 첫 클릭의 고르기를 늦추지 않도록 따로 받는다.
-                .simultaneousGesture(TapGesture(count: 2).onEnded { model.enter(turn: frame.turn.id) })
             }
         }
         .frame(width: width, alignment: .topLeading)

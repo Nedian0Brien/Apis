@@ -45,6 +45,10 @@ struct ZoomScreen: View {
                     .onChanged { value in model.pinchChanged(value.magnification, at: value.startLocation, in: size) }
                     .onEnded { _ in model.pinchEnded() }
             )
+            // 턴을 고르는 클릭과 더블클릭. 줄마다 받지 않고 누른 자리로 턴을 찾는다.
+            .simultaneousGesture(
+                SpatialTapGesture().onEnded { value in model.clicked(at: value.location, in: size) }
+            )
         }
         .ignoresSafeArea()
         .background(Theme.background)
