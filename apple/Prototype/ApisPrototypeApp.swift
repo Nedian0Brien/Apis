@@ -5,22 +5,50 @@ import SwiftUI
 struct ApisPrototypeApp: App {
     @State private var model = ZoomModel()
 
-    /// 확인용: `-snapshot <경로>`로 실행하면 창을 띄우지 않고 지금 확대 값의 화면을 PNG로 쓰고 끝낸다.
+    /// 확인용 실행 인자.
+    /// `-snapshot <경로>`: 창을 띄우지 않고 지금 상태의 화면을 PNG로 쓰고 끝낸다.
+    /// `-film <폴더> -filmturn <턴>`: 그 턴을 눌렀을 때의 움직임을 1/30초 간격의 PNG로 쓰고 끝낸다. 한 번 더 눌러 되돌아가는 움직임까지 담는다.
     init() {
-        guard let path = UserDefaults.standard.string(forKey: "snapshot") else { return }
-        let width = UserDefaults.standard.object(forKey: "width") == nil ? 1240.0 : UserDefaults.standard.double(forKey: "width")
-        let height = UserDefaults.standard.object(forKey: "height") == nil ? 800.0 : UserDefaults.standard.double(forKey: "height")
+        let defaults = UserDefaults.standard
+        let width = defaults.object(forKey: "width") == nil ? 1240.0 : defaults.double(forKey: "width")
+        let height = defaults.object(forKey: "height") == nil ? 800.0 : defaults.double(forKey: "height")
+        let size = CGSize(width: width, height: height)
+
+        if let folder = defaults.string(forKey: "film") {
+            let model = ZoomModel()
+            let turn = defaults.string(forKey: "filmturn") ?? model.ticket.turns.last?.id ?? ""
+            var index = 0
+            func shoot() {
+                Self.write(model, size: size, scale: 1, to: "\(folder)/f\(String(format: "%03d", index)).png")
+                index += 1
+            }
+            for _ in 0..<2 {
+                shoot()
+                model.toggle(turn: turn, in: size)
+                for _ in 0..<32 {
+                    _ = model.stepFolds(1.0 / 30)
+                    shoot()
+                }
+            }
+            exit(0)
+        }
+
+        guard let path = defaults.string(forKey: "snapshot") else { return }
+        Self.write(ZoomModel(), size: size, scale: 2, to: path)
+        exit(0)
+    }
+
+    private static func write(_ model: ZoomModel, size: CGSize, scale: Double, to path: String) {
         let renderer = ImageRenderer(
-            content: ZoomScreen(model: ZoomModel())
-                .frame(width: width, height: height)
+            content: ZoomScreen(model: model)
+                .frame(width: size.width, height: size.height)
                 .environment(\.colorScheme, .dark)
         )
-        renderer.scale = 2
+        renderer.scale = scale
         if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
            let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: path))
         }
-        exit(0)
     }
 
     var body: some Scene {

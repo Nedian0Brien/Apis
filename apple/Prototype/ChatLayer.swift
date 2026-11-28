@@ -69,7 +69,7 @@ struct ChatLayer: View {
                 .offset(x: pad, y: topPad + headerHeight + 12 * min(scale, 1.6))
                 .opacity(1 - smooth(grow * 3))
 
-            TurnList(layout: layout, width: columnWidth, viewport: viewport, scroll: scroll, state: ticket.state)
+            TurnList(layout: layout, width: columnWidth, viewport: viewport, scroll: scroll, state: ticket.state, hovered: model.hoveredTurn)
                 .frame(width: columnWidth, height: viewport, alignment: .topLeading)
                 .offset(x: pad, y: headerBottom)
                 .opacity(smooth((grow - 0.45) / 0.55))
@@ -89,12 +89,13 @@ struct TurnList: View {
     let viewport: Double
     let scroll: Double
     let state: MarkState
+    let hovered: String?
 
     var body: some View {
         let below = layout.height - scroll - viewport
         ZStack(alignment: .topLeading) {
             ForEach(layout.turns) { box in
-                TurnView(box: box, width: width, state: state)
+                TurnView(box: box, width: width, state: state, hovered: box.id == hovered)
                     .offset(y: box.top - scroll)
             }
         }
@@ -125,6 +126,7 @@ struct TurnView: View {
     let box: TurnBox
     let width: Double
     let state: MarkState
+    let hovered: Bool
 
     private typealias M = ChatMetrics
 
@@ -132,6 +134,12 @@ struct TurnView: View {
         let railX = M.rail / 2
         let messageWidth = min(M.messageMax, width - M.rail)
         ZStack(alignment: .topLeading) {
+            // 포인터를 올리면 누를 수 있는 범위가 드러난다.
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color.white.opacity(hovered ? 0.028 : 0))
+                .frame(width: width + 28, height: box.height + 20)
+                .offset(x: -14, y: -10)
+
             bubble
 
             Rectangle()
@@ -167,7 +175,7 @@ struct TurnView: View {
                 .offset(x: M.rail, y: tool.top)
             }
 
-            TurnStats(turn: box.turn, depth: box.depth)
+            TurnStats(turn: box.turn)
                 .frame(height: M.smallBox)
                 .offset(x: box.stats.x, y: box.stats.y - M.smallBox / 2)
 
@@ -183,6 +191,17 @@ struct TurnView: View {
                 .position(node.center)
             }
 
+            FoldHandle(open: box.messagesOpen, hovered: hovered)
+                .position(box.handle)
+            // 포인터를 올리면 손잡이 옆에 누르면 일어나는 일을 적는다.
+            Text(box.messagesOpen > 0.5 ? "접기" : "펼치기")
+                .font(.system(size: M.statsSize))
+                .foregroundStyle(Theme.secondary)
+                .fixedSize()
+                .frame(height: 20)
+                .opacity(hovered ? 1 : 0)
+                .offset(x: M.rail, y: box.handle.y - 10)
+
             if let center = box.markCenter {
                 ApisMark(state: state)
                     .frame(width: M.mark, height: M.mark)
@@ -192,7 +211,7 @@ struct TurnView: View {
         }
         .frame(width: width, height: box.height, alignment: .topLeading)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(box.depth > 1.5 ? "누르면 접힙니다" : "누르면 펼쳐집니다")
+        .accessibilityHint(box.messagesOpen > 0.5 ? "누르면 접힙니다" : "누르면 펼쳐집니다")
     }
 
     private var bubble: some View {
@@ -227,10 +246,27 @@ struct TurnView: View {
     }
 }
 
-/// 턴의 통계: 실행 시간, 쓴 토큰, 고친 줄 수, 도구를 쓴 횟수. 끝의 화살표는 누르면 접히는지 펼쳐지는지를 가리킨다.
+/// 턴을 접고 펼치는 손잡이. Mac의 펼침 삼각형처럼 접혀 있으면 오른쪽, 펼쳐져 있으면 아래를 가리킨다.
+struct FoldHandle: View {
+    let open: Double
+    let hovered: Bool
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 9.5, weight: .bold))
+            .foregroundStyle(Color(hex: hovered ? 0xeceef1 : 0xc9cdd2))
+            .rotationEffect(.degrees(90 * open))
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(Color(hex: hovered ? 0x1c1d21 : 0x121316)))
+            .overlay(Circle().strokeBorder(Color(hex: hovered ? 0x6f6a62 : 0x383b41), lineWidth: 1.5))
+            .background(Circle().fill(Theme.panel).frame(width: 30, height: 30))
+            .frame(width: 30, height: 30)
+    }
+}
+
+/// 턴의 통계: 실행 시간, 쓴 토큰, 고친 줄 수, 도구를 쓴 횟수.
 struct TurnStats: View {
     let turn: Turn
-    let depth: Double
 
     var body: some View {
         HStack(spacing: 14) {
@@ -243,9 +279,6 @@ struct TurnStats: View {
                 }
             }
             if !turn.tools.isEmpty { Text("도구 \(turn.tools.count)회") }
-            Image(systemName: "chevron.down")
-                .font(.system(size: 9, weight: .semibold))
-                .rotationEffect(.degrees(180 * smooth(depth - 1)))
         }
         .font(.system(size: ChatMetrics.statsSize).monospacedDigit())
         .foregroundStyle(Theme.muted)

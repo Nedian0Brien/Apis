@@ -16,8 +16,16 @@ final class ZoomModel {
 
     var zoom: Double = 0
     var ticketID: String
-    /// 턴마다 기준에 더하는 값. +2는 어느 단계에서든 펼침, −2는 어느 단계에서든 접힘, 0은 확대 단계를 따름.
-    var offsets: [String: Double] = [:]
+    /// 턴마다 따로 접고 펼친 상태. `pin`은 확대 단계의 기준 대신 이 턴만의 상태를 따르는 정도(0~1),
+    /// `open`은 그 상태가 펼침에 가까운 정도(0 접힘, 1 전부 펼침)다.
+    struct Fold: Equatable {
+        var pin = 0.0
+        var open = 0.0
+    }
+
+    var folds: [String: Fold] = [:]
+    /// 포인터가 올라가 있는 턴.
+    var hoveredTurn: String?
     var anchor: ScrollAnchor = .bottom
     /// 실행 인자 `-zoom`으로 값을 고정했는지. 고정하면 핀치나 휠을 놓아도 정수 단계로 붙지 않는다.
     var pinned = false
@@ -31,9 +39,12 @@ final class ZoomModel {
     @ObservationIgnored private var velocity = 0.0
     /// 마지막으로 향한 확대 단계. 단계가 바뀌면 턴마다 접고 펼친 것을 기본으로 되돌린다.
     @ObservationIgnored private var level = 0.0
-    @ObservationIgnored private var offsetGoals: [String: Double] = [:]
-    @ObservationIgnored private var offsetVelocity: [String: Double] = [:]
-    @ObservationIgnored private var offsetAnimation: Task<Void, Never>?
+    @ObservationIgnored private var foldGoals: [String: Fold] = [:]
+    @ObservationIgnored private var foldSpeeds: [String: Fold] = [:]
+    @ObservationIgnored private var foldAnimation: Task<Void, Never>?
+    /// 펼친 턴이 창 안에 들어오도록 붙들어 둔 높이를 옮겨 갈 목표.
+    @ObservationIgnored private var anchorGoal: Double?
+    @ObservationIgnored private var anchorSpeed = 0.0
     @ObservationIgnored private var lastClick: (point: CGPoint, time: ContinuousClock.Instant)?
     @ObservationIgnored private var wheelStart: Double?
     @ObservationIgnored private var wheelTarget = 0.0
@@ -59,6 +70,8 @@ final class ZoomModel {
         goal = zoom
         level = zoom.rounded()
         resetFolding()
+        // 실행 인자 `-hover <턴>`: 포인터가 그 턴 위에 있는 모습으로 그린다. 화면을 찍어 확인할 때 쓴다.
+        hoveredTurn = defaults.string(forKey: "hover")
     }
 
     var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets[0] }
@@ -74,15 +87,16 @@ final class ZoomModel {
 
     // MARK: 채팅의 자리
 
-    /// 확대 단계가 정하는 기준 깊이. 요약본에서 0, 상세 메시지에서 1, 도구 사용 기록에서 2다.
-    private var baseDepth: Double { min(2, max(0, zoom - 1)) }
-
-    func depth(of turn: Turn) -> Double {
-        depthOverride ?? min(2, max(0, baseDepth + (offsets[turn.id] ?? 0)))
+    /// 턴의 메시지와 도구 기록이 열린 정도. 확대 단계의 기준(상세 메시지에서 메시지, 도구 사용 기록에서 도구까지)과
+    /// 이 턴만의 상태를 `pin`만큼 섞는다. 이 턴만의 상태는 두 값을 함께 움직여 접힘과 전부 사이를 곧장 오간다.
+    func openness(of turn: Turn, fold: Fold? = nil) -> (messages: Double, tools: Double) {
+        if let depth = depthOverride { return (clamp01(depth), clamp01(depth - 1)) }
+        let fold = fold ?? folds[turn.id] ?? Fold()
+        return (lerp(smooth(zoom - 1), fold.open, fold.pin), lerp(smooth(zoom - 2), fold.open, fold.pin))
     }
 
     func layout(in size: CGSize) -> ChatLayout {
-        ChatLayout.make(turns: ticket.turns, depths: ticket.turns.map(depth(of:)), width: ChatMetrics.columnWidth(size))
+        ChatLayout.make(turns: ticket.turns, openness: ticket.turns.map { openness(of: $0) }, width: ChatMetrics.columnWidth(size))
     }
 
     /// 붙들어 둔 턴이 제자리에 오도록 하는 스크롤 값. 목록의 끝을 넘지 않는다.
@@ -124,11 +138,12 @@ final class ZoomModel {
 
     /// 티켓에 들어왔을 때의 상태: 마지막 턴만 펼치고 그 위는 접는다. 목록의 끝이 보이게 둔다.
     private func resetFolding() {
-        offsetAnimation?.cancel()
-        offsetAnimation = nil
-        offsetVelocity = [:]
-        offsets = ticket.turns.last.map { [$0.id: 2] } ?? [:]
-        offsetGoals = offsets
+        foldAnimation?.cancel()
+        foldAnimation = nil
+        foldSpeeds = [:]
+        anchorGoal = nil
+        folds = ticket.turns.last.map { [$0.id: Fold(pin: 1, open: 1)] } ?? [:]
+        foldGoals = folds
         if case .turn = anchor, UserDefaults.standard.string(forKey: "scroll") == "top" { return }
         anchor = .bottom
     }
@@ -144,15 +159,46 @@ final class ZoomModel {
             return
         }
         lastClick = (point, time)
-        guard let hit = turn(at: point, in: size), let turn = ticket.turns.first(where: { $0.id == hit.id }) else { return }
-        let now = depth(of: turn)
-        // 접을지 펼칠지는 지금 보이는 깊이가 아니라 향하고 있는 깊이로 정한다. 움직이는 중에 눌러도 반대로 간다.
-        let heading = min(2, max(0, baseDepth + (offsetGoals[hit.id] ?? 0)))
-        anchor = .turn(id: hit.id, y: hit.y)
-        // 지금 보이는 깊이에서 출발하게 맞춘 뒤 목표로 보낸다. 기준에 가려 있던 만큼을 건너뛴다.
-        offsets[hit.id] = now - baseDepth
-        offsetGoals[hit.id] = heading > 1.5 ? -2 : 2
-        animateOffsets()
+        guard let hit = turn(at: point, in: size), ticket.turns.contains(where: { $0.id == hit.id }) else { return }
+        toggle(turn: hit.id, in: size)
+    }
+
+    /// 턴을 접거나 끝까지 펼친다. 접을지 펼칠지는 지금 보이는 모습이 아니라 향하고 있는 모습으로 정한다.
+    func toggle(turn id: String, in size: CGSize) {
+        let viewport = ChatMetrics.viewport(size)
+        let before = layout(in: size)
+        guard let box = before.turns.first(where: { $0.id == id }) else { return }
+        let y = box.top - scroll(for: before, viewport: viewport)
+
+        let heading = foldGoals[id] ?? Fold()
+        let headingOpen = heading.pin > 0.5 ? heading.open > 0.5 : level >= 3
+        let target = headingOpen ? 0.0 : 1.0
+        var fold = folds[id] ?? Fold()
+        // 처음 누르는 턴은 기준의 모습에서 목표의 모습으로 바로 섞는다.
+        if fold.pin < 0.001 { fold.open = target }
+        folds[id] = fold
+        foldGoals[id] = Fold(pin: 1, open: target)
+
+        // 누른 턴의 위쪽 끝을 붙든다. 펼친 뒤의 턴이 창 아래로 넘치면 넘치는 만큼만 위로 올린다.
+        anchor = .turn(id: id, y: y)
+        anchorSpeed = 0
+        let after = ChatLayout.make(
+            turns: ticket.turns,
+            openness: ticket.turns.map { openness(of: $0, fold: foldGoals[$0.id]) },
+            width: ChatMetrics.columnWidth(size)
+        )
+        let height = after.turns.first { $0.id == id }?.height ?? box.height
+        // 다 움직인 뒤의 턴이 창 안에 들어오게 한다. 창보다 길면 위쪽 끝을 창의 위에 맞춘다.
+        let settled = max(0, min(y, viewport - height))
+        anchorGoal = abs(settled - y) > 0.5 ? settled : nil
+        animateFolds()
+    }
+
+    /// 포인터가 올라간 자리를 받는다. 채팅 밖이면 nil을 준다.
+    func hover(at point: CGPoint?, in size: CGSize) {
+        var next: String?
+        if let point, zoom > 0.98, depthOverride == nil { next = turn(at: point, in: size)?.id }
+        if next != hoveredTurn { hoveredTurn = next }
     }
 
     /// 확대를 시작할 때 포인터가 가리키는 티켓이나 턴을 기준으로 삼는다. 좌표는 창의 왼쪽 위가 원점이다.
@@ -165,6 +211,7 @@ final class ZoomModel {
             }
             select(ticket: hit?.id ?? ticketID)
         } else if zoom > 0.98, let hit = turn(at: point, in: size) {
+            anchorGoal = nil
             anchor = .turn(id: hit.id, y: hit.y)
         }
     }
@@ -176,6 +223,7 @@ final class ZoomModel {
         let layout = layout(in: size)
         let limit = max(0, layout.height - viewport)
         let next = min(limit, max(0, scroll(for: layout, viewport: viewport) + delta))
+        anchorGoal = nil
         if next >= limit - 0.5 {
             anchor = .bottom
         } else if let first = layout.turns.first {
@@ -184,9 +232,9 @@ final class ZoomModel {
         return true
     }
 
-    private func animateOffsets() {
-        guard offsetAnimation == nil else { return }
-        offsetAnimation = Task { [weak self] in
+    private func animateFolds() {
+        guard foldAnimation == nil else { return }
+        foldAnimation = Task { [weak self] in
             var last = ContinuousClock.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(8))
@@ -194,28 +242,54 @@ final class ZoomModel {
                 let now = ContinuousClock.now
                 let dt = min(0.032, Self.seconds(now - last))
                 last = now
-                var busy = false
-                for (id, goal) in self.offsetGoals {
-                    var value = self.offsets[id] ?? 0
-                    var speed = self.offsetVelocity[id] ?? 0
-                    guard value != goal || speed != 0 else { continue }
-                    speed += (110 * (goal - value) - 21 * speed) * dt
-                    value += speed * dt
-                    if abs(goal - value) < 0.002, abs(speed) < 0.02 {
-                        value = goal
-                        speed = 0
-                    } else {
-                        busy = true
-                    }
-                    self.offsets[id] = value
-                    self.offsetVelocity[id] = speed
-                }
-                if !busy {
-                    self.offsetAnimation = nil
+                if !self.stepFolds(dt) {
+                    self.foldAnimation = nil
                     return
                 }
             }
         }
+    }
+
+    /// 접고 펼치는 값과 붙들어 둔 높이를 dt초만큼 움직인다. 아직 움직이는 중이면 참을 돌려준다.
+    /// 넘치지 않고 멎는 스프링이라 빠르게 출발해 천천히 멎는다. 0.7초쯤 걸리고, 로고 시안의 이동(0.75초)과 비슷한 빠르기다.
+    func stepFolds(_ dt: Double) -> Bool {
+        func spring(_ value: inout Double, _ speed: inout Double, to goal: Double, stiffness: Double = 80, damping: Double = 17.9) -> Bool {
+            guard value != goal || speed != 0 else { return false }
+            speed += (stiffness * (goal - value) - damping * speed) * dt
+            value += speed * dt
+            if abs(goal - value) < 0.001, abs(speed) < 0.01 {
+                value = goal
+                speed = 0
+                return false
+            }
+            return true
+        }
+        var busy = false
+        for (id, goal) in foldGoals {
+            var value = folds[id] ?? Fold()
+            var speed = foldSpeeds[id] ?? Fold()
+            let pinBusy = spring(&value.pin, &speed.pin, to: goal.pin)
+            let openBusy = spring(&value.open, &speed.open, to: goal.open)
+            busy = busy || pinBusy || openBusy
+            if folds[id] != value { folds[id] = value }
+            foldSpeeds[id] = speed
+        }
+        if let goal = anchorGoal, case .turn(let id, var y) = anchor {
+            // 붙들어 둔 높이는 화면의 pt 단위라 멎는 문턱을 따로 둔다.
+            var speed = anchorSpeed
+            speed += (80 * (goal - y) - 17.9 * speed) * dt
+            y += speed * dt
+            if abs(goal - y) < 0.3, abs(speed) < 2 {
+                y = goal
+                speed = 0
+                anchorGoal = nil
+            } else {
+                busy = true
+            }
+            anchorSpeed = speed
+            anchor = .turn(id: id, y: y)
+        }
+        return busy
     }
 
     // MARK: 핀치
@@ -300,14 +374,14 @@ final class ZoomModel {
         chase(next)
     }
 
-    /// 마지막 턴은 펼침, 나머지는 확대 단계를 따름. 지금 보이는 깊이에서 출발해 그 상태로 옮겨 간다.
+    /// 마지막 턴은 펼침, 나머지는 확대 단계를 따름. 지금 보이는 모습에서 그 상태로 옮겨 간다.
     private func restoreFolding() {
         let last = ticket.turns.last?.id
         for turn in ticket.turns {
-            offsets[turn.id] = depth(of: turn) - baseDepth
-            offsetGoals[turn.id] = turn.id == last ? 2 : 0
+            let now = folds[turn.id] ?? Fold()
+            foldGoals[turn.id] = turn.id == last ? Fold(pin: 1, open: 1) : Fold(pin: 0, open: now.open)
         }
-        animateOffsets()
+        animateFolds()
     }
 
     /// 움직이는 중에 목표가 바뀌면 속도를 이어받아 새 목표로 간다.

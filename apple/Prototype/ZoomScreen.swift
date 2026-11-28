@@ -49,6 +49,12 @@ struct ZoomScreen: View {
             .simultaneousGesture(
                 SpatialTapGesture().onEnded { value in model.clicked(at: value.location, in: size) }
             )
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point): model.hover(at: point, in: size)
+                case .ended: model.hover(at: nil, in: size)
+                }
+            }
         }
         .ignoresSafeArea()
         .background(Theme.background)
