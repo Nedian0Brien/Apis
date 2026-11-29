@@ -348,3 +348,10 @@
 - 사용자: "오브젝트 안에 글자들은 폰트를 좀 둥글둥글한 폰트를 써봐"
 - 반영(design `mark-alive.html` Version 4, `workbench.html` Version 2): 눈 자리 글자와 떠오르는 z에 Fredoka 600. 앞서 지정한 시스템 둥근 글꼴은 Safari 밖에서는 적용되지 않았음
 
+### 06:30 · 요청 · 화면 레이아웃 구성
+- 사용자: "작업대는 아직 디자인 퀄리티가 높지 않네", "이제 화면 레이아웃 구성 작업하자", "좌측 사이드바가 있어야 해. 이건 기본적으로 코딩 툴이야. codex, claude code 등의 데스크톱 앱과 비슷한 레이아웃에서 출발해서 우리만의 기능을 더한 구조", "레퍼런스 레포인 Paseo의 레이아웃 구성도 좀 참고해봐"
+- Paseo 확인: docs/design.md(사이드바 선호 320·최소 200, 탐색기 최소 240 + 작업 공간 360, 탭은 좁으면 접히고 넓으면 분할), docs/explorer-sidebar.md(Files와 Changes), docs/glossary.md(Sidebar items: New workspace, History, Search, Schedules / 바닥의 Add project, Usage, 호스트)
+- 반영: design `layout.html` 새 시안(https://claude.ai/artifact/Se8utTdxXF1LnmFH8WzTPN). 사이드바, 대화 줄, 작업대 세 칸. 화면 상태 다섯 가지와 창 크기 세 가지
+- 확인: 이번에는 창 크기 그대로 렌더링한 화면을 직접 보고 고침(사이드바 넘침, 마크 자리, 고정한 판의 폭, 머리 줄). 두 테마와 1180px 폭 확인
+- 기록: main `docs/product-plan.md` 결정 사항
+
