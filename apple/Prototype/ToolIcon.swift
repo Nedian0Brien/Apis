@@ -105,10 +105,10 @@ struct HexNode: View {
         ZStack {
             HexOutline().fill(Theme.panel)
             HexOutline().stroke(Theme.panel, style: StrokeStyle(lineWidth: 7, lineJoin: .round))
-            HexOutline().fill(Color(hex: 0x121316))
-            HexOutline().stroke(Color(hex: 0x383b41), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            HexOutline().fill(Theme.node)
+            HexOutline().stroke(Theme.nodeLine, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
             ToolIcon(kind: kind)
-                .stroke(Color(hex: 0xc9cdd2), style: StrokeStyle(lineWidth: 2.0 * 14 / 24, lineCap: .round, lineJoin: .round))
+                .stroke(Theme.nodeText, style: StrokeStyle(lineWidth: 2.0 * 14 / 24, lineCap: .round, lineJoin: .round))
                 .frame(width: 14, height: 14)
         }
         .frame(width: 30, height: 33)
@@ -119,7 +119,7 @@ struct HexNode: View {
 /// 답은 9pt의 웜 플래티넘, 과정 안의 말은 7pt의 회색이다.
 struct DotNode: View {
     var size = 9.0
-    var color = Theme.accent
+    var color: ThemeColor = Theme.accent
 
     var body: some View {
         Circle()
@@ -142,15 +142,32 @@ struct RingNode: View {
     }
 }
 
-/// 과정이 접힌 구간의 선. 6pt마다 점 하나를 찍는다.
-struct DottedRail: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        var y = rect.minY + 3
-        while y + 3 <= rect.maxY + 0.01 {
-            path.addEllipse(in: CGRect(x: rect.midX - 1.1, y: y - 1.1, width: 2.2, height: 2.2))
-            y += 6
+/// 묶은 도구 줄에 놓이는 작은 육각형. 선 위의 흔적과 같은 생김새를 22×24로 줄였다.
+struct MiniHex: View {
+    let kind: ToolKind
+
+    var body: some View {
+        ZStack {
+            HexOutline().fill(Theme.node)
+            HexOutline().stroke(Theme.nodeLine, style: StrokeStyle(lineWidth: 1.1, lineJoin: .round))
+            ToolIcon(kind: kind)
+                .stroke(Theme.nodeText, style: StrokeStyle(lineWidth: 2.0 * 11 / 24, lineCap: .round, lineJoin: .round))
+                .frame(width: 11, height: 11)
         }
+        .frame(width: 22, height: 24)
+    }
+}
+
+/// 접힌 턴에서 요청의 고리와 답의 점을 잇는 꺾쇠. 선 왼쪽에 놓이고, 두 팔은 노드 앞에서 선과 같은 여백(3pt)을 두고 멈춘다.
+/// `rect`의 위쪽 끝이 고리의 가운데 높이, 아래쪽 끝이 점의 가운데 높이, 오른쪽 끝이 선의 가운데다.
+struct FoldBracket: Shape {
+    func path(in rect: CGRect) -> Path {
+        let x = rect.maxX - 15.75, radius = 4.25
+        var path = Path()
+        path.move(to: CGPoint(x: rect.maxX - 8, y: rect.minY))
+        path.addArc(tangent1End: CGPoint(x: x, y: rect.minY), tangent2End: CGPoint(x: x, y: rect.minY + radius), radius: radius)
+        path.addArc(tangent1End: CGPoint(x: x, y: rect.maxY), tangent2End: CGPoint(x: x + radius, y: rect.maxY), radius: radius)
+        path.addLine(to: CGPoint(x: rect.maxX - 7.5, y: rect.maxY))
         return path
     }
 }

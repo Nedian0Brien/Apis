@@ -1,25 +1,36 @@
 import AppKit
 import SwiftUI
 
-/// 클릭으로 정한 턴 하나의 접힘 상태. 과정이 펼쳐진 정도가 0.18초 동안 `from`에서 `to`로 간다.
+/// 클릭으로 정한 턴 하나의 접힘 상태. 0.18초 동안 `from`에서 `to`로 간다.
 /// 값을 프레임마다 고쳐 쓰지 않고 시각의 함수로 둔다. 화면이 그려지는 때의 시각으로 계산하면 화면 주사와 어긋나지 않는다.
 struct FoldPin: Equatable {
-    var from: Double
-    var to: Double
+    var from: Fold
+    var to: Fold
     var start: Date
 
-    static func settled(_ value: Double) -> FoldPin { FoldPin(from: value, to: value, start: .distantPast) }
+    static func settled(_ value: Fold) -> FoldPin { FoldPin(from: value, to: value, start: .distantPast) }
+
+    /// 지금 보이는 모습에서 목표의 모습으로 가는 움직임.
+    /// 접혀 있는 동안에는 도구가 묶였는지 풀렸는지 보이지 않으므로, 펼칠 모습에 미리 맞춰 두어 펼치는 동안 줄이 움직이지 않게 한다.
+    /// 접을 때도 도구를 그대로 둔 채 접는다.
+    static func move(from shown: Fold, to goal: Fold, at now: Date) -> FoldPin {
+        var from = shown, to = goal
+        if from.open < 0.001 { from.spread = to.spread }
+        if to.open < 0.001 { to.spread = from.spread }
+        return FoldPin(from: from, to: to, start: now)
+    }
 
     func done(at now: Date) -> Bool { now.timeIntervalSince(start) >= ChatMetrics.foldDuration }
 
-    func value(at now: Date) -> Double {
-        let t = clamp01(now.timeIntervalSince(start) / ChatMetrics.foldDuration)
-        return lerp(from, to, ChatMetrics.foldCurve.value(at: t))
+    func value(at now: Date) -> Fold {
+        let t = ChatMetrics.foldCurve.value(at: clamp01(now.timeIntervalSince(start) / ChatMetrics.foldDuration))
+        return Fold(open: lerp(from.open, to.open, t), spread: lerp(from.spread, to.spread, t))
     }
 }
 
-/// 확대 값 하나가 화면 전체의 기준을 정한다. 0은 칸반, 1은 요약본, 2는 상세 메시지, 3은 도구 사용 기록이다.
-/// 채팅에서는 1에서 과정이 접혀 있고 2부터 펼쳐져 있다. 턴마다 클릭으로 접고 펼친 상태가 그 기준 위에 얹힌다.
+/// 확대 값 하나가 화면 전체의 기준을 정한다. 0은 칸반, 1은 대화, 2는 사이에 한 말, 3은 과정 전부다.
+/// 대화에서는 과정이 접혀 있고, 사이에 한 말에서는 말과 묶은 도구가, 과정 전부에서는 도구가 한 줄씩 보인다.
+/// 턴마다 클릭으로 접고 펼친 상태가 그 기준 위에 얹힌다.
 @MainActor
 @Observable
 final class ZoomModel {
@@ -44,7 +55,7 @@ final class ZoomModel {
     var anchor: ScrollAnchor = .bottom
     /// 실행 인자 `-zoom`으로 값을 고정했는지. 고정하면 핀치나 휠을 놓아도 정수 단계로 붙지 않는다.
     var pinned = false
-    /// 실행 인자 `-depth`. 모든 턴의 과정을 이만큼(0 접힘, 1 펼침) 펼쳐 그린다. 화면을 찍어 확인할 때 쓴다.
+    /// 실행 인자 `-depth`. 모든 턴을 이 깊이(0 접힘, 1 사이에 한 말, 2 과정 전부)로 그린다. 화면을 찍어 확인할 때 쓴다.
     var depthOverride: Double?
 
     let tickets = SampleData.tickets
@@ -71,7 +82,7 @@ final class ZoomModel {
             pinned = true
         }
         if defaults.object(forKey: "depth") != nil {
-            depthOverride = clamp01(defaults.double(forKey: "depth"))
+            depthOverride = min(2, max(0, defaults.double(forKey: "depth")))
         }
         if defaults.string(forKey: "scroll") == "top", let id = first.turns.first?.id {
             anchor = .turn(id: id, y: 0)
@@ -103,23 +114,31 @@ final class ZoomModel {
     /// 멈춘 `TimelineView`가 건네는 시각은 움직임이 끝나기 직전의 것일 수 있다.
     func frame(_ date: Date) -> Date { frozenTime ?? (folding ? date : .distantFuture) }
 
-    /// 턴의 과정이 펼쳐진 정도. 클릭으로 정한 턴은 그 값을, 아니면 확대 단계의 기준을 따른다.
-    func openness(of turn: Turn, at now: Date) -> Double {
-        if let depth = depthOverride { return depth }
-        if let pin = pins[turn.id] { return pin.value(at: now) }
-        return smooth(zoom - 1)
+    /// 확대 값이 정하는 기준의 모습. 1에서 접힘, 2에서 사이에 한 말, 3에서 과정 전부이고 그 사이를 잇는다.
+    private var base: Fold { Fold(open: smooth(zoom - 1), spread: smooth(zoom - 2)) }
+
+    /// 확대 단계가 멎었을 때의 기준.
+    private static func base(at level: Double) -> Fold {
+        level >= 3 ? .full : level >= 2 ? .packed : Fold(open: 0, spread: 0)
     }
 
-    /// 턴이 펼쳐진 쪽으로 향하고 있는지. 작업 줄의 "접기"와 "펼치기"를 정한다.
+    /// 턴의 과정이 펼쳐진 정도. 클릭으로 정한 턴은 그 값을, 아니면 확대 단계의 기준을 따른다.
+    func fold(of turn: Turn, at now: Date) -> Fold {
+        if let depth = depthOverride { return Fold(open: clamp01(depth), spread: clamp01(depth - 1)) }
+        if let pin = pins[turn.id] { return pin.value(at: now) }
+        return base
+    }
+
+    /// 턴이 전부 펼쳐진 쪽으로 향하고 있는지. 작업 줄의 "접기"와 "펼치기"를 정한다.
     func expanded(_ turn: Turn) -> Bool {
-        if let depth = depthOverride { return depth > 0.5 }
-        if let pin = pins[turn.id] { return pin.to > 0.5 }
-        return zoom > 1.5
+        if let depth = depthOverride { return depth > 1.5 }
+        if let pin = pins[turn.id] { return pin.to.near(.full) }
+        return zoom > 2.5
     }
 
     func layout(in size: CGSize, at now: Date) -> ChatLayout {
         ChatLayout.make(
-            turns: ticket.turns, openness: ticket.turns.map { openness(of: $0, at: now) },
+            turns: ticket.turns, folds: ticket.turns.map { fold(of: $0, at: now) },
             width: ChatMetrics.columnWidth(size)
         )
     }
@@ -179,7 +198,7 @@ final class ZoomModel {
         foldTimer?.cancel()
         foldTimer = nil
         folding = false
-        pins = ticket.turns.last.map { [$0.id: .settled(1)] } ?? [:]
+        pins = ticket.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
         if case .turn = anchor, UserDefaults.standard.string(forKey: "scroll") == "top" { return }
         anchor = .bottom
     }
@@ -192,14 +211,17 @@ final class ZoomModel {
         toggle(turn: id, in: size)
     }
 
-    /// 턴의 과정을 접거나 펼친다. 어느 쪽으로 갈지는 지금 보이는 모습이 아니라 향하고 있는 모습으로 정한다.
+    /// 턴을 전부 펼치거나 되돌린다. 전부 펼쳐져 있으면 확대 단계의 모습으로 돌아가고, 단계의 모습이 이미 전부이면 접는다.
+    /// 어느 쪽으로 갈지는 지금 보이는 모습이 아니라 향하고 있는 모습으로 정한다.
     /// 누른 턴의 위쪽 끝을 붙들어 두어, 누른 작업 줄이 화면의 같은 높이에 머문다.
     func toggle(turn id: String, in size: CGSize) {
         let now = clock
         let layout = layout(in: size, at: now)
         guard let box = layout.turns.first(where: { $0.id == id }), box.foldable else { return }
         anchor = .turn(id: id, y: box.top - scroll(for: layout, viewport: ChatMetrics.viewport(size)))
-        pins[id] = FoldPin(from: box.open, to: expanded(box.turn) ? 0 : 1, start: now)
+        let home = Self.base(at: level)
+        let goal: Fold = expanded(box.turn) ? (home.near(.full) ? .folded : home) : .full
+        pins[id] = .move(from: box.fold, to: goal, at: now)
         startFolding()
     }
 
@@ -334,44 +356,44 @@ final class ZoomModel {
         chase(next)
     }
 
-    /// 새 단계의 기본(마지막 턴은 펼침, 나머지는 단계의 기준)으로 돌아간다.
+    /// 새 단계의 기본(마지막 턴은 전부 펼침, 나머지는 단계의 기준)으로 돌아간다.
     /// 기준과 같은 모습인 턴은 놓아 주어 확대 값을 따라 움직이게 하고, 이미 기본의 모습인 턴은 그대로 둔다.
     /// 그 밖의 턴만 0.18초 동안 기본의 모습으로 옮긴다.
     private func restoreFolding(to next: Double) {
         let now = clock
-        let base = smooth(zoom - 1)
-        let nextBase = next >= 2 ? 1.0 : 0.0
+        let base = self.base
+        let nextBase = Self.base(at: next)
         let last = ticket.turns.last?.id
         var moving = false
         for turn in ticket.turns {
-            let goal = turn.id == last ? 1.0 : nextBase
-            let shown = openness(of: turn, at: now)
+            let goal = turn.id == last ? Fold.full : nextBase
+            let shown = fold(of: turn, at: now)
             if let pin = pins[turn.id] {
-                if goal == nextBase, abs(shown - base) < 0.001 {
+                if goal.near(nextBase), shown.near(base) {
                     pins[turn.id] = nil
-                } else if pin.to != goal {
-                    pins[turn.id] = FoldPin(from: shown, to: goal, start: now)
+                } else if !pin.to.near(goal) {
+                    pins[turn.id] = .move(from: shown, to: goal, at: now)
                     moving = true
                 }
-            } else if goal != nextBase {
-                pins[turn.id] = FoldPin(from: shown, to: goal, start: now)
-                moving = moving || abs(shown - goal) > 0.001
+            } else if !goal.near(nextBase) {
+                pins[turn.id] = .move(from: shown, to: goal, at: now)
+                moving = moving || !shown.near(goal)
             }
         }
         if moving { startFolding() }
     }
 
     /// 확대가 단계에 멎은 뒤, 겉모습이 바뀌지 않는 범위에서 턴별 상태를 정리한다.
-    /// 기준과 같은 값으로 멎은 턴은 놓아 주고, 마지막 턴은 펼친 채로 붙들어 다음 축소에서 접히지 않게 한다.
+    /// 기준과 같은 모습으로 멎은 턴은 놓아 주고, 마지막 턴은 펼친 채로 붙들어 다음 축소에서 접히지 않게 한다.
     private func settlePins() {
         let now = clock
-        let base = smooth(zoom - 1)
+        let base = self.base
         let last = ticket.turns.last?.id
         for turn in ticket.turns {
             if let pin = pins[turn.id] {
-                if turn.id != last, pin.done(at: now), pin.to == base { pins[turn.id] = nil }
-            } else if turn.id == last, base == 1 {
-                pins[turn.id] = .settled(1)
+                if turn.id != last, pin.done(at: now), pin.to.near(base) { pins[turn.id] = nil }
+            } else if turn.id == last, base.near(.full) {
+                pins[turn.id] = .settled(.full)
             }
         }
     }

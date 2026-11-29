@@ -26,14 +26,20 @@ enum MarkState: String, Sendable {
 }
 
 /// Apis 마크. 치수와 색, 움직임 식은 design 레포 `works/2026-11-apis-logo/`의 `apis_parts.py`와 `status-motion.html`에서 옮겼다.
+/// 밝은 테마의 마크는 같은 폴더의 `mark-light.html`(페일 티타늄)에서 옮겼다.
 struct ApisMark: View {
     var state: MarkState
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !state.isAnimated)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
-                MarkRenderer.draw(&context, size: size, state: state, time: time)
+                if scheme == .light {
+                    MarkRenderer.drawLight(&context, size: size, state: state, time: time)
+                } else {
+                    MarkRenderer.draw(&context, size: size, state: state, time: time)
+                }
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -167,5 +173,191 @@ enum MarkRenderer {
             .init(color: look.core[2], location: 1),
         ])
         canvas.fill(cell, with: .linearGradient(coreGradient, startPoint: CGPoint(x: 228, y: 216), endPoint: CGPoint(x: 284, y: 296)))
+    }
+
+    // MARK: 밝은 테마 (페일 티타늄)
+
+    /// 색상(도), 채도(%), 밝기(%)를 0~1의 빨강, 초록, 파랑으로.
+    static func parts(_ h: Double, _ s: Double, _ l: Double) -> [Double] {
+        let s = min(100, max(0, s)) / 100, l = l / 100
+        let a = s * min(l, 1 - l)
+        return [0.0, 8.0, 4.0].map { n in
+            let k = (n + h / 30).truncatingRemainder(dividingBy: 12)
+            return l - a * max(-1, min(k - 3, 9 - k, 1))
+        }
+    }
+
+    // 면의 밝기 범위. 가장 어두운 면도 밝은 금속 빛깔에 머문다.
+    static let metalLow = parts(214, 11, 66)
+    static let metalHigh = parts(214, 33, 98.5)
+    /// 빛을 잃은 면과 모서리 그늘의 색.
+    static let shade = Color(hue: 214, saturation: 10.45, lightness: 68)
+    /// 그림자의 색. 금속의 색을 띤다.
+    static let cast = Color(hue: 214, saturation: 31, lightness: 23)
+
+    static func metal(_ value: Double) -> Color {
+        let k = pow(clamp01(value), 0.9)
+        return Color(
+            .sRGB,
+            red: metalLow[0] + (metalHigh[0] - metalLow[0]) * k,
+            green: metalLow[1] + (metalHigh[1] - metalLow[1]) * k,
+            blue: metalLow[2] + (metalHigh[2] - metalLow[2]) * k
+        )
+    }
+
+    struct LightLook {
+        /// 면이 윤기를 잃고 가라앉는 정도.
+        var dull = 0.0
+        /// 빛을 받은 면의 바깥쪽 색과 안쪽 색, 둘레로 번지는 색.
+        var lit = [Color.white, Color.white]
+        var bloom = Color.white
+        var core: [Color]
+    }
+
+    static func lightLook(_ state: MarkState) -> LightLook {
+        func tones(_ hue: Double, _ saturation: Double, _ levels: [Double]) -> [Color] {
+            levels.map { Color(hue: hue, saturation: saturation, lightness: $0) }
+        }
+        switch state {
+        case .done:
+            return LightLook(core: tones(214, 24.75, [72, 55, 40]))
+        case .preparing, .generating, .executing:
+            return LightLook(
+                dull: 0.5,
+                lit: [Color(hue: 214, saturation: 100, lightness: 98.5), Color(hue: 214, saturation: 60, lightness: 85)],
+                bloom: Color(hue: 214, saturation: 45, lightness: 56),
+                core: tones(214, 45, [80, 58, 43])
+            )
+        case .needsInput:
+            return LightLook(
+                lit: [Color(hex: 0xfff8e6), Color(hex: 0xffd98a)], bloom: Color(hex: 0xe5a52c),
+                core: [Color(hex: 0xf0c56c), Color(hex: 0xd39a2c), Color(hex: 0x9c6e14)]
+            )
+        case .attention:
+            return LightLook(
+                lit: [Color(hex: 0xf2fbf4), Color(hex: 0xb4e6c2)], bloom: Color(hex: 0x3fae68),
+                core: [Color(hex: 0x8fd0a2), Color(hex: 0x4fa66d), Color(hex: 0x2f7a4a)]
+            )
+        case .failed:
+            return LightLook(dull: 0.62, core: [Color(hex: 0xeda093), Color(hex: 0xd0604f), Color(hex: 0x9c3c2e)])
+        }
+    }
+
+    /// 밝은 테마의 마크. 면은 밝은 금속이고 면 사이는 실제로 띄운다. 빛은 왼쪽 위에서 오고 그림자는 오른쪽 아래로 떨어진다.
+    /// 빛을 받은 면은 환해지면서 그 색이 둘레로 번진다. 32pt 아래에서는 면을 한 가지 밝기로 칠하고 틈을 넓힌다.
+    static func drawLight(_ context: inout GraphicsContext, size: CGSize, state: MarkState, time: Double) {
+        let side = min(size.width, size.height), scale = side / 452, small = side <= 32
+        var canvas = context
+        canvas.scaleBy(x: scale, y: scale)
+        canvas.translateBy(x: -30, y: -30)
+        let look = lightLook(state)
+        // 필터의 길이는 화면의 pt로 주어야 해서 마크의 좌표 단위에 배율을 곱한다.
+        func shadows(_ layer: inout GraphicsContext, wide: (Double, Double, Double), near: (Double, Double, Double)) {
+            layer.addFilter(.shadow(color: cast.opacity(0.17), radius: wide.0 * scale, x: wide.1 * scale, y: wide.2 * scale))
+            layer.addFilter(.shadow(color: cast.opacity(0.24), radius: near.0 * scale, x: near.1 * scale, y: near.2 * scale))
+        }
+
+        struct Facet {
+            var path = Path()
+            var outer = (CGPoint.zero, CGPoint.zero)
+            var inner = (CGPoint.zero, CGPoint.zero)
+            var normal = (0.0, 0.0)
+            var brightness = 0.0
+            var glow = 0.0
+        }
+        let inset = (small ? 8.0 : 3.5) / sin(Double.pi / 3)
+        var facets: [Facet] = []
+        for i in 0..<6 {
+            let j = (i + 1) % 6
+            let angle = (-60.0 + 60.0 * Double(i)) * Double.pi / 180
+            let motion = wave(state, facet: i, time: time)
+            let dx = cos(angle) * motion.lift, dy = sin(angle) * motion.lift
+            let a = vertex(outer, i, dx: dx, dy: dy), b = vertex(outer, j, dx: dx, dy: dy)
+            let c = vertex(inner, j, dx: dx, dy: dy), d = vertex(inner, i, dx: dx, dy: dy)
+            // 옆 변을 안쪽으로 들여 면 사이를 띄운다.
+            let length = hypot(b.x - a.x, b.y - a.y)
+            let ux = (b.x - a.x) / length * inset, uy = (b.y - a.y) / length * inset
+            var facet = Facet()
+            facet.outer = (CGPoint(x: a.x + ux, y: a.y + uy), CGPoint(x: b.x - ux, y: b.y - uy))
+            facet.inner = (CGPoint(x: d.x + ux, y: d.y + uy), CGPoint(x: c.x - ux, y: c.y - uy))
+            facet.path.move(to: facet.outer.0)
+            facet.path.addLine(to: facet.outer.1)
+            facet.path.addLine(to: facet.inner.1)
+            facet.path.addLine(to: facet.inner.0)
+            facet.path.closeSubpath()
+            facet.normal = (cos(angle), sin(angle))
+            facet.brightness = (cos(angle - light) + 1) / 2
+            facet.glow = motion.glow
+            facets.append(facet)
+        }
+        func middle(_ pair: (CGPoint, CGPoint)) -> CGPoint { CGPoint(x: (pair.0.x + pair.1.x) / 2, y: (pair.0.y + pair.1.y) / 2) }
+        func edge(_ pair: (CGPoint, CGPoint), _ normal: (Double, Double), by distance: Double) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: pair.0.x + normal.0 * distance, y: pair.0.y + normal.1 * distance))
+            path.addLine(to: CGPoint(x: pair.1.x + normal.0 * distance, y: pair.1.y + normal.1 * distance))
+            return path
+        }
+
+        // 링: 그림자, 면, 깎인 모서리, 윤기를 잃은 빛깔
+        canvas.drawLayer { layer in
+            shadows(&layer, wide: (26, 5, 20), near: (6, 1.5, 6))
+            for facet in facets {
+                let t = facet.brightness
+                if small {
+                    layer.fill(facet.path, with: .color(metal(0.3)))
+                } else {
+                    let gradient = Gradient(stops: [
+                        .init(color: metal(t + 0.10), location: 0),
+                        .init(color: metal(t), location: 0.55),
+                        .init(color: metal(t - 0.14), location: 1),
+                    ])
+                    layer.fill(facet.path, with: .linearGradient(gradient, startPoint: middle(facet.outer), endPoint: middle(facet.inner)))
+                    layer.stroke(edge(facet.outer, facet.normal, by: -2.2), with: .color(.white.opacity(0.5 + 0.5 * t)), lineWidth: 3.4)
+                    layer.stroke(edge(facet.inner, facet.normal, by: 2), with: .color(shade.opacity(0.75 - 0.35 * t)), lineWidth: 3)
+                }
+                if look.dull > 0 { layer.fill(facet.path, with: .color(shade.opacity(look.dull))) }
+            }
+        }
+
+        // 빛을 받은 면: 둘레로 번지는 빛, 환한 면, 바깥 모서리의 흰 빛
+        for facet in facets where facet.glow > 0.001 {
+            if small {
+                var lit = canvas
+                lit.opacity = facet.glow
+                lit.fill(facet.path, with: .color(look.bloom))
+                continue
+            }
+            canvas.drawLayer { layer in
+                layer.opacity = facet.glow * 0.8
+                layer.addFilter(.blur(radius: 13 * scale))
+                layer.fill(facet.path, with: .color(look.bloom))
+            }
+            var lit = canvas
+            lit.opacity = facet.glow
+            let gradient = Gradient(stops: [
+                .init(color: look.lit[0], location: 0),
+                .init(color: look.lit[0], location: 0.3),
+                .init(color: look.lit[1], location: 1),
+            ])
+            lit.fill(facet.path, with: .linearGradient(gradient, startPoint: middle(facet.outer), endPoint: middle(facet.inner)))
+            lit.stroke(edge(facet.outer, facet.normal, by: -2.4), with: .color(.white), lineWidth: 3.8)
+        }
+
+        // 가운데 셀
+        var cell = Path()
+        for i in 0..<6 {
+            let point = vertex(small ? core * 1.3 : core, i)
+            if i == 0 { cell.move(to: point) } else { cell.addLine(to: point) }
+        }
+        cell.closeSubpath()
+        let coreGradient = Gradient(stops: [
+            .init(color: look.core[0], location: 0),
+            .init(color: look.core[1], location: 0.5),
+            .init(color: look.core[2], location: 1),
+        ])
+        canvas.drawLayer { layer in
+            shadows(&layer, wide: (12, 2.5, 9), near: (3, 0.8, 3))
+            layer.fill(cell, with: .linearGradient(coreGradient, startPoint: CGPoint(x: 228, y: 216), endPoint: CGPoint(x: 284, y: 296)))
+        }
     }
 }

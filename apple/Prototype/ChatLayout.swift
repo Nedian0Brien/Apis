@@ -76,6 +76,9 @@ enum ChatMetrics {
     /// 줄의 위쪽 끝에서 흔적의 가운데까지.
     static let dotDrop = 25.5
     static let hexDrop = 21.5
+    /// 이어서 쓴 도구를 한 줄로 묶은 줄의 높이와, 그 줄에 놓이는 작은 육각형의 가운데까지.
+    static let packHeight = 42.0
+    static let packDrop = 14.0
     // 답
     static let answerTop = 9.0
     static let answerBottom = 30.0
@@ -97,15 +100,37 @@ enum ChatMetrics {
     static func viewport(_ size: CGSize) -> Double { max(0, size.height - headerBottom - bottomReserve) }
 }
 
-/// 과정 안의 한 줄. `top`은 과정 블록의 위쪽 끝이 원점이고, 다 펼쳤을 때의 자리다.
+/// 턴의 과정이 펼쳐진 정도. `open`은 과정이 보이는 정도(0 접힘, 1 보임)이고,
+/// `spread`는 이어서 쓴 도구가 한 줄 묶음에서 한 줄씩으로 풀린 정도(0 묶음, 1 풀림)다.
+struct Fold: Equatable, Sendable {
+    var open: Double
+    var spread: Double
+
+    /// 과정이 접힌 모습. 다시 펼칠 때 줄이 움직이지 않도록 도구는 풀린 채로 둔다.
+    static let folded = Fold(open: 0, spread: 1)
+    /// 사이에 한 말과 묶은 도구가 보이는 모습.
+    static let packed = Fold(open: 1, spread: 0)
+    /// 과정이 전부 펼쳐진 모습.
+    static let full = Fold(open: 1, spread: 1)
+
+    func near(_ other: Fold) -> Bool {
+        // 접혀 있으면 도구가 묶였는지 풀렸는지는 보이지 않는다.
+        if open < 0.001, other.open < 0.001 { return true }
+        return abs(open - other.open) < 0.001 && abs(spread - other.spread) < 0.001
+    }
+}
+
+/// 과정 안의 한 줄. `top`은 과정 블록의 위쪽 끝이 원점이다.
 struct RowBox: Identifiable {
     enum Content {
         case say(String, lines: Int)
-        case tool(ToolRecord)
+        /// 이어서 쓴 도구들. 묶여 있으면 한 줄, 풀리면 도구마다 한 줄이다.
+        case tools([ToolRecord])
     }
 
     let id: String
     let top: Double
+    let height: Double
     let content: Content
 }
 
@@ -115,17 +140,18 @@ struct TurnBox: Identifiable {
     let top: Double
     let height: Double
     let isFirst: Bool
-    /// 과정이 펼쳐진 정도. 0 접힘, 1 펼침.
-    let open: Double
+    let fold: Fold
     let bubble: CGRect
     let bubbleLines: Int
     let workTop: Double
     let rows: [RowBox]
-    /// 다 펼친 과정의 높이.
+    /// 지금의 `spread`에서 다 보였을 때의 과정 높이.
     let processHeight: Double
     let answerLines: Int
 
     var id: String { turn.id }
+    /// 과정이 보이는 정도. 0 접힘, 1 보임.
+    var open: Double { fold.open }
     var processTop: Double { workTop + ChatMetrics.workHeight }
     var answerTop: Double { processTop + processHeight * open }
     /// 접을 과정이 있는지.
@@ -142,12 +168,12 @@ struct ChatLayout {
     var markY: Double { height - ChatMetrics.endHeight + ChatMetrics.markDrop }
 
     @MainActor
-    static func make(turns: [Turn], openness: [Double], width: Double) -> ChatLayout {
+    static func make(turns: [Turn], folds: [Fold], width: Double) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
         for (index, turn) in turns.enumerated() {
             let box = turnBox(
-                turn, open: clamp01(openness[index]), width: width, top: top,
+                turn, fold: Fold(open: clamp01(folds[index].open), spread: clamp01(folds[index].spread)), width: width, top: top,
                 isFirst: index == 0, isLast: index == turns.count - 1
             )
             boxes.append(box)
@@ -169,11 +195,11 @@ struct ChatLayout {
         return y >= box.workTop && y < box.processTop ? box : nil
     }
 
-    /// 과정의 줄은 다 펼친 자리 하나만 구한다. 접고 펼칠 때는 그 블록을 보이는 높이만큼 잘라 그리고,
-    /// 답은 잘린 높이만큼 통째로 오르내린다.
+    /// 과정의 줄은 다 보였을 때의 자리로 구한다. 접고 펼칠 때는 그 블록을 보이는 높이만큼 잘라 그리고,
+    /// 답은 잘린 높이만큼 통째로 오르내린다. 이어서 쓴 도구의 묶음은 `spread`에 따라 한 줄과 여러 줄 사이의 높이를 가진다.
     @MainActor
     private static func turnBox(
-        _ turn: Turn, open: Double, width: Double, top: Double, isFirst: Bool, isLast: Bool
+        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool
     ) -> TurnBox {
         typealias M = ChatMetrics
 
@@ -189,17 +215,28 @@ struct ChatLayout {
         let messageWidth = min(M.messageMax, width - M.rail)
         var rows: [RowBox] = []
         var y = 0.0
+        var run: [ToolRecord] = []
+        func flush() {
+            guard let first = run.first else { return }
+            let listed = Double(run.count) * (M.toolTop + M.codeHeight + M.rowBottom)
+            let height = lerp(M.packHeight, listed, fold.spread)
+            rows.append(RowBox(id: first.id + "-run", top: y, height: height, content: .tools(run)))
+            y += height
+            run = []
+        }
         for step in turn.process {
             switch step {
             case .message(let id, let text):
+                flush()
                 let lines = TextMeasure.lines(text, size: M.textSize, width: messageWidth)
-                rows.append(RowBox(id: id, top: y, content: .say(text, lines: lines)))
-                y += max(M.sayMin, M.sayTop + Double(lines) * M.lineBox + M.rowBottom)
+                let height = max(M.sayMin, M.sayTop + Double(lines) * M.lineBox + M.rowBottom)
+                rows.append(RowBox(id: id, top: y, height: height, content: .say(text, lines: lines)))
+                y += height
             case .tool(let record):
-                rows.append(RowBox(id: record.id, top: y, content: .tool(record)))
-                y += M.toolTop + M.codeHeight + M.rowBottom
+                run.append(record)
             }
         }
+        flush()
 
         let answerLines = turn.answer.map { TextMeasure.lines($0, size: M.textSize, width: messageWidth) } ?? 0
         let answerHeight = answerLines == 0 ? 0 : max(
@@ -207,8 +244,8 @@ struct ChatLayout {
         )
         let workTop = bubble.height + M.requestGap
         return TurnBox(
-            turn: turn, top: top, height: workTop + M.workHeight + y * open + answerHeight,
-            isFirst: isFirst, open: open, bubble: bubble, bubbleLines: bubbleLines,
+            turn: turn, top: top, height: workTop + M.workHeight + y * fold.open + answerHeight,
+            isFirst: isFirst, fold: fold, bubble: bubble, bubbleLines: bubbleLines,
             workTop: workTop, rows: rows, processHeight: y, answerLines: answerLines
         )
     }

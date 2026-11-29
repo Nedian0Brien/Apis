@@ -7,6 +7,7 @@ struct ChatLayer: View {
     let size: CGSize
     /// 그릴 시각. 접고 펼치는 값이 이 시각으로 정해진다.
     let now: Date
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let ticket = model.ticket
@@ -40,11 +41,11 @@ struct ChatLayer: View {
             RoundedRectangle(cornerRadius: radius).fill(Theme.card)
             RoundedRectangle(cornerRadius: radius)
                 .fill(LinearGradient(
-                    stops: [.init(color: Color(hex: 0x0e0e11), location: 0), .init(color: Theme.panel, location: 1)],
+                    stops: [.init(color: Theme.panelTop.color(scheme), location: 0), .init(color: Theme.panel.color(scheme), location: 1)],
                     startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 160 / max(160, frame.height))
                 ))
                 .opacity(grow)
-            RoundedRectangle(cornerRadius: radius).stroke(Theme.line, lineWidth: 1).opacity(1 - grow)
+            RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.line, lineWidth: 1).opacity(1 - grow)
 
             HStack(spacing: min(10 * scale, 16)) {
                 ApisMark(state: ticket.state)
@@ -175,18 +176,17 @@ struct TurnView: View {
         .frame(width: width, height: box.height, alignment: .topLeading)
     }
 
-    /// 세로 선. 작업 줄 구간은 과정이 접혀 있으면 점선, 펼쳐져 있으면 실선이고 그 사이를 엇갈려 바꾼다.
+    /// 세로 선은 첫 요청의 고리에서 끝까지 끊기지 않는다. 과정이 접힌 턴에서는 선 왼쪽의 꺾쇠가 요청의 고리와 답의 점을 잇고, 펼치면 사라진다.
     @ViewBuilder
     private var rail: some View {
-        let solid = box.foldable ? box.open : 1
-        segment(from: box.isFirst ? M.ringDrop : 0, to: box.workTop)
-        segment(from: box.workTop, to: box.processTop).opacity(solid)
-        DottedRail()
-            .fill(Theme.railDot)
-            .frame(width: 3, height: M.workHeight - 8)
-            .offset(x: railX - 1.5, y: box.workTop + 4)
-            .opacity(1 - solid)
-        segment(from: box.processTop, to: box.height)
+        segment(from: box.isFirst ? M.ringDrop : 0, to: box.height)
+        if box.foldable, box.turn.answer != nil, box.open < 1 {
+            FoldBracket()
+                .stroke(Theme.bracket, lineWidth: 1.5)
+                .frame(width: railX, height: box.answerTop + M.answerDotDrop - M.ringDrop)
+                .offset(y: M.ringDrop)
+                .opacity(1 - box.open)
+        }
     }
 
     private func segment(from top: Double, to bottom: Double) -> some View {
@@ -196,7 +196,7 @@ struct TurnView: View {
             .offset(x: railX - 0.75, y: top)
     }
 
-    /// 과정. 줄은 다 펼친 자리에 그대로 두고, 보이는 높이만큼만 잘라 낸다. 접혀 있을수록 흐리고 8pt 위에 있다.
+    /// 과정. 줄은 다 보였을 때의 자리에 두고, 보이는 높이만큼만 잘라 낸다. 접혀 있을수록 흐리고 8pt 위에 있다.
     private var process: some View {
         ZStack(alignment: .topLeading) {
             ForEach(box.rows) { row in
@@ -205,9 +205,8 @@ struct TurnView: View {
                     DotNode(size: 7, color: Theme.dim).position(x: railX, y: row.top + M.dotDrop)
                     message(text, lines: lines, color: Theme.secondary)
                         .offset(x: M.rail, y: row.top + M.sayTop)
-                case .tool(let record):
-                    HexNode(kind: record.kind).position(x: railX, y: row.top + M.hexDrop)
-                    toolLine(record).offset(x: M.rail, y: row.top + M.toolTop)
+                case .tools(let records):
+                    toolRun(records, row: row)
                 }
             }
         }
@@ -218,19 +217,50 @@ struct TurnView: View {
         .offset(y: box.processTop - M.foldRise * (1 - box.open))
     }
 
+    /// 이어서 쓴 도구들. 묶여 있으면 아이콘과 결과만 한 줄로, 풀리면 도구마다 명령과 결과를 한 줄씩 보인다.
+    /// 두 모습을 같은 자리에 놓고 높이로 오간다. 글이 겹쳐 보이지 않게 묶은 줄이 먼저 사라진 뒤에 풀린 줄이 나타난다.
+    private func toolRun(_ records: [ToolRecord], row: RowBox) -> some View {
+        let spread = box.fold.spread, step = M.toolTop + M.codeHeight + M.rowBottom
+        return ZStack(alignment: .topLeading) {
+            if spread < 1 {
+                HStack(spacing: 10) {
+                    ForEach(records) { MiniHex(kind: $0.kind) }
+                    Text(records.map(\.result).joined(separator: " · "))
+                        .font(.system(size: M.smallSize))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+                .fixedSize()
+                .opacity(1 - smooth(spread / 0.4))
+                .offset(x: M.rail, y: M.packDrop - 12)
+            }
+            if spread > 0 {
+                ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
+                    HexNode(kind: record.kind).position(x: railX, y: Double(index) * step + M.hexDrop)
+                    toolLine(record).offset(x: M.rail, y: Double(index) * step + M.toolTop)
+                }
+                .opacity(smooth((spread - 0.4) / 0.6))
+            }
+        }
+        .frame(width: width, height: Double(records.count) * step, alignment: .topLeading)
+        .frame(height: row.height, alignment: .top)
+        .clipped()
+        .offset(y: row.top)
+    }
+
     private func toolLine(_ record: ToolRecord) -> some View {
         HStack(spacing: 12) {
             Text(record.command)
                 .font(.system(size: M.smallSize, design: .monospaced))
                 // 브라우저는 고정폭 글꼴의 자간 보정을 하지 않는다. 그 폭에 맞춘다.
                 .tracking(-0.27)
-                .foregroundStyle(Color(hex: 0xd9dce0))
+                .foregroundStyle(Theme.chipText)
                 .lineLimit(1)
                 .frame(height: M.smallBox)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6)
-                .background(Color(hex: 0x131417), in: RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: 0x25272b), lineWidth: 1))
+                .background(Theme.chip, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.chipLine, lineWidth: 1))
             Text(record.result)
                 .font(.system(size: M.smallSize))
                 .foregroundStyle(Theme.muted)
@@ -250,17 +280,17 @@ struct TurnView: View {
             .frame(width: box.bubble.width, height: box.bubble.height)
             .background(
                 UnevenRoundedRectangle(topLeadingRadius: 17, bottomLeadingRadius: 17, bottomTrailingRadius: 5, topTrailingRadius: 17)
-                    .fill(Color(hex: 0x1a1b1f))
+                    .fill(Theme.bubble)
             )
             .overlay(
                 UnevenRoundedRectangle(topLeadingRadius: 17, bottomLeadingRadius: 17, bottomTrailingRadius: 5, topTrailingRadius: 17)
-                    .strokeBorder(Color(hex: 0x292b30), lineWidth: 1)
+                    .strokeBorder(Theme.bubbleLine, lineWidth: 1)
             )
             .offset(x: box.bubble.minX, y: box.bubble.minY)
     }
 
     /// 줄 높이를 CSS의 line-height와 같은 값으로 고정한다. 한글이 섞인 줄은 글꼴이 바뀌어 기본 줄 높이가 달라지기 때문이다.
-    private func message(_ text: String, lines: Int, color: Color) -> some View {
+    private func message(_ text: String, lines: Int, color: ThemeColor) -> some View {
         Text(text)
             .font(.system(size: M.textSize))
             .lineHeight(.exact(points: M.lineBox))
@@ -309,14 +339,14 @@ struct WorkStrip: View {
             .foregroundStyle(lit ? Theme.secondary : Theme.muted)
             if foldable {
                 Text(expanded ? "접기" : "펼치기")
-                    .foregroundStyle(Theme.accent.opacity(lit ? 1 : 0.72))
+                    .foregroundStyle(Theme.accentText.opacity(lit ? 1 : 0.85))
             }
         }
         .font(.system(size: ChatMetrics.smallSize))
         .frame(height: ChatMetrics.smallBox)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(Color.white.opacity(lit ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.hover.opacity(lit ? 1 : 0), in: RoundedRectangle(cornerRadius: 8))
         .fixedSize()
         // 포인터를 올리면 바로 밝아지고, 떠나면 0.15초에 걸쳐 돌아간다.
         .animation(lit ? nil : .easeOut(duration: 0.15), value: lit)
@@ -327,6 +357,6 @@ struct WorkStrip: View {
     }
 
     private var separator: some View {
-        Text("·").foregroundStyle(Theme.railDot).padding(.horizontal, 6)
+        Text("·").foregroundStyle(Theme.separator).padding(.horizontal, 6)
     }
 }

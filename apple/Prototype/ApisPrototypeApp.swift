@@ -5,6 +5,15 @@ import SwiftUI
 struct ApisPrototypeApp: App {
     @State private var model = ZoomModel()
 
+    /// 실행 인자 `-theme light`나 `-theme dark`로 테마를 고정한다. 없으면 시스템을 따른다.
+    private static let scheme: ColorScheme? = {
+        switch UserDefaults.standard.string(forKey: "theme") {
+        case "light": .light
+        case "dark": .dark
+        default: nil
+        }
+    }()
+
     /// 확인용 실행 인자.
     /// `-snapshot <경로>`: 창을 띄우지 않고 지금 상태의 화면을 PNG로 쓰고 끝낸다.
     /// `-film <폴더> -filmturn <턴>`: 그 턴의 작업 줄을 눌렀을 때의 움직임을 1/120초 간격의 PNG로 쓰고 끝낸다. 한 번 더 눌러 되돌아가는 움직임까지 담는다.
@@ -45,7 +54,7 @@ struct ApisPrototypeApp: App {
         let renderer = ImageRenderer(
             content: ZoomScreen(model: model)
                 .frame(width: size.width, height: size.height)
-                .environment(\.colorScheme, .dark)
+                .environment(\.colorScheme, scheme ?? .dark)
         )
         renderer.scale = scale
         if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
@@ -58,7 +67,7 @@ struct ApisPrototypeApp: App {
         WindowGroup("Apis 프로토타입") {
             ZoomScreen(model: model)
                 .frame(minWidth: 1000, minHeight: 660)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(Self.scheme)
                 .onAppear { WheelInput.shared.attach(model) }
         }
         .defaultSize(width: 1240, height: 800)
@@ -72,11 +81,11 @@ struct ApisPrototypeApp: App {
                 Divider()
                 Button("칸반") { model.snap(to: 0) }
                     .keyboardShortcut("0", modifiers: .command)
-                Button("요약본") { model.snap(to: 1) }
+                Button("대화") { model.snap(to: 1) }
                     .keyboardShortcut("1", modifiers: .command)
-                Button("상세 메시지") { model.snap(to: 2) }
+                Button("사이에 한 말") { model.snap(to: 2) }
                     .keyboardShortcut("2", modifiers: .command)
-                Button("도구 사용 기록") { model.snap(to: 3) }
+                Button("과정 전부") { model.snap(to: 3) }
                     .keyboardShortcut("3", modifiers: .command)
             }
         }

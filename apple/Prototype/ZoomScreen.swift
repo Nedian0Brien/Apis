@@ -19,7 +19,7 @@ struct ZoomScreen: View {
             let originY = lerp(card.minY, 0, grow) - scale * card.minY
 
             ZStack(alignment: .topLeading) {
-                Theme.background
+                Rectangle().fill(Theme.background)
 
                 KanbanLayer(model: model, size: size)
                     .scaleEffect(scale, anchor: .topLeading)
@@ -78,7 +78,7 @@ struct PromptBar: View {
         .foregroundStyle(Theme.muted)
         .padding(.horizontal, 16)
         .frame(width: 620, height: 44)
-        .background(Color(hex: 0x121316), in: RoundedRectangle(cornerRadius: 14))
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
         .opacity(0.6)
         .accessibilityLabel("입력창, 사용할 수 없음")
@@ -89,7 +89,7 @@ struct PromptBar: View {
 struct LevelBar: View {
     let model: ZoomModel
     let zoom: Double
-    private let names = ["칸반", "요약본", "상세 메시지", "도구 사용 기록"]
+    private let names = ["칸반", "대화", "사이에 한 말", "과정 전부"]
 
     var body: some View {
         HStack(spacing: 14) {
@@ -102,14 +102,14 @@ struct LevelBar: View {
                             .foregroundStyle(Theme.text.opacity(0.45 + 0.55 * near))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.10 * near), in: Capsule())
+                            .background(Theme.text.opacity(0.10 * near), in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(4)
-            .background(Color(hex: 0x121316), in: Capsule())
+            .background(Theme.control, in: Capsule())
             .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
 
             Text("예시 데이터 · 칸반의 열 구성은 가정")
