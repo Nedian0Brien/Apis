@@ -49,6 +49,7 @@ open build/Build/Products/Debug/ApisPrototype.app
 | `-zoom 1.5` | 확대 값을 고정한다. 핀치를 놓아도 단계로 붙지 않는다 |
 | `-ticket summary-api` | 처음 고를 티켓 |
 | `-depth 1` | 모든 턴을 이 깊이로 그린다. 0 접힘, 1 사이에 한 말, 2 과정 전부 |
+| `-marksheet /경로/파일.png -marktime 0.3` | 마크만 54, 100, 216pt로 늘어놓은 그림을 쓰고 끝낸다. `-marktime`은 움직임을 그 시각에 멈춘다 |
 | `-theme light` | 테마를 고정한다. `light`나 `dark`. 없으면 시스템을 따르고, `-snapshot`에서는 어두운 테마다 |
 | `-scroll top` | 목록을 맨 위에서 시작한다 |
 | `-hover t2` | 포인터가 그 턴의 작업 줄 위에 있는 모습으로 그린다 |

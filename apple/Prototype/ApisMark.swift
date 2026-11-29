@@ -31,9 +31,13 @@ struct ApisMark: View {
     var state: MarkState
     @Environment(\.colorScheme) private var scheme
 
+    /// 실행 인자 `-marktime <초>`: 움직임을 그 시각에 멈춘 모습으로 그린다. 화면을 찍어 시안과 견줄 때 쓴다.
+    private static let frozenTime: Double? = UserDefaults.standard.object(forKey: "marktime") == nil
+        ? nil : UserDefaults.standard.double(forKey: "marktime")
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !state.isAnimated)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
+            let time = Self.frozenTime ?? timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
                 if scheme == .light {
                     MarkRenderer.drawLight(&context, size: size, state: state, time: time)
@@ -251,7 +255,8 @@ enum MarkRenderer {
         canvas.scaleBy(x: scale, y: scale)
         canvas.translateBy(x: -30, y: -30)
         let look = lightLook(state)
-        // 필터의 길이는 화면의 pt로 주어야 해서 마크의 좌표 단위에 배율을 곱한다.
+        // 필터의 길이는 화면의 pt라서 마크의 좌표 단위에 배율을 곱한다(54, 100, 216pt로 그려 그림자가 크기를 따라 커지는 것을 확인했다).
+        // 흐림의 반지름은 시안의 표준 편차의 두 배로 준다. 같은 값으로는 시안보다 좁게 퍼졌다.
         func shadows(_ layer: inout GraphicsContext, wide: (Double, Double, Double), near: (Double, Double, Double)) {
             layer.addFilter(.shadow(color: cast.opacity(0.17), radius: wide.0 * scale, x: wide.1 * scale, y: wide.2 * scale))
             layer.addFilter(.shadow(color: cast.opacity(0.24), radius: near.0 * scale, x: near.1 * scale, y: near.2 * scale))
@@ -300,7 +305,7 @@ enum MarkRenderer {
 
         // 링: 그림자, 면, 깎인 모서리, 윤기를 잃은 빛깔
         canvas.drawLayer { layer in
-            shadows(&layer, wide: (26, 5, 20), near: (6, 1.5, 6))
+            shadows(&layer, wide: (30, 5, 20), near: (6.4, 1.5, 6))
             for facet in facets {
                 let t = facet.brightness
                 if small {
@@ -329,7 +334,7 @@ enum MarkRenderer {
             }
             canvas.drawLayer { layer in
                 layer.opacity = facet.glow * 0.8
-                layer.addFilter(.blur(radius: 13 * scale))
+                layer.addFilter(.blur(radius: 26 * scale))
                 layer.fill(facet.path, with: .color(look.bloom))
             }
             var lit = canvas
@@ -356,7 +361,7 @@ enum MarkRenderer {
             .init(color: look.core[2], location: 1),
         ])
         canvas.drawLayer { layer in
-            shadows(&layer, wide: (12, 2.5, 9), near: (3, 0.8, 3))
+            shadows(&layer, wide: (14, 2.5, 9), near: (3.2, 0.8, 3))
             layer.fill(cell, with: .linearGradient(coreGradient, startPoint: CGPoint(x: 228, y: 216), endPoint: CGPoint(x: 284, y: 296)))
         }
     }

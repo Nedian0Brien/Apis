@@ -45,6 +45,27 @@ struct ApisPrototypeApp: App {
             exit(0)
         }
 
+        // `-marksheet <경로>`: 마크만 크기별로 늘어놓은 그림을 쓰고 끝낸다. `-marktime`과 함께 써서 시안의 마크와 견준다.
+        if let path = defaults.string(forKey: "marksheet") {
+            let sheet = HStack(spacing: 40) {
+                ForEach([54.0, 100.0, 216.0], id: \.self) { side in
+                    ForEach([MarkState.done, .preparing, .executing], id: \.self) { state in
+                        ApisMark(state: state).frame(width: side, height: side)
+                    }
+                }
+            }
+            .padding(50)
+            .background(Theme.panel)
+            .environment(\.colorScheme, Self.scheme ?? .dark)
+            let renderer = ImageRenderer(content: sheet)
+            renderer.scale = 4
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+               let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: path))
+            }
+            exit(0)
+        }
+
         guard let path = defaults.string(forKey: "snapshot") else { return }
         Self.write(ZoomModel(), size: size, scale: 2, to: path)
         exit(0)
