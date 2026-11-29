@@ -8,35 +8,35 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 배치: 위는 마크 하나가 서는 무대와 상태 단추, 아래는 마크가 일하는 대상 위를 날아다니는 장면. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"], :root 외 19` |  |  | 아직 |
-| 2 | 스타일 | 채팅의 끝부분 | `.chat, .r, .r::before, .req::before 외 9` |  |  | 아직 |
-| 3 | 스타일 | 마크: 두 테마의 그림을 겹쳐 두고 테마에 맞는 쪽만 보인다. | `.mark, .mark::before, .mark svg,.m-light, .m-metal 외 12` |  |  | 아직 |
-| 4 | 스타일 | 듣는 중(제안): 글을 쓰거나 말하는 동안 입력창을 향한 면이 밝아진다 | `.mark[data-state="listening"] .glow.f1, .mark[data-state="listening"][data-live] .glow.f1, @keyframes hear` |  |  | 아직 |
-| 5 | 스타일 | 새로 생기는 줄은 높이로 열린다 | `.grow, .grow.open, .grow > div, h2` |  |  | 아직 |
-| 6 | 스타일 | 마크의 몸: 자리(--bx, --by), 기울기(--tilt), 눈의 자리(--gx, --gy) | `.cr, .cr .mark` |  |  | 아직 |
-| 7 | 스타일 | 마크는 불투명한 물체다. | `.cr .mark::before, .cr .core, .cr.blink .core, .cr.nod .mark 외 16` |  |  | 아직 |
-| 8 | 스타일 | 가운데 눈 자리의 글자: 자는 중 zzz, 물어볼 것이 있음 ?, 실패 !, 말하는 중 점 세 개. | `.glyph, .cr[data-glyph] .glyph, .cr[data-glyph] .core, .glyph .dots 외 11` |  |  | 아직 |
-| 9 | 스타일 | 말하는 중: 가볍게 끄덕이며 점 세 개가 차례로 뛴다. | `.cr[data-mood="speak"] .mark` |  |  | 아직 |
-| 10 | 스타일 | 자는 중: 수면 모자를 쓰고 눈을 감은 채 느리게 숨 쉰다. | `.mark svg.nightcap, .cr[data-mood="sleep"] .mark svg.nightcap` |  |  | 아직 |
-| 11 | 스타일 | 모자의 색: 라이트는 페일 티타늄 마크에 맞춘 슬레이트 블루 천과 흰 단, 다크는 차콜 천과 밝은 회색 단. | `.nightcap, .nc-cast, .nc-crease, .nc-sheen 외 10` |  |  | 아직 |
-| 12 | 스타일 | 깨어 있음, 듣는 중, 마침: 숨 | `.cr[data-mood="awake"] .core,.cr[data-mood="listen"] .core,.cr[data-mood="done"] .core,.cr[data-mood="ask"] .core, @keyframes breath` |  |  | 아직 |
-| 13 | 스타일 | 생각하는 중: 위를 보며 눈을 굴린다 | `.cr[data-mood="think"] .mark, @keyframes muse, .cr[data-mood="think"] .core, @keyframes ponder` |  |  | 아직 |
-| 14 | 스타일 | 생성 중(생각하는 중, 말하는 중): 면이 물결처럼 차례로 솟았다 | `.cr[data-mood="think"] .mark,.cr[data-mood="speak"] .mark, .cr[data-mood="think"] .fc,.cr[data-mood="speak"] .fc, .cr[data-mood="think"] .glow,.cr[data-mood="speak"] .glow, @keyframes swell 외 1` |  |  | 아직 |
-| 15 | 스타일 | 일하는 중: 몸을 까딱인다. | `.cr[data-mood="work"] .mark, @keyframes bob` |  |  | 아직 |
-| 16 | 스타일 | 물어볼 것이 있음: 가끔 폴짝 뛰며 고개를 흔들어 부른다 | `.cr[data-mood="ask"] .mark, @keyframes hey` |  |  | 아직 |
-| 17 | 스타일 | 실패: 움찔한 뒤 고개를 떨군다 | `.cr[data-mood="fail"] .mark, @keyframes wince` |  |  | 아직 |
-| 18 | 스타일 | 움직이지 않는 쪽은 그 자세로 멈춘다 | `.cr.frozen,.cr.frozen *` |  |  | 아직 |
-| 19 | 스타일 | 무대: 마크 하나 | `.states, .stand, .stand::after, .cap` |  |  | 아직 |
-| 20 | 스타일 | 일하는 모습: 왼쪽은 대화, 오른쪽은 에이전트가 보는 대상 | `.job, .jobhead, .desk, .talk 외 26` |  |  | 아직 |
-| 21 | 스타일 | 날아다니는 마크 | `.fly, .fly::after, .fly.away::after, .fly.moving::after 외 10` |  |  | 아직 |
-| 22 | 코드 | 마크. | `RANK` |  |  | 아직 |
-| 23 | 코드 | 면 하나의 묶음. | `faceGroup` |  |  | 아직 |
-| 24 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` |  |  | 아직 |
-| 25 | 코드 | 상태마다: 이름, 마크의 상태(색과 빛), 눈이 쉬는 자리, 언제 이러는지. | `MOODS` |  |  | 아직 |
-| 26 | 코드 | quiet: 상태만 바꾸고 마침의 폴짝·훑는 빛 같은 한 번의 몸짓은 하지 않는다(칸반에 처음 놓을 때) | `feel` |  |  | 아직 |
-| 27 | 코드 | 깨어 있을 때 스스로 하는 짓. | `fidget` |  |  | 아직 |
-| 28 | 코드 | 날아가는 자리: 대상의 왼쪽 위 모서리 바깥. | `spot` |  |  | 아직 |
-| 29 | 코드 | 요청을 받고, 화면을 살피고, 코드를 고치고, 다시 화면으로 확인한 뒤 돌아와 알린다. | `run` |  |  | 아직 |
+| 1 | 스타일 | 배치: 위는 마크 하나가 서는 무대와 상태 단추, 아래는 마크가 일하는 대상 위를 날아다니는 장면. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"], :root 외 19` | Tokens.swift |  | 옮김(색 토큰). 무대 배치는 뺌(시안 페이지의 장치) |
+| 2 | 스타일 | 채팅의 끝부분 | `.chat, .r, .r::before, .req::before 외 9` |  |  | 뺌(시안 페이지의 대화 견본, 대화 줄은 chat-levels 기준으로 2단계) |
+| 3 | 스타일 | 마크: 두 테마의 그림을 겹쳐 두고 테마에 맞는 쪽만 보인다. | `.mark, .mark::before, .mark svg,.m-light, .m-metal 외 12` | ApisMark.swift | -marksheet | 옮김 |
+| 4 | 스타일 | 듣는 중(제안): 글을 쓰거나 말하는 동안 입력창을 향한 면이 밝아진다 | `.mark[data-state="listening"] .glow.f1, .mark[data-state="listening"][data-live] .glow.f1, @keyframes hear` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 5 | 스타일 | 새로 생기는 줄은 높이로 열린다 | `.grow, .grow.open, .grow > div, h2` |  |  | 아직(대화 줄 2단계) |
+| 6 | 스타일 | 마크의 몸: 자리(--bx, --by), 기울기(--tilt), 눈의 자리(--gx, --gy) | `.cr, .cr .mark` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 7 | 스타일 | 마크는 불투명한 물체다. | `.cr .mark::before, .cr .core, .cr.blink .core, .cr.nod .mark 외 16` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 8 | 스타일 | 가운데 눈 자리의 글자: 자는 중 zzz, 물어볼 것이 있음 ?, 실패 !, 말하는 중 점 세 개. | `.glyph, .cr[data-glyph] .glyph, .cr[data-glyph] .core, .glyph .dots 외 11` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 9 | 스타일 | 말하는 중: 가볍게 끄덕이며 점 세 개가 차례로 뛴다. | `.cr[data-mood="speak"] .mark` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 10 | 스타일 | 자는 중: 수면 모자를 쓰고 눈을 감은 채 느리게 숨 쉰다. | `.mark svg.nightcap, .cr[data-mood="sleep"] .mark svg.nightcap` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 11 | 스타일 | 모자의 색: 라이트는 페일 티타늄 마크에 맞춘 슬레이트 블루 천과 흰 단, 다크는 차콜 천과 밝은 회색 단. | `.nightcap, .nc-cast, .nc-crease, .nc-sheen 외 10` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 12 | 스타일 | 깨어 있음, 듣는 중, 마침: 숨 | `.cr[data-mood="awake"] .core,.cr[data-mood="listen"] .core,.cr[data-mood="done"] .core,.cr[data-mood="ask"] .core, @keyframes breath` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 13 | 스타일 | 생각하는 중: 위를 보며 눈을 굴린다 | `.cr[data-mood="think"] .mark, @keyframes muse, .cr[data-mood="think"] .core, @keyframes ponder` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 14 | 스타일 | 생성 중(생각하는 중, 말하는 중): 면이 물결처럼 차례로 솟았다 | `.cr[data-mood="think"] .mark,.cr[data-mood="speak"] .mark, .cr[data-mood="think"] .fc,.cr[data-mood="speak"] .fc, .cr[data-mood="think"] .glow,.cr[data-mood="speak"] .glow, @keyframes swell 외 1` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 15 | 스타일 | 일하는 중: 몸을 까딱인다. | `.cr[data-mood="work"] .mark, @keyframes bob` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 16 | 스타일 | 물어볼 것이 있음: 가끔 폴짝 뛰며 고개를 흔들어 부른다 | `.cr[data-mood="ask"] .mark, @keyframes hey` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 17 | 스타일 | 실패: 움찔한 뒤 고개를 떨군다 | `.cr[data-mood="fail"] .mark, @keyframes wince` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 18 | 스타일 | 움직이지 않는 쪽은 그 자세로 멈춘다 | `.cr.frozen,.cr.frozen *` | Creature.swift |  | 뺌(결정 바뀜: 마크는 저마다 움직임, 박자 어긋내기로 옮김) |
+| 19 | 스타일 | 무대: 마크 하나 | `.states, .stand, .stand::after, .cap` |  |  | 뺌(시안 페이지의 무대와 상태 단추) |
+| 20 | 스타일 | 일하는 모습: 왼쪽은 대화, 오른쪽은 에이전트가 보는 대상 | `.job, .jobhead, .desk, .talk 외 26` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 21 | 스타일 | 날아다니는 마크 | `.fly, .fly::after, .fly.away::after, .fly.moving::after 외 10` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 22 | 코드 | 마크. | `RANK` | ApisMark.swift | -marksheet | 옮김 |
+| 23 | 코드 | 면 하나의 묶음. | `faceGroup` | ApisMark.swift | -marksheet | 옮김 |
+| 24 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` | ApisMark.swift | -marksheet | 옮김 |
+| 25 | 코드 | 상태마다: 이름, 마크의 상태(색과 빛), 눈이 쉬는 자리, 언제 이러는지. | `MOODS` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 26 | 코드 | quiet: 상태만 바꾸고 마침의 폴짝·훑는 빛 같은 한 번의 몸짓은 하지 않는다(칸반에 처음 놓을 때) | `feel` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 27 | 코드 | 깨어 있을 때 스스로 하는 짓. | `fidget` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 28 | 코드 | 날아가는 자리: 대상의 왼쪽 위 모서리 바깥. | `spot` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 29 | 코드 | 요청을 받고, 화면을 살피고, 코드를 고치고, 다시 화면으로 확인한 뒤 돌아와 알린다. | `run` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
 
 ## 대화 줄: 확대 단계와 접기 (`chat-levels.html`)
 

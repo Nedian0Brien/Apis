@@ -78,6 +78,24 @@ enum Theme {
     static let hover = ThemeColor(light: Color.black.opacity(0.05), dark: Color.white.opacity(0.055))
 }
 
+/// 두 테마의 그림자 목록(CSS box-shadow). blur는 CSS의 흐림 반지름이고 SwiftUI의 shadow 반지름에 그대로 쓴다.
+struct ThemeShadow: Sendable {
+    struct Layer: Sendable { var x, y, blur: Double; var color: Color }
+    let light: [Layer]
+    let dark: [Layer]
+    func layers(_ scheme: ColorScheme) -> [Layer] { scheme == .dark ? dark : light }
+}
+
+extension View {
+    /// 시안의 box-shadow 목록을 그대로 건다.
+    func themeShadow(_ s: ThemeShadow, _ scheme: ColorScheme) -> some View {
+        let l = s.layers(scheme)
+        return self
+            .shadow(color: l.count > 1 ? l[1].color : .clear, radius: l.count > 1 ? l[1].blur / 2 : 0, x: l.count > 1 ? l[1].x : 0, y: l.count > 1 ? l[1].y : 0)
+            .shadow(color: l.first?.color ?? .clear, radius: (l.first?.blur ?? 0) / 2, x: l.first?.x ?? 0, y: l.first?.y ?? 0)
+    }
+}
+
 func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
 func clamp01(_ x: Double) -> Double { min(1, max(0, x)) }
 /// 0과 1 사이를 천천히 출발해 천천히 멎는 곡선으로 잇는다.

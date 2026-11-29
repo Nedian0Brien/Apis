@@ -45,20 +45,27 @@ struct ApisPrototypeApp: App {
             exit(0)
         }
 
-        // `-marksheet <경로>`: 마크만 크기별로 늘어놓은 그림을 쓰고 끝낸다. `-marktime`과 함께 써서 시안의 마크와 견준다.
+        // `-marksheet <경로>`: 마크의 몸짓 아홉 가지를 두 테마로 늘어놓은 그림을 쓰고 끝낸다(시안 mark-alive.html의 무대 크기 132pt).
+        // `-marktime <초>`와 함께 써서 몸짓을 바꾼 뒤 그 시각의 모습을 시안의 같은 시각과 견준다. `-markside`로 크기를 바꾼다.
         if let path = defaults.string(forKey: "marksheet") {
-            let sheet = HStack(spacing: 40) {
-                ForEach([54.0, 100.0, 216.0], id: \.self) { side in
-                    ForEach([MarkState.done, .preparing, .executing], id: \.self) { state in
-                        ApisMark(state: state).frame(width: side, height: side)
+            let side = defaults.object(forKey: "markside") == nil ? 132.0 : defaults.double(forKey: "markside")
+            let sheet = VStack(spacing: 0) {
+                ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
+                    HStack(spacing: 24) {
+                        ForEach(Mood.allCases, id: \.self) { mood in
+                            VStack(spacing: 10) {
+                                CreatureView(mood: mood, seed: 7, announce: true).frame(width: side, height: side)
+                                Text(mood.name).font(.system(size: 12)).foregroundStyle(Tok.sub)
+                            }
+                        }
                     }
+                    .padding(.horizontal, 40).padding(.vertical, 46)
+                    .background(Tok.panel)
+                    .environment(\.colorScheme, scheme)
                 }
             }
-            .padding(50)
-            .background(Theme.panel)
-            .environment(\.colorScheme, Self.scheme ?? .dark)
             let renderer = ImageRenderer(content: sheet)
-            renderer.scale = 4
+            renderer.scale = 2
             if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
                let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) {
                 try? png.write(to: URL(fileURLWithPath: path))
