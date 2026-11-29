@@ -242,9 +242,10 @@ struct TurnView: View {
     private var bubble: some View {
         Text(box.turn.request)
             .font(.system(size: M.textSize))
-            .lineSpacing(M.lineBox - TextMeasure.natural(M.textSize))
+            .lineHeight(.exact(points: M.lineBox))
             .foregroundStyle(Theme.text)
             .fixedSize(horizontal: box.bubbleLines == 1, vertical: true)
+            .offset(y: M.textDrop)
             .frame(width: box.bubble.width - 34, alignment: .leading)
             .frame(width: box.bubble.width, height: box.bubble.height)
             .background(
@@ -258,13 +259,14 @@ struct TurnView: View {
             .offset(x: box.bubble.minX, y: box.bubble.minY)
     }
 
-    /// 줄 상자의 높이를 CSS의 line-height와 같게 맞춘다. 첫 줄 위와 마지막 줄 아래에도 반 줄 간격이 들어간다.
+    /// 줄 높이를 CSS의 line-height와 같은 값으로 고정한다. 한글이 섞인 줄은 글꼴이 바뀌어 기본 줄 높이가 달라지기 때문이다.
     private func message(_ text: String, lines: Int, color: Color) -> some View {
         Text(text)
             .font(.system(size: M.textSize))
-            .lineSpacing(M.lineBox - TextMeasure.natural(M.textSize))
+            .lineHeight(.exact(points: M.lineBox))
             .foregroundStyle(color)
             .fixedSize(horizontal: lines == 1, vertical: true)
+            .offset(y: M.textDrop)
             .frame(width: messageWidth, height: Double(lines) * M.lineBox, alignment: .leading)
     }
 }

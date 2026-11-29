@@ -55,7 +55,6 @@ final class ZoomModel {
     /// 마지막으로 향한 확대 단계. 단계가 바뀌면 턴마다 접고 펼친 것을 기본으로 되돌린다.
     @ObservationIgnored private var level = 0.0
     @ObservationIgnored private var foldTimer: Task<Void, Never>?
-    @ObservationIgnored private var lastClick: (point: CGPoint, time: ContinuousClock.Instant)?
     @ObservationIgnored private var wheelStart: Double?
     @ObservationIgnored private var wheelTarget = 0.0
     @ObservationIgnored private var wheelEased = false
@@ -125,15 +124,16 @@ final class ZoomModel {
         )
     }
 
-    /// 붙들어 둔 턴이 제자리에 오도록 하는 스크롤 값. 목록의 끝을 넘지 않는다.
+    /// 붙들어 둔 턴이 제자리에 오도록 하는 스크롤 값.
+    /// 턴을 붙든 동안에는 목록의 끝을 넘어도 그대로 둔다. 아래쪽 턴을 접어 목록이 짧아져도 누른 작업 줄이 포인터 아래에 머문다.
+    /// 끝을 넘은 만큼은 로고 아래의 빈 자리로 보이고, 목록을 위로 올리면 줄어든다.
     func scroll(for layout: ChatLayout, viewport: Double) -> Double {
-        let limit = max(0, layout.height - viewport)
         switch anchor {
         case .bottom:
-            return limit
+            return max(0, layout.height - viewport)
         case .turn(let id, let y):
             let top = layout.turns.first { $0.id == id }?.top ?? 0
-            return min(limit, max(0, top - y))
+            return max(0, top - y)
         }
     }
 
@@ -188,13 +188,6 @@ final class ZoomModel {
     func clicked(at point: CGPoint, in size: CGSize) {
         // 티켓을 눌러 들어오는 중의 클릭은 턴에 쓰지 않는다.
         guard zoom > 0.98, animation == nil, depthOverride == nil else { return }
-        // 더블클릭의 두 번째 클릭은 버린다. 두 번 눌러 펼쳤다가 바로 접히는 일이 없게 한다.
-        let time = ContinuousClock.now
-        if let last = lastClick, Self.seconds(time - last.time) < NSEvent.doubleClickInterval,
-           abs(point.x - last.point.x) < 6, abs(point.y - last.point.y) < 6 {
-            return
-        }
-        lastClick = (point, time)
         guard let id = workRow(at: point, in: size) else { return }
         toggle(turn: id, in: size)
     }
@@ -248,8 +241,10 @@ final class ZoomModel {
         let viewport = ChatMetrics.viewport(size)
         let layout = layout(in: size, at: clock)
         let limit = max(0, layout.height - viewport)
-        let next = min(limit, max(0, scroll(for: layout, viewport: viewport) + delta))
-        if next >= limit - 0.5 {
+        let current = scroll(for: layout, viewport: viewport)
+        // 턴을 접어 끝을 넘어 있으면 더 내려가지는 않고, 올리는 만큼만 줄어든다. 휠을 굴리는 순간 목록이 튀지 않는다.
+        let next = max(0, delta > 0 ? min(current + delta, max(limit, current)) : current + delta)
+        if abs(next - limit) < 0.5 {
             anchor = .bottom
         } else if let first = layout.turns.first {
             anchor = .turn(id: first.id, y: -next)

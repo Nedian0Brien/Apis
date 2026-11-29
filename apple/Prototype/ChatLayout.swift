@@ -8,11 +8,6 @@ enum TextMeasure {
         mono ? .monospacedSystemFont(ofSize: size, weight: .regular) : .systemFont(ofSize: size)
     }
 
-    /// 줄 간격을 더하지 않은 한 줄의 높이.
-    static func natural(_ size: Double) -> Double {
-        NSLayoutManager().defaultLineHeight(for: font(size))
-    }
-
     static func width(_ text: String, size: Double, mono: Bool = false) -> Double {
         ceil((text as NSString).size(withAttributes: [.font: font(size, mono: mono)]).width)
     }
@@ -23,14 +18,13 @@ enum TextMeasure {
     static func lines(_ text: String, size: Double, width: Double) -> Int {
         let key = "\(size)|\(width)|\(text)"
         if let known = lineCounts[key] { return known }
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakStrategy = .standard
-        let rect = (text as NSString).boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font(size), .paragraphStyle: paragraph]
+        // 줄을 실제로 나눠 센다. 높이를 줄 높이로 나누면 한글이 섞인 줄의 높이가 달라 여러 줄에서 어긋난다.
+        let setter = CTFramesetterCreateWithAttributedString(
+            NSAttributedString(string: text, attributes: [.font: font(size)])
         )
-        let count = max(1, Int((rect.height / natural(size)).rounded()))
+        let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 100_000), transform: nil)
+        let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), path, nil)
+        let count = max(1, CFArrayGetCount(CTFrameGetLines(frame)))
         lineCounts[key] = count
         return count
     }
@@ -55,6 +49,8 @@ enum ChatMetrics {
     static let mark = 54.0
     static let textSize = 15.5
     static let lineBox = 15.5 * 1.62
+    /// 줄 높이를 고정하면 글자가 줄 상자의 위쪽에 붙는다. 브라우저처럼 가운데에 오도록 내리는 값이고, 시안과 겹쳐 놓고 쟀다.
+    static let textDrop = 2.75
     static let smallSize = 13.0
     static let smallBox = 13.0 * 1.62
     /// 메시지 글의 최대 너비(58ch).
