@@ -23,6 +23,11 @@ enum Theme {
     static let secondary = Color(hex: 0xb1b6bc)
     static let muted = Color(hex: 0x7c8289)
     static let accent = Color(hex: 0xbdb5a8)
+    static let dim = Color(hex: 0x8a8f98)
+    /// 접힌 구간의 점선과 통계 사이의 가운뎃점.
+    static let railDot = Color(hex: 0x4b4e55)
+    static let plus = Color(hex: 0x8fb09a)
+    static let minus = Color(hex: 0xb58f86)
 }
 
 func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }

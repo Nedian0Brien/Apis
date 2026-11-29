@@ -47,17 +47,14 @@ enum Draft: Sendable {
 struct Turn: Identifiable, Sendable {
     let id: String
     let request: String
-    /// 마지막 걸음은 턴을 끝내는 메시지다.
+    /// 마지막 걸음이 메시지이면 그것이 턴의 답이다.
     let steps: [Step]
-    /// 에이전트가 턴을 끝내며 쓴 요약. 접힌 턴에 보인다.
-    let summary: String
     let seconds: Int
     let tokens: Int
 
-    init(id: String, request: String, summary: String, seconds: Int, tokens: Int, _ drafts: [Draft]) {
+    init(id: String, request: String, seconds: Int, tokens: Int, _ drafts: [Draft]) {
         self.id = id
         self.request = request
-        self.summary = summary
         self.seconds = seconds
         self.tokens = tokens
         steps = drafts.enumerated().map { index, draft in
@@ -73,7 +70,17 @@ struct Turn: Identifiable, Sendable {
         }
     }
 
+    /// 턴을 끝내는 답. 채팅에서 항상 보인다.
+    var answer: String? { steps.last?.text }
+    /// 답까지 간 과정: 사이에 한 말과 쓴 도구. 채팅에서 접히는 부분이다.
+    var process: [Step] { answer == nil ? steps : Array(steps.dropLast()) }
     var tools: [ToolRecord] { steps.compactMap(\.tool) }
+    /// 쓴 도구의 종류. 처음 쓴 순서대로 한 번씩.
+    var kinds: [ToolKind] {
+        var seen: [ToolKind] = []
+        for tool in tools where !seen.contains(tool.kind) { seen.append(tool.kind) }
+        return seen
+    }
     var added: Int { tools.reduce(0) { $0 + $1.added } }
     var removed: Int { tools.reduce(0) { $0 + $1.removed } }
     var duration: String { seconds >= 60 ? "\(seconds / 60)분 \(seconds % 60)초" : "\(seconds)초" }
@@ -112,9 +119,8 @@ enum SampleData {
             id: "summary-api", title: "요약 API 500 오류 수정", repo: "server", state: .executing, column: .working,
             lastLine: "PR 생성 후 CI 대기",
             turns: [
-                // 첫 턴의 걸음은 design 레포 `works/2026-11-apis-logo/chat-motion.html`의 대본과 같다.
+                // 세 턴의 걸음과 수치는 design 레포 `works/2026-11-apis-logo/chat-fold.html`의 예시와 같다.
                 Turn(id: "t1", request: "서버에서 요약 API가 500 오류를 내. 고쳐 줘.",
-                     summary: "빈 본문 요약 시 발생하는 예외 수정. 테스트 14개 통과.",
                      seconds: 102, tokens: 18_200, [
                         .say("요약 API의 코드를 살펴보겠습니다."),
                         .run(.git, "git status", "작업 트리 깨끗함"),
@@ -125,7 +131,6 @@ enum SampleData {
                         .say("빈 본문은 요약을 건너뛰고 빈 결과를 돌려주게 했습니다. 테스트 14개가 통과했습니다."),
                      ]),
                 Turn(id: "t2", request: "공백만 있는 본문도 같이 처리해 줘.",
-                     summary: "공백만 있는 본문도 빈 본문으로 처리. 테스트 2개 추가.",
                      seconds: 41, tokens: 6_900, [
                         .say("본문의 앞뒤 공백을 걷어 낸 뒤에 비었는지 검사하도록 바꾸겠습니다."),
                         .edit("summary.py", 3, 1),
@@ -133,7 +138,6 @@ enum SampleData {
                         .say("공백과 줄바꿈만 있는 글, 탭만 있는 글 두 경우를 테스트에 더했고 16개가 모두 통과했습니다. 요약 길이를 구하는 계산은 건드리지 않았습니다."),
                      ]),
                 Turn(id: "t3", request: "PR 올려 줘.",
-                     summary: "브랜치 푸시, PR 생성. CI 실행 중.",
                      seconds: 28, tokens: 5_300, [
                         .say("브랜치를 올리고 PR을 열겠습니다."),
                         .run(.git, "git push -u origin fix/empty-summary", "브랜치 올림"),
@@ -186,7 +190,7 @@ enum SampleData {
         drafts.append(.say(detail))
         let seconds = 20 + tools.count * 17 + detail.count / 6
         let turn = Turn(
-            id: "\(id)-turn", request: request, summary: lastLine + ".",
+            id: "\(id)-turn", request: request,
             seconds: seconds, tokens: 2_400 + detail.count * 31, drafts
         )
         return Ticket(id: id, title: title, repo: repo, state: state, column: column, lastLine: lastLine, turns: [turn])

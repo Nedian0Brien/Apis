@@ -28,7 +28,10 @@ struct ZoomScreen: View {
                     .blur(radius: 10 * grow)
                     .allowsHitTesting(zoom < 0.5)
 
-                ChatLayer(model: model, zoom: zoom, size: size)
+                // 접고 펼치는 동안만 화면 주사에 맞춰 다시 그린다.
+                TimelineView(.animation(paused: !model.folding)) { context in
+                    ChatLayer(model: model, zoom: zoom, size: size, now: model.frame(context.date))
+                }
 
                 VStack(spacing: 12) {
                     PromptBar()
@@ -45,7 +48,7 @@ struct ZoomScreen: View {
                     .onChanged { value in model.pinchChanged(value.magnification, at: value.startLocation, in: size) }
                     .onEnded { _ in model.pinchEnded() }
             )
-            // 턴을 고르는 클릭과 더블클릭. 줄마다 받지 않고 누른 자리로 턴을 찾는다.
+            // 작업 줄을 누르는 클릭. 줄마다 받지 않고 누른 자리로 턴을 찾는다.
             .simultaneousGesture(
                 SpatialTapGesture().onEnded { value in model.clicked(at: value.location, in: size) }
             )

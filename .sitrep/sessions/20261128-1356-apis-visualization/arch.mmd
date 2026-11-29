@@ -1,12 +1,13 @@
 flowchart TD
   V[시각화 단계] --> Z[확대·축소 전환]
-  Z --> M[ZoomModel 확대 값과 턴별 깊이]
+  Z --> M[ZoomModel 확대 값과 턴별 접힘]
   I[핀치 · 휠 · 클릭] --> M
   M --> K[KanbanLayer 칸반]
   M --> L[ChatLayout 자리 계산]
-  H[(chat-motion.html 치수)] --> L
+  H[(chat-fold.html 치수)] --> L
   L --> C[ChatLayer 그리기]
-  L --> F[접힌 턴: 아이콘 줄 · 통계]
+  L --> F[작업 줄 · 과정 · 답]
+  Z --> D{상세·도구 단계의 모습}
   Z --> R{실시간 조작 확인}
   V --> T2[칸반 화면]
   V --> T3[채팅: 입력창 · 권한 응답]
@@ -18,5 +19,5 @@ flowchart TD
   classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4,color:#000000
   class M,I,K,L,H,C,F done
   class V,Z doing
-  class R decide
+  class R,D decide
   class T2,T3,T4,T6 todo

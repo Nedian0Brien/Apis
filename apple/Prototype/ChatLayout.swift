@@ -17,7 +17,12 @@ enum TextMeasure {
         ceil((text as NSString).size(withAttributes: [.font: font(size, mono: mono)]).width)
     }
 
+    private static var lineCounts: [String: Int] = [:]
+
+    /// 그 너비에서 글이 차지하는 줄 수. 접고 펼치는 동안 프레임마다 묻기 때문에 한 번 잰 값을 적어 둔다.
     static func lines(_ text: String, size: Double, width: Double) -> Int {
+        let key = "\(size)|\(width)|\(text)"
+        if let known = lineCounts[key] { return known }
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakStrategy = .standard
         let rect = (text as NSString).boundingRect(
@@ -25,14 +30,15 @@ enum TextMeasure {
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             attributes: [.font: font(size), .paragraphStyle: paragraph]
         )
-        return max(1, Int((rect.height / natural(size)).rounded()))
+        let count = max(1, Int((rect.height / natural(size)).rounded()))
+        lineCounts[key] = count
+        return count
     }
 }
 
-/// 채팅의 치수. 펼친 턴의 값은 design 레포 `works/2026-11-apis-logo/chat-motion.html`을 렌더링해 잰 것이다.
-/// 접힌 턴과 통계 줄은 그 HTML에 없어 이 프로토타입에서 정했다.
+/// 채팅의 치수. design 레포 `works/2026-11-apis-logo/chat-fold.html`을 렌더링해 잰 값이다.
 enum ChatMetrics {
-    // 티켓이 창을 채웠을 때의 머리글 자리
+    // 티켓이 창을 채웠을 때의 머리글 자리. 시안에 없어 이 프로토타입에서 정했다.
     static let topPad = 52.0
     static let markSize = 46.0
     static let titleBlock = 50.0
@@ -41,7 +47,6 @@ enum ChatMetrics {
     static let bottomReserve = 150.0
     static var headerBottom: Double { topPad + max(markSize, titleBlock) + headerGap }
 
-    // HTML에서 잰 값
     /// 채팅 기둥의 너비(.chat의 안쪽 너비).
     static let column = 738.0
     /// 세로 선이 지나는 왼쪽 띠의 너비. 선은 그 가운데에 있다.
@@ -56,91 +61,103 @@ enum ChatMetrics {
     static let messageMax = 566.25
     /// 요청 말풍선의 최대 너비 비율.
     static let bubbleShare = 0.78
-    static let bubbleGap = 30.0
+
+    // 요청 줄
+    static let requestGap = 8.0
+    /// 요청 줄의 위쪽 끝에서 고리의 가운데까지. 첫 턴의 선은 여기서 시작한다.
+    static let ringDrop = 24.5
+    // 작업 줄
+    static let workHeight = 38.0
+    /// 작업 줄의 바탕은 글보다 왼쪽으로 이만큼 나와 있다.
+    static let stripInset = 10.0
+    static let stripHeight = 13.0 * 1.62 + 10
+    // 과정의 줄
     static let sayTop = 13.0
+    static let sayMin = 54.0
     static let rowBottom = 20.0
     static let toolTop = 6.0
     static let codeHeight = 13.0 * 1.62 + 12
     /// 줄의 위쪽 끝에서 흔적의 가운데까지.
     static let dotDrop = 25.5
     static let hexDrop = 21.5
+    // 답
+    static let answerTop = 9.0
+    static let answerBottom = 30.0
+    static let lastAnswerBottom = 20.0
+    static let answerDotDrop = 21.5
+    // 선의 끝
+    static let endHeight = 44.0
+    static let markDrop = 17.0
 
-    // 이 프로토타입에서 정한 값
-    static let turnGap = 30.0
-    static let foldedGap = 14.0
-    static let miniHex = 0.7
-    static let miniDot = 0.78
-    static let statsSize = 12.5
+    // 접고 펼치는 움직임. linear.app 문서의 접히는 메뉴에서 잰 값이다.
+    static let foldDuration = 0.18
+    static let foldRise = 8.0
+    static let foldCurve = UnitCurve.bezier(
+        startControlPoint: UnitPoint(x: 0.25, y: 0.46), endControlPoint: UnitPoint(x: 0.45, y: 0.94)
+    )
 
     static func columnWidth(_ size: CGSize) -> Double { min(column, size.width - 88) }
     static func columnX(_ size: CGSize) -> Double { (size.width - columnWidth(size)) / 2 }
     static func viewport(_ size: CGSize) -> Double { max(0, size.height - headerBottom - bottomReserve) }
 }
 
-/// 흔적 하나. `tool`이 없으면 메시지의 작은 원이다. `scale` 1이 세로 선 위에 놓였을 때의 크기다.
-struct NodeBox: Identifiable {
-    let id: String
-    let tool: ToolKind?
-    let center: CGPoint
-    let scale: Double
-}
+/// 과정 안의 한 줄. `top`은 과정 블록의 위쪽 끝이 원점이고, 다 펼쳤을 때의 자리다.
+struct RowBox: Identifiable {
+    enum Content {
+        case say(String, lines: Int)
+        case tool(ToolRecord)
+    }
 
-struct TextBox: Identifiable {
     let id: String
-    let text: String
     let top: Double
-    let lines: Int
-    let opacity: Double
+    let content: Content
 }
 
-struct ToolBox: Identifiable {
-    let id: String
-    let record: ToolRecord
-    let top: Double
-    let opacity: Double
-}
-
-/// 턴 하나의 자리. 좌표는 턴의 왼쪽 위가 원점이다.
+/// 턴 하나의 자리. 좌표는 턴의 왼쪽 위가 원점이다. 위에서부터 요청, 작업 줄, 과정, 답이다.
 struct TurnBox: Identifiable {
     let turn: Turn
     let top: Double
     let height: Double
-    /// 메시지가 열린 정도(0 접힘, 1 열림)와 도구 기록이 열린 정도.
-    let messagesOpen: Double
-    let toolsOpen: Double
-    /// 접고 펼치는 손잡이의 가운데. 요청 말풍선과 같은 높이의 세로 선 위에 있다.
-    let handle: CGPoint
+    let isFirst: Bool
+    /// 과정이 펼쳐진 정도. 0 접힘, 1 펼침.
+    let open: Double
     let bubble: CGRect
     let bubbleLines: Int
-    let nodes: [NodeBox]
-    let summary: TextBox
-    let messages: [TextBox]
-    let tools: [ToolBox]
-    /// 통계 줄의 왼쪽 가운데.
-    let stats: CGPoint
-    let railTop: Double
-    let railBottom: Double
-    /// 대화의 마지막 턴에만 있는 로고 오브젝트의 가운데.
-    let markCenter: CGPoint?
+    let workTop: Double
+    let rows: [RowBox]
+    /// 다 펼친 과정의 높이.
+    let processHeight: Double
+    let answerLines: Int
 
     var id: String { turn.id }
+    var processTop: Double { workTop + ChatMetrics.workHeight }
+    var answerTop: Double { processTop + processHeight * open }
+    /// 접을 과정이 있는지.
+    var foldable: Bool { !rows.isEmpty }
 }
 
-/// 채팅 목록 전체의 자리. 그리는 쪽과 누른 자리의 턴을 찾는 쪽이 같은 값을 쓴다.
+/// 채팅 목록 전체의 자리. 그리는 쪽과 누른 자리를 찾는 쪽이 같은 값을 쓴다.
 struct ChatLayout {
     let turns: [TurnBox]
+    /// 마지막 턴 아래의 로고 자리까지 더한 높이.
     let height: Double
 
+    /// 선의 끝에 놓이는 로고의 가운데 높이.
+    var markY: Double { height - ChatMetrics.endHeight + ChatMetrics.markDrop }
+
     @MainActor
-    static func make(turns: [Turn], openness: [(messages: Double, tools: Double)], width: Double) -> ChatLayout {
+    static func make(turns: [Turn], openness: [Double], width: Double) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
         for (index, turn) in turns.enumerated() {
-            let box = turnBox(turn, open: openness[index], width: width, top: top, isLast: index == turns.count - 1)
+            let box = turnBox(
+                turn, open: clamp01(openness[index]), width: width, top: top,
+                isFirst: index == 0, isLast: index == turns.count - 1
+            )
             boxes.append(box)
-            top += box.height + ChatMetrics.turnGap
+            top += box.height
         }
-        return ChatLayout(turns: boxes, height: max(0, top - ChatMetrics.turnGap))
+        return ChatLayout(turns: boxes, height: top + ChatMetrics.endHeight)
     }
 
     /// 목록 안의 한 점 아래에 있는 턴.
@@ -149,20 +166,20 @@ struct ChatLayout {
         return turns.first { point.y >= $0.top && point.y < $0.top + $0.height }
     }
 
-    /// 한 턴의 자리를 세 가지 모습(접힘, 메시지까지, 전부)으로 구한 뒤 두 값으로 잇는다.
-    /// 두 값이 함께 움직이면 접힘과 전부 사이를 가운데 모습에 멈추지 않고 곧장 오간다.
+    /// 목록 안의 한 점 아래에 작업 줄이 있는 턴. 접을 과정이 없는 턴은 빼놓는다.
+    func workRow(at point: CGPoint, width: Double) -> TurnBox? {
+        guard let box = turn(at: point, width: width), box.foldable else { return nil }
+        let y = point.y - box.top
+        return y >= box.workTop && y < box.processTop ? box : nil
+    }
+
+    /// 과정의 줄은 다 펼친 자리 하나만 구한다. 접고 펼칠 때는 그 블록을 보이는 높이만큼 잘라 그리고,
+    /// 답은 잘린 높이만큼 통째로 오르내린다.
     @MainActor
     private static func turnBox(
-        _ turn: Turn, open: (messages: Double, tools: Double), width: Double, top: Double, isLast: Bool
+        _ turn: Turn, open: Double, width: Double, top: Double, isFirst: Bool, isLast: Bool
     ) -> TurnBox {
         typealias M = ChatMetrics
-        let m = clamp01(open.messages), t = clamp01(open.tools)
-        func mix(_ a: Double, _ b: Double, _ c: Double) -> Double {
-            lerp(a, lerp(b, c, t), m)
-        }
-        func mix(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> CGPoint {
-            CGPoint(x: mix(a.x, b.x, c.x), y: mix(a.y, b.y, c.y))
-        }
 
         // 요청 말풍선: 오른쪽에 붙고, 글이 짧으면 글 너비만큼만 차지한다.
         let bubbleMax = width * M.bubbleShare - 34
@@ -173,109 +190,30 @@ struct ChatLayout {
             width: bubbleText + 34, height: Double(bubbleLines) * M.lineBox + 24
         )
 
-        let steps = turn.steps
         let messageWidth = min(M.messageMax, width - M.rail)
-        let final = steps.lastIndex { $0.text != nil }
-        let lineCounts = steps.map { step in
-            step.text.map { TextMeasure.lines($0, size: M.textSize, width: messageWidth) } ?? 1
-        }
-        let railX = M.rail / 2
-
-        // 접힘: 요약 한 줄, 그 아래에 지나온 흔적을 가로로 놓은 줄.
-        let summaryLines = TextMeasure.lines(turn.summary, size: M.textSize, width: messageWidth)
-        let summaryTop = bubble.height + M.foldedGap
-        let stripY = summaryTop + Double(summaryLines) * M.lineBox + 6 + 12
-        var center0 = [CGPoint](repeating: .zero, count: steps.count)
-        var scale0 = [Double](repeating: 1, count: steps.count)
-        var cursor = M.rail
-        for (index, step) in steps.enumerated() {
-            if index == final {
-                center0[index] = CGPoint(x: railX, y: summaryTop + M.dotDrop - M.sayTop)
-                continue
-            }
-            let scale = step.tool != nil ? M.miniHex : M.miniDot
-            let size = (step.tool != nil ? 30 : 9) * scale
-            center0[index] = CGPoint(x: cursor + size / 2, y: stripY)
-            scale0[index] = scale
-            cursor += size + 8
-        }
-        let stats0 = CGPoint(x: cursor > M.rail ? cursor + 8 : M.rail, y: stripY)
-        let bottom0 = stripY + 12 + 22
-
-        // 펼침: grouped가 참이면 이어진 도구를 작은 육각형 한 줄로 묶고(메시지까지), 거짓이면 도구마다 한 줄을 준다(전부).
-        func rows(grouped: Bool) -> (centers: [CGPoint], scales: [Double], tops: [Double], stats: CGPoint, bottom: Double) {
-            var centers = center0, scales = scale0, tops = [Double](repeating: 0, count: steps.count)
-            var y = bubble.height + M.bubbleGap
-            var stats = CGPoint(x: M.rail, y: y)
-            var inGroup = 0
-            for (index, step) in steps.enumerated() {
-                if step.tool != nil {
-                    if grouped {
-                        centers[index] = CGPoint(x: M.rail + 15 * M.miniHex + Double(inGroup) * 26, y: y + 12)
-                        scales[index] = M.miniHex
-                        tops[index] = y + 12 - M.codeHeight / 2
-                        inGroup += 1
-                    } else {
-                        centers[index] = CGPoint(x: railX, y: y + M.hexDrop)
-                        scales[index] = 1
-                        tops[index] = y + M.toolTop
-                        y += M.toolTop + M.codeHeight + M.rowBottom
-                    }
-                } else {
-                    if inGroup > 0 {
-                        y += 24 + 16
-                        inGroup = 0
-                    }
-                    let textHeight = Double(lineCounts[index]) * M.lineBox
-                    let extra = index == final ? 6 + M.smallBox : 0
-                    centers[index] = CGPoint(x: railX, y: y + M.dotDrop)
-                    scales[index] = 1
-                    tops[index] = y + M.sayTop
-                    if index == final { stats = CGPoint(x: M.rail, y: y + M.sayTop + textHeight + 6 + M.smallBox / 2) }
-                    y += max(M.mark, M.sayTop + textHeight + extra + M.rowBottom)
-                }
-            }
-            if inGroup > 0 { y += 24 + 16 }
-            return (centers, scales, tops, stats, y)
-        }
-        let one = rows(grouped: true), two = rows(grouped: false)
-
-        let bottom = mix(bottom0, one.bottom, two.bottom)
-        var nodes: [NodeBox] = [], messages: [TextBox] = [], tools: [ToolBox] = []
-        // 글은 줄 사이가 충분히 벌어진 뒤에 나타난다. 그전에는 줄들이 좁게 겹쳐 있다.
-        let messageOpacity = smooth((m - 0.72) / 0.28)
-        let toolOpacity = smooth((min(m, t) - 0.72) / 0.28)
-        for (index, step) in steps.enumerated() {
-            nodes.append(NodeBox(
-                id: step.id, tool: step.tool?.kind,
-                center: mix(center0[index], one.centers[index], two.centers[index]),
-                scale: mix(scale0[index], one.scales[index], two.scales[index])
-            ))
-            if let text = step.text {
-                messages.append(TextBox(
-                    id: step.id, text: text, top: mix(summaryTop, one.tops[index], two.tops[index]),
-                    lines: lineCounts[index], opacity: messageOpacity
-                ))
-            } else if let record = step.tool {
-                tools.append(ToolBox(id: step.id, record: record, top: mix(one.tops[index], one.tops[index], two.tops[index]), opacity: toolOpacity))
+        var rows: [RowBox] = []
+        var y = 0.0
+        for step in turn.process {
+            switch step {
+            case .message(let id, let text):
+                let lines = TextMeasure.lines(text, size: M.textSize, width: messageWidth)
+                rows.append(RowBox(id: id, top: y, content: .say(text, lines: lines)))
+                y += max(M.sayMin, M.sayTop + Double(lines) * M.lineBox + M.rowBottom)
+            case .tool(let record):
+                rows.append(RowBox(id: record.id, top: y, content: .tool(record)))
+                y += M.toolTop + M.codeHeight + M.rowBottom
             }
         }
 
-        // 세로 선은 첫 흔적에서 마지막 메시지까지 잇는다. 접힌 턴에서는 길이가 0이다.
-        let finalY = final.map { nodes[$0].center.y } ?? bottom
-        let foldedY = final.map { center0[$0].y } ?? bottom0
-        let firstY = steps.isEmpty ? finalY : mix(foldedY, one.centers[0].y, two.centers[0].y)
-        let handle = CGPoint(x: railX, y: bubble.midY)
-        let markCenter = isLast ? CGPoint(x: railX, y: bottom + 10) : nil
+        let answerLines = turn.answer.map { TextMeasure.lines($0, size: M.textSize, width: messageWidth) } ?? 0
+        let answerHeight = answerLines == 0 ? 0 : max(
+            M.sayMin, M.answerTop + Double(answerLines) * M.lineBox + (isLast ? M.lastAnswerBottom : M.answerBottom)
+        )
+        let workTop = bubble.height + M.requestGap
         return TurnBox(
-            turn: turn, top: top, height: bottom + (isLast ? M.mark / 2 + 10 : 0),
-            messagesOpen: m, toolsOpen: t, handle: handle,
-            bubble: bubble, bubbleLines: bubbleLines, nodes: nodes,
-            summary: TextBox(id: turn.id + "-summary", text: turn.summary, top: summaryTop, lines: summaryLines, opacity: 1 - smooth(m / 0.3)),
-            messages: messages, tools: tools,
-            stats: mix(stats0, one.stats, two.stats),
-            railTop: handle.y, railBottom: markCenter.map { Double($0.y) } ?? finalY,
-            markCenter: markCenter
+            turn: turn, top: top, height: workTop + M.workHeight + y * open + answerHeight,
+            isFirst: isFirst, open: open, bubble: bubble, bubbleLines: bubbleLines,
+            workTop: workTop, rows: rows, processHeight: y, answerLines: answerLines
         )
     }
 }

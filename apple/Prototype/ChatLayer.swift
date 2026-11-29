@@ -5,6 +5,8 @@ struct ChatLayer: View {
     let model: ZoomModel
     let zoom: Double
     let size: CGSize
+    /// 그릴 시각. 접고 펼치는 값이 이 시각으로 정해진다.
+    let now: Date
 
     var body: some View {
         let ticket = model.ticket
@@ -30,7 +32,7 @@ struct ChatLayer: View {
         let repoSize = min(12 * scale, 13.5)
         let headerHeight = max(markSize, titleBlock)
         let headerBottom = topPad + headerHeight + lerp(12, ChatMetrics.headerGap, grow)
-        let layout = model.layout(in: size)
+        let layout = model.layout(in: size, at: now)
         let viewport = ChatMetrics.viewport(size)
         let scroll = model.scroll(for: layout, viewport: viewport)
 
@@ -69,7 +71,10 @@ struct ChatLayer: View {
                 .offset(x: pad, y: topPad + headerHeight + 12 * min(scale, 1.6))
                 .opacity(1 - smooth(grow * 3))
 
-            TurnList(layout: layout, width: columnWidth, viewport: viewport, scroll: scroll, state: ticket.state, hovered: model.hoveredTurn)
+            TurnList(
+                layout: layout, width: columnWidth, viewport: viewport, scroll: scroll, state: ticket.state,
+                hovered: model.hoveredTurn, expanded: { model.expanded($0) }, toggle: { model.toggle(turn: $0, in: size) }
+            )
                 .frame(width: columnWidth, height: viewport, alignment: .topLeading)
                 .offset(x: pad, y: headerBottom)
                 .opacity(smooth((grow - 0.45) / 0.55))
@@ -90,14 +95,30 @@ struct TurnList: View {
     let scroll: Double
     let state: MarkState
     let hovered: String?
+    let expanded: (Turn) -> Bool
+    let toggle: (String) -> Void
 
     var body: some View {
         let below = layout.height - scroll - viewport
+        let railX = ChatMetrics.rail / 2
+        let endTop = layout.height - ChatMetrics.endHeight
         ZStack(alignment: .topLeading) {
             ForEach(layout.turns) { box in
-                TurnView(box: box, width: width, state: state, hovered: box.id == hovered)
-                    .offset(y: box.top - scroll)
+                TurnView(
+                    box: box, width: width, expanded: expanded(box.turn), hovered: box.id == hovered,
+                    toggle: { toggle(box.id) }
+                )
+                .offset(y: box.top - scroll)
             }
+            // 선의 끝에는 언제나 로고가 있다.
+            Rectangle()
+                .fill(Theme.rail)
+                .frame(width: 1.5, height: ChatMetrics.markDrop)
+                .offset(x: railX - 0.75, y: endTop - scroll)
+            ApisMark(state: state)
+                .frame(width: ChatMetrics.mark, height: ChatMetrics.mark)
+                .background(Circle().fill(Theme.panel).padding(3))
+                .position(x: railX, y: layout.markY - scroll)
         }
         .frame(width: width, height: viewport, alignment: .topLeading)
         // 위나 아래로 넘친 쪽의 끝을 흐리게 지운다.
@@ -121,103 +142,107 @@ struct EdgeFade: View {
     }
 }
 
-/// 턴 하나: 요청 말풍선, 세로 선과 흔적, 메시지와 도구 기록, 통계 줄.
+/// 턴 하나. 위에서부터 요청, 작업 줄, 과정, 답이 세로 선 하나 위에 놓인다.
 struct TurnView: View {
     let box: TurnBox
     let width: Double
-    let state: MarkState
+    let expanded: Bool
     let hovered: Bool
+    let toggle: () -> Void
 
     private typealias M = ChatMetrics
+    private var railX: Double { M.rail / 2 }
+    private var messageWidth: Double { min(M.messageMax, width - M.rail) }
 
     var body: some View {
-        let railX = M.rail / 2
-        let messageWidth = min(M.messageMax, width - M.rail)
         ZStack(alignment: .topLeading) {
-            // 포인터를 올리면 누를 수 있는 범위가 드러난다.
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.white.opacity(hovered ? 0.028 : 0))
-                .frame(width: width + 28, height: box.height + 20)
-                .offset(x: -14, y: -10)
+            rail
 
+            RingNode().position(x: railX, y: M.ringDrop)
             bubble
 
-            Rectangle()
-                .fill(Theme.rail)
-                .frame(width: 1.5, height: max(0, box.railBottom - box.railTop))
-                .offset(x: railX - 0.75, y: box.railTop)
+            WorkStrip(turn: box.turn, expanded: expanded, hovered: hovered, foldable: box.foldable, toggle: toggle)
+                .offset(x: M.rail - M.stripInset, y: box.workTop + (M.workHeight - M.stripHeight) / 2)
 
-            text(box.summary, width: messageWidth)
-            ForEach(box.messages) { message in
-                text(message, width: messageWidth)
-            }
+            if box.open > 0 { process }
 
-            ForEach(box.tools) { tool in
-                HStack(spacing: 12) {
-                    Text(tool.record.command)
-                        .font(.system(size: M.smallSize, design: .monospaced))
-                        // 브라우저는 고정폭 글꼴의 자간 보정을 하지 않는다. 그 폭에 맞춘다.
-                        .tracking(-0.27)
-                        .foregroundStyle(Color(hex: 0xd9dce0))
-                        .lineLimit(1)
-                        .frame(height: M.smallBox)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(Color(hex: 0x131417), in: RoundedRectangle(cornerRadius: 9))
-                        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: 0x25272b), lineWidth: 1))
-                    Text(tool.record.result)
-                        .font(.system(size: M.smallSize))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                }
-                .fixedSize()
-                .opacity(tool.opacity)
-                .offset(x: M.rail, y: tool.top)
-            }
-
-            TurnStats(turn: box.turn)
-                .frame(height: M.smallBox)
-                .offset(x: box.stats.x, y: box.stats.y - M.smallBox / 2)
-
-            ForEach(box.nodes) { node in
-                Group {
-                    if let kind = node.tool {
-                        HexNode(kind: kind)
-                    } else {
-                        DotNode()
-                    }
-                }
-                .scaleEffect(node.scale)
-                .position(node.center)
-            }
-
-            FoldHandle(open: box.messagesOpen, hovered: hovered)
-                .position(box.handle)
-            // 포인터를 올리면 손잡이 옆에 누르면 일어나는 일을 적는다.
-            Text(box.messagesOpen > 0.5 ? "접기" : "펼치기")
-                .font(.system(size: M.statsSize))
-                .foregroundStyle(Theme.secondary)
-                .fixedSize()
-                .frame(height: 20)
-                .opacity(hovered ? 1 : 0)
-                .offset(x: M.rail, y: box.handle.y - 10)
-
-            if let center = box.markCenter {
-                ApisMark(state: state)
-                    .frame(width: M.mark, height: M.mark)
-                    .background(Circle().fill(Theme.panel).padding(3))
-                    .position(center)
+            if let answer = box.turn.answer {
+                DotNode().position(x: railX, y: box.answerTop + M.answerDotDrop)
+                message(answer, lines: box.answerLines, color: Theme.text)
+                    .offset(x: M.rail, y: box.answerTop + M.answerTop)
             }
         }
         .frame(width: width, height: box.height, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(box.messagesOpen > 0.5 ? "누르면 접힙니다" : "누르면 펼쳐집니다")
+    }
+
+    /// 세로 선. 작업 줄 구간은 과정이 접혀 있으면 점선, 펼쳐져 있으면 실선이고 그 사이를 엇갈려 바꾼다.
+    @ViewBuilder
+    private var rail: some View {
+        let solid = box.foldable ? box.open : 1
+        segment(from: box.isFirst ? M.ringDrop : 0, to: box.workTop)
+        segment(from: box.workTop, to: box.processTop).opacity(solid)
+        DottedRail()
+            .fill(Theme.railDot)
+            .frame(width: 3, height: M.workHeight - 8)
+            .offset(x: railX - 1.5, y: box.workTop + 4)
+            .opacity(1 - solid)
+        segment(from: box.processTop, to: box.height)
+    }
+
+    private func segment(from top: Double, to bottom: Double) -> some View {
+        Rectangle()
+            .fill(Theme.rail)
+            .frame(width: 1.5, height: max(0, bottom - top))
+            .offset(x: railX - 0.75, y: top)
+    }
+
+    /// 과정. 줄은 다 펼친 자리에 그대로 두고, 보이는 높이만큼만 잘라 낸다. 접혀 있을수록 흐리고 8pt 위에 있다.
+    private var process: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(box.rows) { row in
+                switch row.content {
+                case .say(let text, let lines):
+                    DotNode(size: 7, color: Theme.dim).position(x: railX, y: row.top + M.dotDrop)
+                    message(text, lines: lines, color: Theme.secondary)
+                        .offset(x: M.rail, y: row.top + M.sayTop)
+                case .tool(let record):
+                    HexNode(kind: record.kind).position(x: railX, y: row.top + M.hexDrop)
+                    toolLine(record).offset(x: M.rail, y: row.top + M.toolTop)
+                }
+            }
+        }
+        .frame(width: width, height: box.processHeight, alignment: .topLeading)
+        .frame(height: box.processHeight * box.open, alignment: .top)
+        .clipped()
+        .opacity(box.open)
+        .offset(y: box.processTop - M.foldRise * (1 - box.open))
+    }
+
+    private func toolLine(_ record: ToolRecord) -> some View {
+        HStack(spacing: 12) {
+            Text(record.command)
+                .font(.system(size: M.smallSize, design: .monospaced))
+                // 브라우저는 고정폭 글꼴의 자간 보정을 하지 않는다. 그 폭에 맞춘다.
+                .tracking(-0.27)
+                .foregroundStyle(Color(hex: 0xd9dce0))
+                .lineLimit(1)
+                .frame(height: M.smallBox)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(Color(hex: 0x131417), in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: 0x25272b), lineWidth: 1))
+            Text(record.result)
+                .font(.system(size: M.smallSize))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+        }
+        .fixedSize()
     }
 
     private var bubble: some View {
         Text(box.turn.request)
-            .font(.system(size: ChatMetrics.textSize))
-            .lineSpacing(ChatMetrics.lineBox - TextMeasure.natural(ChatMetrics.textSize))
+            .font(.system(size: M.textSize))
+            .lineSpacing(M.lineBox - TextMeasure.natural(M.textSize))
             .foregroundStyle(Theme.text)
             .fixedSize(horizontal: box.bubbleLines == 1, vertical: true)
             .frame(width: box.bubble.width - 34, alignment: .leading)
@@ -234,54 +259,72 @@ struct TurnView: View {
     }
 
     /// 줄 상자의 높이를 CSS의 line-height와 같게 맞춘다. 첫 줄 위와 마지막 줄 아래에도 반 줄 간격이 들어간다.
-    private func text(_ item: TextBox, width: Double) -> some View {
-        Text(item.text)
-            .font(.system(size: ChatMetrics.textSize))
-            .lineSpacing(ChatMetrics.lineBox - TextMeasure.natural(ChatMetrics.textSize))
-            .foregroundStyle(Theme.text)
-            .fixedSize(horizontal: item.lines == 1, vertical: true)
-            .frame(width: width, height: Double(item.lines) * ChatMetrics.lineBox, alignment: .leading)
-            .opacity(item.opacity)
-            .offset(x: ChatMetrics.rail, y: item.top)
+    private func message(_ text: String, lines: Int, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: M.textSize))
+            .lineSpacing(M.lineBox - TextMeasure.natural(M.textSize))
+            .foregroundStyle(color)
+            .fixedSize(horizontal: lines == 1, vertical: true)
+            .frame(width: messageWidth, height: Double(lines) * M.lineBox, alignment: .leading)
     }
 }
 
-/// 턴을 접고 펼치는 손잡이. Mac의 펼침 삼각형처럼 접혀 있으면 오른쪽, 펼쳐져 있으면 아래를 가리킨다.
-struct FoldHandle: View {
-    let open: Double
-    let hovered: Bool
-
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(.system(size: 9.5, weight: .bold))
-            .foregroundStyle(Color(hex: hovered ? 0xeceef1 : 0xc9cdd2))
-            .rotationEffect(.degrees(90 * open))
-            .frame(width: 22, height: 22)
-            .background(Circle().fill(Color(hex: hovered ? 0x1c1d21 : 0x121316)))
-            .overlay(Circle().strokeBorder(Color(hex: hovered ? 0x6f6a62 : 0x383b41), lineWidth: 1.5))
-            .background(Circle().fill(Theme.panel).frame(width: 30, height: 30))
-            .frame(width: 30, height: 30)
-    }
-}
-
-/// 턴의 통계: 실행 시간, 쓴 토큰, 고친 줄 수, 도구를 쓴 횟수.
-struct TurnStats: View {
+/// 작업 줄: 그 턴에서 쓴 도구의 종류, 도구 횟수, 실행 시간, 토큰, 고친 줄 수. 끝의 글자가 누르면 일어나는 일이다.
+/// 누른 자리는 `ZoomModel`이 창 전체에서 받아 찾는다. 여기서는 손쉬운 사용의 누르기만 받는다.
+struct WorkStrip: View {
     let turn: Turn
+    let expanded: Bool
+    let hovered: Bool
+    let foldable: Bool
+    let toggle: () -> Void
 
     var body: some View {
-        HStack(spacing: 14) {
-            Text(turn.duration)
-            Text(turn.tokenCount)
-            if turn.added + turn.removed > 0 {
-                HStack(spacing: 5) {
-                    Text("+\(turn.added)").foregroundStyle(Color(hex: 0x8fb09a))
-                    Text("−\(turn.removed)").foregroundStyle(Color(hex: 0xb58f86))
+        let lit = hovered && foldable
+        HStack(spacing: 12) {
+            if !turn.kinds.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(turn.kinds, id: \.self) { kind in
+                        ToolIcon(kind: kind)
+                            .stroke(Theme.dim, style: StrokeStyle(lineWidth: 2.0 * 15 / 24, lineCap: .round, lineJoin: .round))
+                            .frame(width: 15, height: 15)
+                    }
                 }
             }
-            if !turn.tools.isEmpty { Text("도구 \(turn.tools.count)회") }
+            HStack(spacing: 0) {
+                if !turn.tools.isEmpty {
+                    Text("도구 \(turn.tools.count)회")
+                    separator
+                }
+                Text(turn.duration)
+                separator
+                Text(turn.tokenCount)
+                if turn.added + turn.removed > 0 {
+                    separator
+                    Text("\(Text("+\(turn.added)").foregroundStyle(Theme.plus)) \(Text("−\(turn.removed)").foregroundStyle(Theme.minus))")
+                }
+            }
+            .font(.system(size: ChatMetrics.smallSize).monospacedDigit())
+            .foregroundStyle(lit ? Theme.secondary : Theme.muted)
+            if foldable {
+                Text(expanded ? "접기" : "펼치기")
+                    .foregroundStyle(Theme.accent.opacity(lit ? 1 : 0.72))
+            }
         }
-        .font(.system(size: ChatMetrics.statsSize).monospacedDigit())
-        .foregroundStyle(Theme.muted)
+        .font(.system(size: ChatMetrics.smallSize))
+        .frame(height: ChatMetrics.smallBox)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color.white.opacity(lit ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 8))
         .fixedSize()
+        // 포인터를 올리면 바로 밝아지고, 떠나면 0.15초에 걸쳐 돌아간다.
+        .animation(lit ? nil : .easeOut(duration: 0.15), value: lit)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(foldable ? .isButton : [])
+        .accessibilityValue(foldable ? (expanded ? "과정 펼쳐짐" : "과정 접힘") : "")
+        .accessibilityAction { if foldable { toggle() } }
+    }
+
+    private var separator: some View {
+        Text("·").foregroundStyle(Theme.railDot).padding(.horizontal, 6)
     }
 }

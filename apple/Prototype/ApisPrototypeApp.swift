@@ -7,7 +7,7 @@ struct ApisPrototypeApp: App {
 
     /// 확인용 실행 인자.
     /// `-snapshot <경로>`: 창을 띄우지 않고 지금 상태의 화면을 PNG로 쓰고 끝낸다.
-    /// `-film <폴더> -filmturn <턴>`: 그 턴을 눌렀을 때의 움직임을 1/30초 간격의 PNG로 쓰고 끝낸다. 한 번 더 눌러 되돌아가는 움직임까지 담는다.
+    /// `-film <폴더> -filmturn <턴>`: 그 턴의 작업 줄을 눌렀을 때의 움직임을 1/120초 간격의 PNG로 쓰고 끝낸다. 한 번 더 눌러 되돌아가는 움직임까지 담는다.
     init() {
         let defaults = UserDefaults.standard
         let width = defaults.object(forKey: "width") == nil ? 1240.0 : defaults.double(forKey: "width")
@@ -22,11 +22,14 @@ struct ApisPrototypeApp: App {
                 Self.write(model, size: size, scale: 1, to: "\(folder)/f\(String(format: "%03d", index)).png")
                 index += 1
             }
+            var time = Date(timeIntervalSinceReferenceDate: 0)
+            model.frozenTime = time
             for _ in 0..<2 {
                 shoot()
                 model.toggle(turn: turn, in: size)
-                for _ in 0..<32 {
-                    _ = model.stepFolds(1.0 / 30)
+                for _ in 0..<26 {
+                    time += 1.0 / 120
+                    model.frozenTime = time
                     shoot()
                 }
             }

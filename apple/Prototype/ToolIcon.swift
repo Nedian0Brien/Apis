@@ -116,12 +116,41 @@ struct HexNode: View {
 }
 
 /// 메시지를 쓴 자리에 남는 흔적. 작은 원이고, 둘레의 바탕색 고리가 세로 선을 끊는다.
+/// 답은 9pt의 웜 플래티넘, 과정 안의 말은 7pt의 회색이다.
 struct DotNode: View {
+    var size = 9.0
+    var color = Theme.accent
+
     var body: some View {
         Circle()
-            .fill(Theme.accent)
-            .frame(width: 9, height: 9)
-            .background(Circle().fill(Theme.panel).frame(width: 15, height: 15))
-            .frame(width: 15, height: 15)
+            .fill(color)
+            .frame(width: size, height: size)
+            .background(Circle().fill(Theme.panel).frame(width: size + 6, height: size + 6))
+            .frame(width: size + 6, height: size + 6)
+    }
+}
+
+/// 요청이 들어온 자리. 속이 빈 고리다.
+struct RingNode: View {
+    var body: some View {
+        Circle()
+            .strokeBorder(Theme.dim, lineWidth: 1.5)
+            .background(Circle().fill(Theme.panel))
+            .frame(width: 10, height: 10)
+            .background(Circle().fill(Theme.panel).frame(width: 16, height: 16))
+            .frame(width: 16, height: 16)
+    }
+}
+
+/// 과정이 접힌 구간의 선. 6pt마다 점 하나를 찍는다.
+struct DottedRail: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        var y = rect.minY + 3
+        while y + 3 <= rect.maxY + 0.01 {
+            path.addEllipse(in: CGRect(x: rect.midX - 1.1, y: y - 1.1, width: 2.2, height: 2.2))
+            y += 6
+        }
+        return path
     }
 }
