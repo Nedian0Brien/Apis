@@ -315,3 +315,9 @@
 - 제품 사례(Cursor, Claude Code, Codex, Zed, Windsurf, VS Code Copilot, Warp, Linear, Raycast, Paseo 포크)와 디자인 지침(NN/g, Shape of AI, AI Elements, assistant-ui, Smashing, Linear 가이드라인) 두 갈래. 출처는 채팅 보고에 정리
 - 직접 대조한 것: VS Code의 큐·스티어·멈추고 보내기, Replit의 큐 서랍, Shape of AI의 멈춤 단추 지침
 
+### 02:50 · 결정 · 마크는 살아 있는 상대
+- 사용자: "무엇을 시킬까요? -> 무엇을 할까요?", "오브젝트를 마치 dots, meta muse 등처럼 살아있고 사용자가 상호작용하는 대상처럼 다루자"
+- 참고 사례 확인: dots는 OpenAI가 2026-09-29에 낸 에이전트로 캐릭터가 붙음(Fast Company), Meta Muse는 마스코트 아바타와 Muse Charm 기기(Fast Company, Design Compass)
+- 반영(design 시안 Version 9): 물음 문구 변경. 얼굴 없이 행동으로: 숨, 시선(포인터와 쓰는 자리), 반응(올라옴, 누름, 삼킴, 마친 뒤 훑는 빛), 졸기와 깨기
+- 확인: 값과 클래스가 바뀌는 것을 수치로 확인(시선 값, 삼킴, 훑는 빛, 16초 뒤 졸기와 깨기). 실제 움직임의 느낌은 보지 못함
+
