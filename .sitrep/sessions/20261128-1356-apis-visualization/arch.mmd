@@ -1,24 +1,17 @@
 flowchart TD
-  V[시각화 단계] --> Z[확대·축소 전환]
-  Z --> M[ZoomModel 확대 값과 턴별 접힘]
-  I[핀치 · 휠 · 클릭] --> M
-  M --> K[KanbanLayer 칸반]
-  M --> L[ChatLayout 자리 계산]
-  H[(chat-levels.html 시안)] --> L
-  L --> C[ChatLayer: 네 단계 · 꺾쇠]
-  T[Theme 두 테마의 색] --> C
-  T --> K
-  X[(mark-light.html 시안)] --> A[ApisMark 밝은 금속]
-  A --> C
-  Z --> R{실시간 조작 확인}
-  V --> T2[칸반 화면]
-  V --> T3[채팅: 입력창 · 권한 응답]
-  V --> T4[지시 · 아티팩트 패널]
+  plan[기획서 product-plan] --> fold[턴 접기 시안]
+  fold --> levels[확대 단계 시안]
+  levels --> light[라이트 테마와 마크]
+  light --> tools[도구 기록 시안]
+  tools --> input{입력창: 마크와 잇는 방식}
+  input --> kanban[칸반 시안]
+  kanban --> rest[지시 · 아티팩트 · 셋업]
+  rest --> swift[Swift로 한 번에 옮기기]
+  proto[(Swift 프로토타입 proto/zoom)] --> swift
   classDef done fill:#d1fae5,stroke:#059669,color:#000000
   classDef doing fill:#fef3c7,stroke:#d97706,color:#000000
   classDef decide fill:#fee2e2,stroke:#dc2626,color:#000000
   classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4,color:#000000
-  class M,I,K,L,H,C,T,X,A done
-  class V,Z doing
-  class R decide
-  class T2,T3,T4 todo
+  class plan,fold,levels,light,tools,proto done
+  class input decide
+  class kanban,rest,swift todo
