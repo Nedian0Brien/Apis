@@ -1,18 +1,20 @@
 flowchart TD
-  M[마크 · 살아 있는 상대]:::done
+  M[마크 · 저마다 움직임]:::done
   I[입력 영역 · 빛의 선과 받침]:::done
   R[대화 줄 · 공용 부품]:::done
+  K[칸반 · 사이드바를 넓힌 판]:::done
   W[작업대 · 무한 캔버스]:::doing
-  L[화면 구성 · 세 칸]:::doing
-  K[칸반 · 사이드바를 넓힌 판]:::doing
-  Z[들어가기 · 확대 전환]:::todo
+  L[화면 구성 · 세 칸 + 칸반 단계]:::doing
+  Z{D1 확대 전환 방향}:::decide
+  T[오른쪽 칸 탭 세부]:::todo
   S[Swift로 옮기기]:::todo
   M --> I --> R --> L
+  K --> L
   W --> L
-  M --> K
-  I --> K
-  K --> Z
-  L --> Z --> S
+  L --> Z
+  L --> T
+  Z --> S
+  T --> S
   classDef done fill:#d1fae5,stroke:#059669,color:#000000
   classDef doing fill:#fef3c7,stroke:#d97706,color:#000000
   classDef decide fill:#fee2e2,stroke:#dc2626,color:#000000
