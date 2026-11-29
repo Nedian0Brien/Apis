@@ -344,3 +344,7 @@
 - 반영: design `workbench.html` 새 시안(https://claude.ai/artifact/9L2UPkcaQ9GxJSCDkLv34D). main `docs/product-plan.md` 결정 사항에 기록
 - 확인: 턴 전환, 고정과 풀기, 고정한 판이 다른 턴에서도 남는 것, 새 턴 장면의 순서, 장면 도중 다른 턴으로 가기, 500px 폭에서 가로 넘침 없음을 수치로 확인. 화면은 보지 않음
 
+### 05:40 · 의견 · 눈 자리 글자는 둥근 글꼴
+- 사용자: "오브젝트 안에 글자들은 폰트를 좀 둥글둥글한 폰트를 써봐"
+- 반영(design `mark-alive.html` Version 4, `workbench.html` Version 2): 눈 자리 글자와 떠오르는 z에 Fredoka 600. 앞서 지정한 시스템 둥근 글꼴은 Safari 밖에서는 적용되지 않았음
+
