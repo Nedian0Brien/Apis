@@ -1,17 +1,19 @@
 flowchart TD
-  plan[기획서 product-plan] --> fold[턴 접기 시안]
-  fold --> levels[확대 단계 시안]
-  levels --> light[라이트 테마와 마크]
-  light --> tools[도구 기록 시안]
-  tools --> input{입력 영역: 은유}
-  input --> kanban[칸반 시안]
-  kanban --> rest[지시 · 아티팩트 · 셋업]
-  rest --> swift[Swift로 한 번에 옮기기]
-  proto[(Swift 프로토타입 proto/zoom)] --> swift
+  M[마크 · 살아 있는 상대]:::done
+  I[입력 영역 · 빛의 선과 받침]:::doing
+  Q[대기열 · 끼워 넣기 · 멈춤]:::doing
+  R[대화 줄 · 공용 부품]:::done
+  W[작업대 · 무한 캔버스]:::doing
+  L[화면 구성 · 세 칸]:::doing
+  K[칸반]:::todo
+  S[Swift로 옮기기]:::todo
+  M --> I --> Q
+  I --> R
+  R --> L
+  W --> L
+  Q -. 확인 뒤 합침 .-> L
+  L --> K --> S
   classDef done fill:#d1fae5,stroke:#059669,color:#000000
   classDef doing fill:#fef3c7,stroke:#d97706,color:#000000
   classDef decide fill:#fee2e2,stroke:#dc2626,color:#000000
   classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4,color:#000000
-  class plan,fold,levels,light,tools,proto done
-  class input decide
-  class kanban,rest,swift todo
