@@ -22,7 +22,7 @@ struct ApisPrototypeApp: App {
 
     init() {
         let defaults = UserDefaults.standard
-        Self.offscreen = ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet", "docktest"].contains { defaults.string(forKey: $0) != nil }
+        Self.offscreen = ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet", "docktest", "boardtest", "benchcheck"].contains { defaults.string(forKey: $0) != nil }
         let width = defaults.object(forKey: "width") == nil ? 1240.0 : defaults.double(forKey: "width")
         let height = defaults.object(forKey: "height") == nil ? 800.0 : defaults.double(forKey: "height")
         let size = CGSize(width: width, height: height)
@@ -173,6 +173,31 @@ struct ApisPrototypeApp: App {
             model.benchDown(CGPoint(x: 600, y: 800), size: pane); model.benchMoved(CGPoint(x: 500, y: 700), size: pane); model.benchUp(CGPoint(x: 500, y: 700), size: pane)
             report("빈 곳을 끌어 바닥을 밈")
             model.benchZoom(1.25, size: pane); report("확대")
+            exit(0)
+        }
+
+        // `-boardtest <폴더>`: 칸반 보기 예시를 실제 시간으로 돌리며 찍는다(상태 바뀜 → 카드가 미끄러짐, 시키기 → 빛이 새 카드로, 레포를 찾아 줄을 옮김),
+        // 이어서 끝내기와 들어가기·나오기 전환의 가운데를 찍는다.
+        if let folder = defaults.string(forKey: "boardtest") {
+            let m = ZoomModel()
+            m.boardSize = size
+            var shot = 0
+            func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+            func snap(_ name: String) {
+                shot += 1
+                Self.write(m, size: size, scale: 1, to: "\(folder)/\(String(format: "%02d", shot))-\(name).png")
+                print(shot, name, m.boardTickets.map { "\($0.name)/\($0.state.rawValue)/\($0.project)" }.joined(separator: ", "))
+            }
+            m.boardDemo(); wait(0.3); snap("rest")
+            wait(0.85); snap("ask-sliding")
+            wait(3.0); snap("new-sliding")
+            wait(3.4); snap("typing")
+            wait(1.8); snap("spark")
+            wait(0.5); snap("born")
+            wait(2.4); snap("moved-to-project")
+            m.boardFinish("응답 캐시 추가"); wait(0.25); snap("finish-sliding")
+            m.snap(to: 1); wait(0.12); snap("enter-mid"); wait(1.0); snap("entered")
+            m.snap(to: 0); wait(0.12); snap("leave-mid"); wait(1.0); snap("left")
             exit(0)
         }
 
@@ -367,6 +392,7 @@ struct ApisPrototypeApp: App {
                 Divider()
                 Button(model.railMini ? "대화 줄 펴기" : "대화 줄 접기(작업대 넓게)") { model.railMini.toggle() }
                     .keyboardShortcut("\\", modifiers: .command)
+                Button("칸반 보기 예시") { model.boardDemo() }
                 Button("새 턴 다시 보기") { model.startLive() }
                     .keyboardShortcut("r", modifiers: .command)
                 // 입력 영역 시안의 「허가 보기」, 「결정 보기」: 전달한 뒤 일하다 받침에서 묻는다

@@ -66,6 +66,17 @@ final class ZoomModel {
     var groupByState = false
     /// 대화 줄을 접어 작업대를 넓게 쓴다
     var railMini = false
+    // 칸반(KanbanModel.swift)
+    var boardTickets: [TicketRow] = Tickets.list
+    var boardDock: DockState = { var d = DockState(); d.question = "무엇을 할까요?"; return d }()
+    var boardBorn: [String: Double] = [:]
+    var boardHops: [String: Int] = [:]
+    var boardAppHops = 0
+    var boardSpark: (name: String, at: Double)?
+    var boardMoves: [String: (from: CGRect, at: Double)] = [:]
+    var boardSize = CGSize(width: 1240, height: 800)
+    var boardBusyUntil = 0.0
+    @ObservationIgnored var boardRun = 0
     /// 작업대(무한 캔버스)
     let bench = BenchModel()
     /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
@@ -155,14 +166,8 @@ final class ZoomModel {
 
     var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets[0] }
 
-    func tickets(in column: BoardColumn) -> [Ticket] { tickets.filter { $0.column == column } }
 
     /// 티켓이 놓인 열과 줄.
-    func position(of ticket: Ticket) -> (column: Int, row: Int) {
-        let column = BoardColumn.allCases.firstIndex(of: ticket.column) ?? 0
-        let row = tickets(in: ticket.column).firstIndex { $0.id == ticket.id } ?? 0
-        return (column, row)
-    }
 
     // MARK: 채팅의 자리
 
@@ -171,7 +176,7 @@ final class ZoomModel {
 
     /// 화면을 그릴 시각. 움직이지 않을 때는 먼 미래를 주어 모든 값이 끝난 자리에 있게 한다.
     /// 멈춘 `TimelineView`가 건네는 시각은 움직임이 끝나기 직전의 것일 수 있다.
-    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying || dockBusy || benchBusy ? date : .distantFuture) }
+    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying || dockBusy || benchBusy || boardBusy ? date : .distantFuture) }
     /// 작업대에 움직임(카메라가 미끄러짐, 끌기)이 남아 있는지
     var benchBusy: Bool { bench.busyUntil > 0 }
 
@@ -318,7 +323,7 @@ final class ZoomModel {
     var ticketRows: [TicketRow] {
         let s = dockState(at: clock)
         let state: TicketRow.State = s.asking != nil ? .ask : s.working ? .run : .idle
-        return Tickets.list.map { row in
+        return boardTickets.map { row in
             guard row.name == Tickets.current else { return row }
             var r = row
             r.state = state
@@ -512,12 +517,7 @@ final class ZoomModel {
     /// 확대를 시작할 때 포인터가 가리키는 티켓이나 턴을 기준으로 삼는다. 좌표는 창의 왼쪽 위가 원점이다.
     func anchor(at point: CGPoint, in size: CGSize) {
         if zoom < 0.02 {
-            let metrics = KanbanMetrics(size: size)
-            let hit = tickets.first { ticket in
-                let place = position(of: ticket)
-                return metrics.cardFrame(column: place.column, row: place.row).contains(point)
-            }
-            select(ticket: hit?.id ?? ticketID)
+            // 칸반에서는 들어갈 수 있는 티켓이 지금 보는 티켓 하나다
         } else if zoom > 0.98, let hit = turn(at: point, in: size) {
             anchor = .turn(id: hit.id, y: hit.y)
         }

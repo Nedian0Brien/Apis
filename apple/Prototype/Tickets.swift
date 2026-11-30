@@ -7,8 +7,8 @@ struct TicketRow: Identifiable, Sendable {
     enum State: String, Sendable, CaseIterable { case ask, new, run, idle, done }
     let name: String
     var state: State
-    let project: String
-    let when: String
+    var project: String
+    var when: String
     var line: String
     var id: String { name }
 }

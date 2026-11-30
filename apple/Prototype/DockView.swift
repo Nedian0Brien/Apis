@@ -67,6 +67,8 @@ struct DockView<MarkSlot: View, Field: View>: View {
     var onPerm: (String) -> Void = { _ in }
     /// 마이크: 이 프로토타입에서는 채우는 자리로 간다(시안과 같다)
     var onMic: () -> Void = {}
+    /// 마크 위로 대화 줄의 선이 내려오는지(칸반의 판 아래 받침에는 없다: .kb-ask .ch-dock::before)
+    var topLine = true
 
     private typealias D = DockMetrics
     @Environment(\.colorScheme) private var scheme
@@ -105,7 +107,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
         let reel = DockMotion.reel(state.reelAt, now: now)
         ZStack(alignment: .topLeading) {
             // 선이 받침의 마크로 들어온다(.dock::before)
-            Rectangle().fill(Tok.railLine).frame(width: 1.5, height: 20).offset(x: D.trayX)
+            if topLine { Rectangle().fill(Tok.railLine).frame(width: 1.5, height: 20).offset(x: D.trayX) }
 
             if state.trayShown {
                 tray(width: trayW, height: trayH, draw: draw, reel: reel)

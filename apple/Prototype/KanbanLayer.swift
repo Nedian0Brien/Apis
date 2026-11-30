@@ -1,95 +1,309 @@
 import SwiftUI
 
-/// 칸반의 자리 계산. 티켓의 틀을 화면에서 재지 않고 식으로 구해, 채팅 층이 같은 자리에서 커지기 시작하게 한다.
-struct KanbanMetrics {
-    let size: CGSize
-    static let side = 28.0
-    static let top = 92.0
-    static let gap = 16.0
-    static let header = 38.0
-    static let cardHeight = 118.0
-    static let cardGap = 12.0
+// 칸반: 확대 0단계. 기준: design `src/board.css`, `src/board.js`, `src/build_layout.py`(drawBoard, enter, leave).
+// 판은 사이드바를 넓힌 것이다. 열은 상태, 줄은 프로젝트(사이드바의 두 묶음이 판의 두 축). 카드는 대화 줄의 끝을 멀리서 본 모습이다:
+// 요청의 고리에서 선이 내려와 마크에서 끝나고, 마크 옆에 마지막 한 줄이 붙는다. 상태는 에이전트가 정하므로 카드를 끌어 옮기지 않는다.
+// 사람이 하는 일은 들어가기와 끝내기다. 새 티켓은 판 아래의 마크에게 시켜 만든다.
 
-    var columnWidth: Double { (size.width - 2 * Self.side - 3 * Self.gap) / 4 }
-    func columnX(_ column: Int) -> Double { Self.side + Double(column) * (columnWidth + Self.gap) }
-    func cardFrame(column: Int, row: Int) -> CGRect {
-        CGRect(
-            x: columnX(column),
-            y: Self.top + Self.header + Double(row) * (Self.cardHeight + Self.cardGap),
-            width: columnWidth,
-            height: Self.cardHeight
+/// 칸반의 자리. 판(내용) 좌표: 왼쪽 위가 판의 안쪽 원점(위 여백 4, 옆 18).
+struct KanbanLayout {
+    struct Card { let ticket: TicketRow; let rect: CGRect; let titleLines: Int; let lineLines: Int }
+    let size: CGSize
+    let colX: [Double]
+    let colW: [Double]
+    let laneW: Double
+    var lanes: [(name: String?, top: Double, height: Double)] = []
+    var cards: [Card] = []
+    var dones: [(TicketRow, CGRect)] = []
+    var addTop = 0.0
+    var height = 0.0
+    static let top = 44.0, header = 40.0, pad = 18.0, gap = 12.0
+
+    @MainActor init(tickets: [TicketRow], size: CGSize) {
+        self.size = size
+        let w = size.width
+        laneW = w < 1300 ? 96 : w > 1600 ? 120 : 104
+        let doneW = w < 1300 ? 150.0 : w > 1600 ? 220 : 188
+        let fr = (w - 2 * Self.pad - laneW - doneW - 5 * Self.gap) / 4
+        var x = Self.pad + laneW + Self.gap
+        var xs: [Double] = [], ws: [Double] = []
+        for i in 0..<5 { xs.append(x); let cw = i < 4 ? fr : doneW; ws.append(cw); x += cw + Self.gap }
+        colX = xs; colW = ws
+        var y = 4 + Self.header
+        let seeking = tickets.contains { $0.project.isEmpty }
+        let names: [String?] = (seeking ? [nil] : []) + Tickets.projects.map { Optional($0) }
+        for name in names {
+            var cellH: [Double] = []
+            for (ci, col) in Tickets.columns.enumerated() {
+                let mine = tickets.filter { $0.state == col.0 && ($0.project.isEmpty ? nil : $0.project) == name }
+                var cy = y + 1 + 8
+                for t in mine {
+                    if col.0 == .done {
+                        dones.append((t, CGRect(x: xs[ci], y: cy, width: ws[ci], height: 30))); cy += 30 + 8
+                    } else {
+                        let tw = ws[ci] - 60
+                        let tl = min(2, TextMeasure.lines(t.name, size: 14, width: tw))
+                        let ll = min(2, TextMeasure.lines(t.line, size: 13, width: tw))
+                        let h = 10 + Double(tl) * 20 + 17 + 8 + max(30, Double(ll) * 18) + 9
+                        cards.append(Card(ticket: t, rect: CGRect(x: xs[ci], y: cy, width: ws[ci], height: h), titleLines: tl, lineLines: ll))
+                        cy += h + 8
+                    }
+                }
+                cellH.append(mine.isEmpty ? 1 + 8 + 12 : cy - 8 - y + 12)
+            }
+            let h = max(cellH.max() ?? 0, 1 + 13 + 19.2)
+            lanes.append((name, y, h))
+            y += h
+        }
+        addTop = y
+        height = y + 1 + 12 + 19.2 + 22
+    }
+
+    func card(_ name: String) -> Card? { cards.first { $0.ticket.name == name } }
+}
+
+/// 칸반 판 전체: 위의 제목 줄, 판(스크롤), 아래의 받침(판 아래의 마크).
+struct KanbanLayer: View {
+    let model: ZoomModel
+    let size: CGSize
+    let now: Date
+
+    var body: some View {
+        let t = now.timeIntervalSinceReferenceDate
+        let tickets = model.ticketRows
+        let layout = KanbanLayout(tickets: tickets, size: size)
+        let dockW = min(760, size.width) - 36
+        let dockH = KanbanDock.height(model: model, width: dockW)
+        VStack(spacing: 0) {
+            KanbanTop(model: model)
+            BoardScroll {
+                ZStack(alignment: .topLeading) {
+                    // 머리 줄: 상태 이름과 개수. 색 점은 사이드바의 상태 색과 같다
+                    ForEach(Array(Tickets.columns.enumerated()), id: \.offset) { i, col in
+                        HStack(spacing: 7) {
+                            Circle().fill(col.0.tint).frame(width: 7, height: 7)
+                            Text(col.1).foregroundStyle(Tok.sub)
+                            Text("\(tickets.filter { $0.state == col.0 }.count)").foregroundStyle(Tok.muted)
+                        }
+                        .font(.system(size: 12.5)).padding(.horizontal, 4).frame(height: 40)
+                        .offset(x: layout.colX[i], y: 4)
+                    }
+                    ForEach(Array(layout.lanes.enumerated()), id: \.offset) { _, lane in
+                        Rectangle().fill(Tok.line).frame(width: size.width - 36, height: 1).offset(x: 18, y: lane.top)
+                        Text(lane.name ?? "레포 찾는 중").font(lane.name == nil ? .system(size: 12) : .mono(12))
+                            .foregroundStyle(lane.name == nil ? Tok.sub : Tok.muted).lineLimit(1)
+                            .frame(width: layout.laneW - 8, alignment: .leading)
+                            .offset(x: 22, y: lane.top + 13)
+                    }
+                    ForEach(layout.cards, id: \.ticket.name) { c in
+                        KanbanCard(model: model, card: c, now: t, enterable: c.ticket.name == Tickets.current)
+                            .offset(x: c.rect.minX, y: c.rect.minY)
+                            .offset(model.boardMove(c.ticket.name, to: c.rect, at: t))
+                    }
+                    ForEach(layout.dones, id: \.0.name) { d in
+                        HStack(spacing: 8) {
+                            SmallMark(tint: TicketRow.State.done.tint).frame(width: 16, height: 16).opacity(0.7)
+                            Text(d.0.name).font(.system(size: 13)).foregroundStyle(Tok.muted).lineLimit(1)
+                        }
+                        .padding(.horizontal, 6).frame(width: d.1.width, height: 30, alignment: .leading)
+                        .offset(x: d.1.minX, y: d.1.minY)
+                    }
+                    // 마지막 줄: 프로젝트 추가
+                    Rectangle().fill(Tok.line).frame(width: size.width - 36, height: 1).offset(x: 18, y: layout.addTop)
+                    HStack(spacing: 6) {
+                        SVGIcon(d: WinIcon.d("plus")).frame(width: 13, height: 13)
+                        Text("프로젝트 추가").font(.system(size: 12))
+                    }
+                    .foregroundStyle(Tok.dim).offset(x: 22, y: layout.addTop + 12)
+                }
+                .frame(width: size.width, height: layout.height, alignment: .topLeading)
+            }
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 22 / max(1, size.height - 44 - dockH))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            // 판 아래: Apis 마크가 받침을 내밀어 묻는다. 새 티켓이 여기서 생긴다
+            KanbanDock(model: model, now: t, width: dockW)
+                .padding(.top, 6).padding(.bottom, 16).padding(.horizontal, 18)
+                .frame(width: min(760, size.width))
+                .frame(maxWidth: .infinity)
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Tok.bg)
+        .overlay(alignment: .topLeading) { Spark(model: model, layout: layout, now: t, size: size, dockH: dockH) }
+    }
+}
+
+/// 칸반의 제목 줄: 사이드바에 있던 것들이 판에서는 여기로 온다(찾기, 예약 작업, 이 Mac, 설정). 확대 단추의 +는 들어갈 수 있는 티켓이 있을 때만 눌린다.
+struct KanbanTop: View {
+    let model: ZoomModel
+    var body: some View {
+        HStack(spacing: 8) {
+            Lights()
+            BarButton(icon: "board", on: true) {}
+            Text("모든 티켓").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).padding(.leading, 6)
+            Spacer(minLength: 0)
+            BarButton(icon: "find", on: false) {}
+            BarButton(icon: "clock", on: false) {}
+            HStack(spacing: 6) {
+                SVGIcon(d: WinIcon.d("host")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
+                Text("이 Mac ").font(.mono(12)).foregroundStyle(Tok.sub) + Text("연결됨").font(.system(size: 12)).foregroundStyle(Tok.muted)
+            }
+            .padding(.horizontal, 9).frame(height: 26)
+            .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))
+            BarButton(icon: "gear", on: false) {}
+            HStack(spacing: 0) {
+                SVGIcon(d: WinIcon.d("minus")).frame(width: 13, height: 13).foregroundStyle(Tok.chipLine).frame(width: 26, height: 26)
+                Text("칸반").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Tok.fg).padding(.horizontal, 4)
+                ZoomStep(icon: "plus", on: true) { model.snap(to: 1) }
+            }
+            .frame(height: 28)
+            .background(Tok.panel, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.line, lineWidth: 1))
+        }
+        .padding(.leading, 18).padding(.trailing, 12)
+        .frame(height: 44)
+        .background(Tok.panelTop)
+        .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
+    }
+}
+
+/// 카드: 요청의 고리 → 선 → 마크(상태의 몸짓), 이름, 시각, 마지막 한 줄. 들어갈 수 있는 카드(지금 보는 티켓)는 포인트 색 테두리.
+struct KanbanCard: View {
+    let model: ZoomModel
+    let card: KanbanLayout.Card
+    let now: Double
+    let enterable: Bool
+    @State private var over = false
+
+    static let mood: [TicketRow.State: Mood] = [.ask: .ask, .new: .done, .run: .work, .idle: .awake, .done: .awake]
+
+    var body: some View {
+        let t = card.ticket, r = card.rect
+        let born = model.boardBorn[t.name]
+        let bornE = born.map { Bench.glide.value(at: min(1, max(0, (now - $0) / 0.42))) } ?? 1
+        let hidden = born.map { now < $0 } ?? false
+        ZStack(alignment: .topLeading) {
+            // 거터: 고리(10, 위 5), 선(1.5), 마크(30, 아래)
+            Rectangle().fill(Tok.railLine).frame(width: 1.5, height: max(0, r.height - 9 - 15 - 20)).offset(x: 4 + 18 - 0.75, y: 10 + 10)
+            Circle().fill(Tok.panel).overlay(Circle().strokeBorder(Tok.dim, lineWidth: 1.5)).frame(width: 10, height: 10).offset(x: 4 + 13, y: 10 + 5)
+            CreatureView(mood: t.project.isEmpty ? .think : Self.mood[t.state] ?? .awake, seed: UInt64(t.name.unicodeScalars.reduce(7) { ($0 &* 31 &+ UInt64($1.value)) % 9973 }), desync: true,
+                         hops: model.boardHops[t.name] ?? 0, pointer: over ? CGSize(width: 0, height: -15) : nil)
+                .frame(width: 30, height: 30)
+                .offset(x: 4 + 3, y: r.height - 9 - 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(t.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(2)
+                    .frame(height: Double(card.titleLines) * 20, alignment: .leading)
+                Text(t.when).font(.system(size: 12)).foregroundStyle(Tok.muted).frame(height: 17)
+                Text(t.line).font(.system(size: 13)).foregroundStyle(Tok.sub).lineLimit(2)
+                    .frame(height: max(30, Double(card.lineLines) * 18)).padding(.top, 8)
+            }
+            .frame(width: r.width - 60, alignment: .leading)
+            .offset(x: 4 + 36 + 8, y: 10)
+            if over && (t.state == .new || t.state == .idle) {
+                Button { model.boardFinish(t.name) } label: {
+                    Text("끝내기").font(.system(size: 12)).foregroundStyle(Tok.muted).padding(.horizontal, 7).padding(.vertical, 1)
+                        .background(Tok.panel, in: RoundedRectangle(cornerRadius: 7))
+                }
+                .buttonStyle(HoverRowStyle())
+                .frame(width: r.width - 8, alignment: .trailing).offset(y: 8)
+            }
+        }
+        .frame(width: r.width, height: r.height, alignment: .topLeading)
+        .background(Tok.panel, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(enterable ? (over ? Tok.accentText : Tok.accent) : Tok.line, lineWidth: enterable ? 1.5 : 1))
+        .opacity(hidden ? 0 : bornE)
+        .scaleEffect(hidden ? 0.92 : 0.92 + 0.08 * bornE)
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .onHover { over = $0 }
+        .onTapGesture { if enterable { model.snap(to: 1) } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(enterable ? .isButton : [])
+    }
+}
+
+/// 판 아래의 받침: 입력 영역 시안의 것. 마크에게 시키면 받침이 선으로 풀려 빛이 마크에게 감기고, 그 빛이 새 카드로 간다.
+struct KanbanDock: View {
+    let model: ZoomModel
+    let now: Double
+    let width: Double
+
+    @MainActor static func height(model: ZoomModel, width: Double) -> Double {
+        DockView<EmptyView, EmptyView>.height(model.boardDock, width: width) + 22
+    }
+
+    var body: some View {
+        DockView(
+            state: model.boardDock, width: width, now: now,
+            mark: {
+                CreatureView(mood: model.boardDock.text.isEmpty ? .awake : .listen, seed: 11, hops: model.boardAppHops)
+                    .frame(width: 54, height: 54)
+            },
+            field: {
+                if ApisPrototypeApp.offscreen { DockFieldStill(state: model.boardDock) } else { BoardField(model: model) }
+            },
+            onSend: { model.boardGive() },
+            onMic: { model.focusTick += 1 },
+            topLine: false
         )
     }
 }
 
-struct KanbanLayer: View {
+/// 판 아래 받침의 글 쓰는 자리: Enter로 시키고, 한글 조합 중의 Enter는 조합을 끝낸다.
+struct BoardField: View {
     let model: ZoomModel
-    let size: CGSize
-
+    @FocusState private var focused: Bool
     var body: some View {
-        let metrics = KanbanMetrics(size: size)
         ZStack(alignment: .topLeading) {
-            Text("전체 작업")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Theme.text)
-                .offset(x: KanbanMetrics.side, y: 44)
-
-            ForEach(Array(BoardColumn.allCases.enumerated()), id: \.element) { index, column in
-                let tickets = model.tickets(in: column)
-                HStack(spacing: 8) {
-                    Text(column.rawValue)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.secondary)
-                    Text("\(tickets.count)")
-                        .font(.system(size: 12).monospacedDigit())
-                        .foregroundStyle(Theme.muted)
-                }
-                .frame(width: metrics.columnWidth, height: KanbanMetrics.header - 10, alignment: .leading)
-                .offset(x: metrics.columnX(index), y: KanbanMetrics.top)
-
-                ForEach(Array(tickets.enumerated()), id: \.element.id) { row, ticket in
-                    let frame = metrics.cardFrame(column: index, row: row)
-                    TicketCard(ticket: ticket)
-                        .frame(width: frame.width, height: frame.height)
-                        // 고른 티켓은 채팅 층이 같은 자리에 같은 모습으로 그린다.
-                        .opacity(ticket.id == model.ticketID ? 0 : 1)
-                        .offset(x: frame.minX, y: frame.minY)
-                        .onTapGesture { model.open(ticket.id) }
-                }
+            if model.boardDock.text.isEmpty {
+                Text(model.boardDock.placeholder).font(.system(size: 15.5)).foregroundStyle(Tok.dim)
+                    .padding(.top, DockMetrics.textTop + 2.2).padding(.leading, 14).allowsHitTesting(false)
             }
+            TextEditor(text: Binding(get: { model.boardDock.text }, set: { model.boardDock.text = $0 }))
+                .font(.system(size: 15.5)).lineSpacing(15.5 * 0.55 - 3)
+                .scrollContentBackground(.hidden).background(.clear).foregroundStyle(Tok.fg)
+                .padding(.top, DockMetrics.textTop - 1).padding(.horizontal, 9).padding(.bottom, DockMetrics.textBottom)
+                .focused($focused)
+                .onKeyPress(keys: [.return], phases: .down) { press in
+                    if press.modifiers.contains(.shift) { return .ignored }
+                    if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.hasMarkedText() { return .ignored }
+                    model.boardGive()
+                    return .handled
+                }
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 }
 
-struct TicketCard: View {
-    let ticket: Ticket
+/// 받침에서 새 카드로 가는 빛(.kb-spark): 마크에서 카드의 마크 자리까지 .62초.
+struct Spark: View {
+    let model: ZoomModel
+    let layout: KanbanLayout
+    let now: Double
+    let size: CGSize
+    let dockH: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                ApisMark(state: ticket.state)
-                    .frame(width: 28, height: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(ticket.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                    Text(ticket.repo)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.muted)
-                }
-            }
-            Text(ticket.lastLine)
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(2)
-                .padding(.top, 12)
+        if let s = model.boardSpark, now - s.at < 0.82, let c = layout.card(s.name) {
+            let p = min(1, max(0, (now - s.at) / 0.62))
+            let e = Bench.flyCurve.value(at: p)
+            let dockW = min(760, size.width)
+            let from = CGPoint(x: (size.width - dockW) / 2 + 18 + 27, y: size.height - dockH - 16 + 8 + 27)
+            let to = CGPoint(x: c.rect.minX + 4 + 18, y: KanbanLayout.top + c.rect.maxY - 9 - 15)
+            let x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e
+            Circle().fill(Tok.beam).frame(width: 10, height: 10)
+                .shadow(color: Tok.beam.color(.light), radius: 5)
+                .opacity(p >= 1 ? max(0, 1 - (now - s.at - 0.62) / 0.2) : 1)
+                .offset(x: x - 5, y: y - 5)
+                .allowsHitTesting(false)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// 판의 스크롤. 화면 밖에서 찍을 때는(ImageRenderer는 스크롤 뷰를 그리지 못한다) 맨 위부터 잘라 그린다.
+struct BoardScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        if ApisPrototypeApp.offscreen {
+            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
+        } else {
+            ScrollView(.vertical) { content }.scrollIndicators(.never)
+        }
     }
 }

@@ -39,12 +39,26 @@ struct WindowView: View {
     let model: ZoomModel
     let size: CGSize
     let now: Date
+    /// 들어가기 전환의 진행(1이면 다 열림)과 지금 보는 티켓 카드의 자리(창 좌표)
+    var morph = 1.0
+    var card: CGRect?
 
     var body: some View {
         let m = model.metrics(size)
+        let e = morph
+        // 잘라 보이기: 카드의 자리(둥근 12)에서 창 전체로. 사이드바 옆의 본문(.main) 좌표
+        let mainW = size.width - m.sideW
+        let clip: CGRect = {
+            guard let c = card, e < 1 else { return CGRect(x: 0, y: 0, width: mainW, height: size.height) }
+            let from = CGRect(x: c.minX - m.sideW, y: c.minY, width: c.width, height: c.height)
+            let to = CGRect(x: 0, y: 0, width: mainW, height: size.height)
+            return CGRect(x: from.minX + (to.minX - from.minX) * e, y: from.minY + (to.minY - from.minY) * e,
+                          width: from.width + (to.width - from.width) * e, height: from.height + (to.height - from.height) * e)
+        }()
         HStack(spacing: 0) {
             if m.sideW > 0 {
                 Sidebar(model: model).frame(width: m.sideW)
+                    .opacity(e >= 1 ? 1 : max(0, (e - 0.3) / 0.7))
             }
             VStack(spacing: 0) {
                 TitleBar(model: model, metrics: m)
@@ -63,6 +77,13 @@ struct WindowView: View {
         }
         .frame(width: size.width, height: size.height)
         .background(Tok.panel)
+        .mask(alignment: .topLeading) {
+            HStack(spacing: 0) {
+                Rectangle().frame(width: m.sideW)
+                RoundedRectangle(cornerRadius: 12 * (1 - e)).frame(width: clip.width, height: clip.height).offset(x: clip.minX, y: clip.minY)
+                    .frame(width: mainW, height: size.height, alignment: .topLeading)
+            }
+        }
         // 작은 마크: 레일 마크에서 갈라져 나와 작업대로 갔다가 돌아온다(재생 중)
         .overlay(alignment: .topLeading) { Flyer(model: model, size: size, now: now).allowsHitTesting(true) }
     }

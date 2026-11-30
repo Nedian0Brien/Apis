@@ -7,39 +7,31 @@ struct ZoomScreen: View {
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let zoom = model.zoom
-            let grow = smooth(zoom)
-            let ticket = model.ticket
-            let metrics = KanbanMetrics(size: size)
-            let place = model.position(of: ticket)
-            let card = metrics.cardFrame(column: place.column, row: place.row)
-            // 칸반은 고른 티켓의 왼쪽 위에 붙은 채로, 티켓이 커지는 만큼 함께 커지며 물러난다.
-            let scale = lerp(card.width, size.width, grow) / card.width
-            let originX = lerp(card.minX, 0, grow) - scale * card.minX
-            let originY = lerp(card.minY, 0, grow) - scale * card.minY
-
             ZStack(alignment: .topLeading) {
-                Rectangle().fill(Theme.background)
-
-                KanbanLayer(model: model, size: size)
-                    .scaleEffect(scale, anchor: .topLeading)
-                    .offset(x: originX, y: originY)
-                    .opacity(1 - smooth(grow * 1.7))
-                    .blur(radius: 10 * grow)
-                    .allowsHitTesting(zoom < 0.5)
-
-                // 접고 펼치는 동안만 화면 주사에 맞춰 다시 그린다.
-                TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy || model.benchBusy))) { context in
+                Rectangle().fill(Tok.bg)
+                TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy || model.benchBusy || model.boardBusy))) { context in
                     let now = model.frame(context.date)
+                    // 들어가기와 나오기(시안 layout.html의 enter, leave): 확대 값 0~1이 전환의 진행이다.
+                    // 판은 창 뒤에서 왼쪽 사이드바의 폭으로 접히며 옅어지고(.2), 창은 지금 보는 티켓 카드의 자리에서 잘라 보이기가 넓어지며 나온다.
+                    // 사이드바는 30%까지 감춰 두었다가 나타난다.
+                    let p = min(1, max(0, model.zoom))
+                    let m = model.metrics(size)
+                    let layout = KanbanLayout(tickets: model.ticketRows, size: size)
+                    let card = layout.card(Tickets.current).map { CGRect(x: $0.rect.minX, y: KanbanLayout.top + $0.rect.minY, width: $0.rect.width, height: $0.rect.height) }
                     ZStack(alignment: .topLeading) {
-                        ChatLayer(model: model, zoom: zoom, size: size, now: now)
-                        // 창: 사이드바, 제목 줄, 대화 칸과 받침, 오른쪽 칸
-                        if grow > 0.45 {
-                            WindowView(model: model, size: size, now: now)
-                                .opacity(smooth((grow - 0.45) / 0.55))
-                                .allowsHitTesting(zoom > 0.98)
+                        if p < 0.999 {
+                            KanbanLayer(model: model, size: size, now: now)
+                                .mask(alignment: .topLeading) { Rectangle().frame(width: size.width - (size.width - max(m.sideW, 1)) * p, height: size.height) }
+                                .opacity(1 - 0.8 * p)
+                                .allowsHitTesting(p < 0.02)
+                        }
+                        if p > 0.001 {
+                            WindowView(model: model, size: size, now: now, morph: p, card: card)
+                                .allowsHitTesting(p > 0.98)
                         }
                     }
+                    .onAppear { model.boardSize = size }
+                    .onChange(of: size) { _, s in model.boardSize = s }
                 }
 
                 // 마크를 누르면 커지는 마크(여섯 면). 레일 마크의 가운데에서 나온다
@@ -48,13 +40,6 @@ struct ZoomScreen: View {
                     MarkOverlay(model: model, size: size, origin: CGPoint(
                         x: m.columnX + ChatMetrics.rail / 2,
                         y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2))
-                }
-
-                // 단계 표시: 칸반에서 대화로 들어가는 길. 창 안에서는 제목 줄의 확대 단추가 이 일을 맡는다(칸반 화면은 7단계)
-                if zoom < 0.5 {
-                    LevelBar(model: model, zoom: zoom)
-                        .frame(width: size.width)
-                        .offset(y: size.height - 50)
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -81,61 +66,7 @@ struct ZoomScreen: View {
             }
         }
         .ignoresSafeArea()
-        .background(Theme.background)
+        .background(Tok.bg)
     }
 }
 
-/// 말로 시키는 입력창의 자리. 이 프로토타입에서는 동작하지 않는다.
-struct PromptBar: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "mic")
-            Text("무엇을 시킬까요")
-            Spacer()
-            Text("프로토타입에서는 입력이 동작하지 않습니다")
-                .font(.system(size: 11.5))
-        }
-        .font(.system(size: 14))
-        .foregroundStyle(Theme.muted)
-        .padding(.horizontal, 16)
-        .frame(width: 620, height: 44)
-        .background(Theme.control, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
-        .opacity(0.6)
-        .accessibilityLabel("입력창, 사용할 수 없음")
-    }
-}
-
-/// 지금 단계를 보여 주고, 누르면 그 단계로 간다.
-struct LevelBar: View {
-    let model: ZoomModel
-    let zoom: Double
-    private let names = ["칸반", "대화", "사이에 한 말", "과정 전부"]
-
-    var body: some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 2) {
-                ForEach(Array(names.enumerated()), id: \.offset) { index, name in
-                    let near = 1 - min(1, abs(zoom - Double(index)))
-                    Button { model.snap(to: Double(index)) } label: {
-                        Text(name)
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(Theme.text.opacity(0.45 + 0.55 * near))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Theme.text.opacity(0.10 * near), in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(4)
-            .background(Theme.control, in: Capsule())
-            .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
-
-            Text("예시 데이터 · 칸반의 열 구성은 가정")
-                .font(.system(size: 11.5))
-                .foregroundStyle(Theme.muted)
-        }
-    }
-}

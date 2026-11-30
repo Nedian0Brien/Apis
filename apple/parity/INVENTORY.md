@@ -158,7 +158,7 @@
 | 3 | 스타일 | 도구 종류 둘: 브라우저(색은 제안), 마크가 캔버스에 남긴 표시(캔버스에서 마크의 손이 쓰는 색) | `.ch-tool[data-kind="web"], .ch-tool[data-kind="canvas"]` | ToolKind.tint(web, canvas) | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 4 | 스타일 | 요청 아래에 함께 전해진 줄이 놓인다 | `.ch-req` | TurnBox.under, CtxRowView | t-none 맨 위 | 옮김 |
 | 5 | 스타일 | 과정 중에 사람이 답한 말: 요청과 같은 고리와 말풍선. | `.ch-req.ch-reply, .ch-req.ch-reply::after, .ch-turn .ch-req.ch-reply::before` | TurnView 사람이 답한 말 | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
-| 6 | 스타일 | 캔버스에서 보고 있는 턴: 요청의 고리만 포인트 색이 된다. | `.ch-turn.sel .ch-ring` | ChatColumn.selected, RingNode(edge) | - | 옮김(쓰는 곳은 6단계) |
+| 6 | 스타일 | 캔버스에서 보고 있는 턴: 요청의 고리만 포인트 색이 된다. | `.ch-turn.sel .ch-ring` | ChatColumn.selected, RingNode(edge) | - | 옮김 |
 | 7 | 스타일 | 누르면 캔버스의 그것으로 가는 도구 줄 | `.ch-tool.jump .ch-t` | ZoomModel.clicked(표시 도구 줄 → 작업대의 글) | - | 옮김(누르기. 포인터를 올릴 때의 밑줄은 Mac 포인터 모양이 없는 프로토타입이라 뺌) |
 | 8 | 스타일 | 이징: 접는 움직임(확대 단계 시안), 멀리서 빠르게 와서 천천히 멎는 이동과 부드러운 멎음(채팅 모션 시안). | `:root` | ChatMotion.glide·soft·growCurve, ChatMetrics.foldCurve | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
 | 9 | 스타일 | 물결과 지나가는 빛의 색. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"]` | MotionTone | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
@@ -263,35 +263,35 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 칸반: 사이드바를 넓힌 판. | `.kb, .kb-top, .kb-top b, .kb-top .kb-sp 외 4` |  |  | 아직 |
-| 2 | 스타일 | 머리 줄: 상태 이름과 개수. | `.kb-colh, .kb-colh i, .kb-colh em` |  |  | 아직 |
-| 3 | 스타일 | 프로젝트 줄 | `.kb-lane, .kb-lane.kb-seek, .kb-cell, .kb-lane.kb-add 외 2` |  |  | 아직 |
-| 4 | 스타일 | 카드 | `.kb-card, .kb-card .kb-gut, .kb-card .kb-rg, .kb-card .kb-gut::before 외 5` |  |  | 아직 |
-| 5 | 스타일 | 끝내기: 결과를 봤거나 쉬는 티켓을 끝남으로 보낸다. | `.kb-fin, .kb-card:hover .kb-fin,.kb-fin:focus-visible, .kb-card:not([data-s="new"]):not([data-s="idle"]) .kb-fin, .kb-fin:hover 외 1` |  |  | 아직 |
-| 6 | 스타일 | 끝남: 접힌 열. | `.kb-dn, .kb-dn span, .kb-dn .sm` |  |  | 아직 |
-| 7 | 스타일 | 옮겨 가는 카드: 처음 자리에서 새 자리로 미끄러진다 | `.kb-card.kb-fly, .kb-card.kb-born, @keyframes born` |  |  | 아직 |
-| 8 | 스타일 | 받침에서 새 카드로 가는 빛 | `.kb-spark` |  |  | 아직 |
-| 9 | 스타일 | 판 아래: Apis 마크가 받침을 내밀어 묻는다(입력 영역 시안의 것). | `.kb-ask, .kb-ask .ch-dock::before, .kb-ask .ch-obj, .still .kb-card.kb-fly,.still .kb-card.kb-born,.still .kb-spark` |  |  | 아직 |
-| 10 | 스타일 | 들어갈 수 있는 카드: 지금 보는 티켓이다(예시 대화가 하나뿐이라 하나만 들어갈 수 있다). | `.kb-card.kb-in, .kb-card.kb-in:hover` |  |  | 아직 |
+| 1 | 스타일 | 칸반: 사이드바를 넓힌 판. | `.kb, .kb-top, .kb-top b, .kb-top .kb-sp 외 4` | KanbanLayer, KanbanLayout, KanbanTop, KanbanCard | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 2 | 스타일 | 머리 줄: 상태 이름과 개수. | `.kb-colh, .kb-colh i, .kb-colh em` | KanbanLayer, KanbanLayout, KanbanTop, KanbanCard | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 3 | 스타일 | 프로젝트 줄 | `.kb-lane, .kb-lane.kb-seek, .kb-cell, .kb-lane.kb-add 외 2` | KanbanLayer, KanbanLayout, KanbanTop, KanbanCard | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 4 | 스타일 | 카드 | `.kb-card, .kb-card .kb-gut, .kb-card .kb-rg, .kb-card .kb-gut::before 외 5` | KanbanLayer, KanbanLayout, KanbanTop, KanbanCard | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 5 | 스타일 | 끝내기: 결과를 봤거나 쉬는 티켓을 끝남으로 보낸다. | `.kb-fin, .kb-card:hover .kb-fin,.kb-fin:focus-visible, .kb-card:not([data-s="new"]):not([data-s="idle"]) .kb-fin, .kb-fin:hover 외 1` | KanbanCard(끝내기, 새 결과·쉬는 중만) | -boardtest(실제 시간 12장) | 옮김 |
+| 6 | 스타일 | 끝남: 접힌 열. | `.kb-dn, .kb-dn span, .kb-dn .sm` | KanbanLayer의 끝남 줄(SmallMark) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 7 | 스타일 | 옮겨 가는 카드: 처음 자리에서 새 자리로 미끄러진다 | `.kb-card.kb-fly, .kb-card.kb-born, @keyframes born` | ZoomModel.boardMove(.5초), KanbanCard(born .42초) | -boardtest(실제 시간 12장) | 옮김 |
+| 8 | 스타일 | 받침에서 새 카드로 가는 빛 | `.kb-spark` | Spark(.62초) | -boardtest(실제 시간 12장) | 옮김 |
+| 9 | 스타일 | 판 아래: Apis 마크가 받침을 내밀어 묻는다(입력 영역 시안의 것). | `.kb-ask, .kb-ask .ch-dock::before, .kb-ask .ch-obj, .still .kb-card.kb-fly,.still .kb-card.kb-born,.still .kb-spark` | KanbanDock(선 없는 받침, topLine: false) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 10 | 스타일 | 들어갈 수 있는 카드: 지금 보는 티켓이다(예시 대화가 하나뿐이라 하나만 들어갈 수 있다). | `.kb-card.kb-in, .kb-card.kb-in:hover` | KanbanCard(enterable: 포인트 색 테두리, 누르면 들어가기) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
 
 ## 칸반: 동작 (`src/board.js`)
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 코드 | opts.enterable(t): 들어갈 수 있는 티켓인가, opts.onEnter(t): 들어가기, opts.onChange(): 티켓이 바뀜(사이드바가 따라 그린다) | `make` |  |  | 아직 |
-| 2 | 코드 | 창은 줄여 보이므로 쓸 때마다 | `zoomOf` |  |  | 아직 |
-| 3 | 코드 | 확대 단추: 들어갈 수 있는 티켓이 있을 때만 눌린다(지금 보는 티켓으로 들어간다) | `canEnter` |  |  | 아직 |
-| 4 | 코드 | 카드 하나. | `cardOf` |  |  | 아직 |
-| 5 | 코드 | 끝남의 한 줄: 흐린 작은 마크(사이드바의 것)와 이름 | `doneRow` |  |  | 아직 |
-| 6 | 코드 | 박자 어긋내기: 마크마다 | `desync` |  |  | 아직 |
-| 7 | 코드 | 저마다의 짓: 깨어 있으면 두리번거리고 깜빡이고 갸웃하며, 일하는 중이면 손보는 곳을 이리저리 본다. | `wander` |  |  | 아직 |
-| 8 | 코드 | 포인터를 올리면 그 마크가 깜빡이고 올려다봤다가 돌아온다 | `notice` |  |  | 아직 |
-| 9 | 코드 | 에이전트가 티켓의 상태를 바꾼다: 카드가 새 열로 미끄러지고, 그 티켓의 마크가 한 번 몸짓한다. | `change` |  |  | 아직 |
-| 10 | 코드 | 판 아래의 마크에게 시킨다: 받침이 선으로 풀려 빛이 마크에게 감기고, 그 빛이 새 카드로 간다. | `titleOf` |  |  | 아직 |
-| 11 | 코드 | 화면에 다시 붙인 뒤: 몸짓이 처음부터 시작하므로 어긋내기를 다시 하고, 판 아래의 마크를 깨우고, 받침의 선을 다시 잰다 | `attach` |  |  | 아직 |
-| 12 | 코드 | 보기: 두 티켓의 상태가 차례로 바뀌고, 판 아래의 마크에게 새 일을 시킨다. | `demo` |  |  | 아직 |
-| 13 | 코드 | 창의 폭에 따라 열의 폭을 고른다 | `size` |  |  | 아직 |
-| 14 | 코드 | 받침이 나오는 움직임. | `drawDock` |  |  | 아직 |
+| 1 | 코드 | opts.enterable(t): 들어갈 수 있는 티켓인가, opts.onEnter(t): 들어가기, opts.onChange(): 티켓이 바뀜(사이드바가 따라 그린다) | `make` | KanbanLayer(model), ZoomModel.ticketRows(사이드바와 같은 목록) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 2 | 코드 | 창은 줄여 보이므로 쓸 때마다 | `zoomOf` | - | - | 뺌(시안 페이지가 창을 줄여 보이는 배율을 재는 장치) |
+| 3 | 코드 | 확대 단추: 들어갈 수 있는 티켓이 있을 때만 눌린다(지금 보는 티켓으로 들어간다) | `canEnter` | KanbanTop의 +(지금 보는 티켓으로 들어가기) | -boardtest(실제 시간 12장) | 옮김 |
+| 4 | 코드 | 카드 하나. | `cardOf` | KanbanCard, 끝남 줄 | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 5 | 코드 | 끝남의 한 줄: 흐린 작은 마크(사이드바의 것)와 이름 | `doneRow` | KanbanCard, 끝남 줄 | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 6 | 코드 | 박자 어긋내기: 마크마다 | `desync` | CreatureView(desync, 티켓마다 seed, 포인터를 올리면 올려다봄) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 7 | 코드 | 저마다의 짓: 깨어 있으면 두리번거리고 깜빡이고 갸웃하며, 일하는 중이면 손보는 곳을 이리저리 본다. | `wander` | CreatureView(desync, 티켓마다 seed, 포인터를 올리면 올려다봄) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 8 | 코드 | 포인터를 올리면 그 마크가 깜빡이고 올려다봤다가 돌아온다 | `notice` | CreatureView(desync, 티켓마다 seed, 포인터를 올리면 올려다봄) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 9 | 코드 | 에이전트가 티켓의 상태를 바꾼다: 카드가 새 열로 미끄러지고, 그 티켓의 마크가 한 번 몸짓한다. | `change` | ZoomModel.boardChange | -boardtest(실제 시간 12장) | 옮김 |
+| 10 | 코드 | 판 아래의 마크에게 시킨다: 받침이 선으로 풀려 빛이 마크에게 감기고, 그 빛이 새 카드로 간다. | `titleOf` | ZoomModel.titleOf·projectOf·boardGive·boardSpawn | -boardtest(실제 시간 12장) | 옮김 |
+| 11 | 코드 | 화면에 다시 붙인 뒤: 몸짓이 처음부터 시작하므로 어긋내기를 다시 하고, 판 아래의 마크를 깨우고, 받침의 선을 다시 잰다 | `attach` | - | - | 옮김(SwiftUI가 다시 그려도 마크가 이어서 산다. 받침의 선은 DockView가 잰다) |
+| 12 | 코드 | 보기: 두 티켓의 상태가 차례로 바뀌고, 판 아래의 마크에게 새 일을 시킨다. | `demo` | ZoomModel.boardDemo(메뉴 「칸반 보기 예시」) | -boardtest(실제 시간 12장) | 옮김 |
+| 13 | 코드 | 창의 폭에 따라 열의 폭을 고른다 | `size` | KanbanLayout(1300 미만 96·150, 1600 초과 120·220) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 14 | 코드 | 받침이 나오는 움직임. | `drawDock` | boardDock.drawAt | -boardtest(실제 시간 12장) | 옮김 |
 
 ## 오른쪽 칸의 탭 (`src/panes.css`)
 
@@ -345,18 +345,18 @@
 | 14 | 스타일 | 새 탭: 열 수 있는 것의 목록 | `.pickp, .picklist, .pfind, .pfind svg 외 10` | PickPane | t-pick | 옮김 |
 | 15 | 스타일 | 작업대: 끝없는 캔버스. | `.cv-canvas` | BenchPane | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
 | 16 | 스타일 | 대화 줄에 놓이는 것: 요청과 함께 전해진 줄, 그리고 기다리는 마크 위의 전해질 줄 | `.scroll .cv-cxs, .scroll .cv-ctx, .scroll .ch-turn, .scroll .cv-ctx::before 외 1` | CtxRowView, PendingNode, TurnBox.under | t-none 맨 위(전해진 줄)·t-chat(전해질 줄) | 옮김 |
-| 17 | 스타일 | 칸반을 합친 화면 구성: 전환 중의 판은 창 위에 겹쳐 놓이고 대화와 사이드바 뒤에 있다. | `.kb-morph, .sbtn.go, .sbtn.go:hover, .zoom span.go 외 3` |  |  | 아직 |
+| 17 | 스타일 | 칸반을 합친 화면 구성: 전환 중의 판은 창 위에 겹쳐 놓이고 대화와 사이드바 뒤에 있다. | `.kb-morph, .sbtn.go, .sbtn.go:hover, .zoom span.go 외 3` | ZoomScreen(판이 창 뒤에서 접힘), Sidebar 칸반으로 보기, ZoomStep | -boardtest(실제 시간 12장) | 옮김 |
 | 18 | 스타일 | 답을 기다림 장면의 캔버스 물음: 그림이므로 나타나는 움직임 없이 끝 모습으로 둔다 | `.flyer .cv-ask` | AskBubble | b-ask | 옮김 |
 | 19 | 코드 | 코드의 글자에 옅은 색을 입힌다: 예약어, 문자열, 주석. | `paint` | Paint.code, CodeText | t-files·t-changes | 옮김 |
 | 20 | 코드 | 바뀐 줄: [표시, 전 줄 번호, 후 줄 번호, 글, 낱말 단위로 바뀐 부분] | `diffNode` | DiffBox | t-changes | 옮김 |
 | 21 | 코드 | 오른쪽 칸에 열어 둔 탭: [종류, 이름, 그림, 이름의 모양] | `TABS` | TitleBar.tabs | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
 | 22 | 코드 | 새 탭에서 고를 수 있는 것: [그림, 이름, 설명, 단축키] | `OPEN` | PickPane.open | t-pick | 옮김 |
-| 23 | 코드 | 지금 보는 티켓의 상태는 작업대의 장면을 따른다. | `CURRENT_LINE` | Tickets.currentLine, ZoomModel.ticketRows | -livefilm -livetimes 5,13(사이드바 상태·꼬리) | 옮김(한 줄 글은 칸반 카드에서 쓰므로 7단계) |
-| 24 | 코드 | 칸반 단계: 창에는 판만 있다 | `drawBoard` |  |  | 아직 |
-| 25 | 코드 | 전환 중이던 것을 끝 모습으로 정리한다(도중에 다른 단추를 눌렀을 때) | `stopMorph` |  |  | 아직 |
-| 26 | 코드 | 카드의 자리를 대화 칸(main) 기준의 잘라 보이기로 바꾼다 | `insetOf` |  |  | 아직 |
-| 27 | 코드 | 들어가기: 그 카드의 자리에서 대화가 커져 나오고, 판은 왼쪽 사이드바의 폭으로 접히며 사이드바가 된다 | `enter` |  |  | 아직 |
-| 28 | 코드 | 나오기: 대화가 그 티켓이 지금 있는 칸의 카드로 줄어들고, 사이드바가 넓어지며 판이 된다 | `leave` |  |  | 아직 |
+| 23 | 코드 | 지금 보는 티켓의 상태는 작업대의 장면을 따른다. | `CURRENT_LINE` | Tickets.currentLine, ZoomModel.ticketRows | -livefilm -livetimes 5,13(사이드바 상태·꼬리) | 옮김 |
+| 24 | 코드 | 칸반 단계: 창에는 판만 있다 | `drawBoard` | ZoomScreen(확대 0에서는 판만) | k-1440-light·k-idle ↔ -zoom 0 | 옮김 |
+| 25 | 코드 | 전환 중이던 것을 끝 모습으로 정리한다(도중에 다른 단추를 눌렀을 때) | `stopMorph` | ZoomModel.chase(전환 중에 다른 단계를 고르면 그쪽으로 이어 감) | - | 옮김 |
+| 26 | 코드 | 카드의 자리를 대화 칸(main) 기준의 잘라 보이기로 바꾼다 | `insetOf` | WindowView(morph, card: 카드 자리에서 잘라 보이기), ZoomScreen(판 접힘 .2, 사이드바 30% 뒤) | -boardtest(실제 시간 12장)(enter-mid, leave-mid) | 옮김 |
+| 27 | 코드 | 들어가기: 그 카드의 자리에서 대화가 커져 나오고, 판은 왼쪽 사이드바의 폭으로 접히며 사이드바가 된다 | `enter` | WindowView(morph, card: 카드 자리에서 잘라 보이기), ZoomScreen(판 접힘 .2, 사이드바 30% 뒤) | -boardtest(실제 시간 12장)(enter-mid, leave-mid) | 옮김 |
+| 28 | 코드 | 나오기: 대화가 그 티켓이 지금 있는 칸의 카드로 줄어들고, 사이드바가 넓어지며 판이 된다 | `leave` | WindowView(morph, card: 카드 자리에서 잘라 보이기), ZoomScreen(판 접힘 .2, 사이드바 30% 뒤) | -boardtest(실제 시간 12장)(enter-mid, leave-mid) | 옮김 |
 | 29 | 코드 | 확대 단계를 바꾼다. | `zoomTo` | TitleBar.zoomControl → ZoomModel.step | - | 옮김 |
 | 30 | 코드 | 접힌 대화 줄의 노드: 예시 대화에서 센다. | `nodes` | MiniRail.nodes | b-work-mini | 옮김 |
 | 31 | 코드 | 오른쪽 칸 | `bar` | PaneBar(탭마다) | t-pick·browser·files·changes·term·chat ↔ -right <탭> | 옮김 |
@@ -374,7 +374,7 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 코드 | 셋째 턴의 물음에 「같이 바꾸기」로 답했을 때 달라지는 걸음(작업대 시안의 장면에서 쓴다) | `SCENARIO_BOTH` | Scenario.both | - | 옮김(쓰는 곳은 6단계) |
+| 1 | 코드 | 셋째 턴의 물음에 「같이 바꾸기」로 답했을 때 달라지는 걸음(작업대 시안의 장면에서 쓴다) | `SCENARIO_BOTH` | Scenario.both | - | 옮김 |
 | 2 | 코드 | 셋째 턴의 물음을 선 끝의 받침에 올릴 때(입력 영역 시안의 결정 요청). | `SCENARIO_ASK_PICK` | Scenario.askPick | - | 옮김(받침은 3단계) |
 
 ## 예시 티켓 (`src/tickets.js`)
@@ -382,6 +382,6 @@
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
 | 1 | 코드 | 예시 티켓. | `TICKETS` | Tickets.list | t-none·t-state | 옮김 |
-| 2 | 코드 | 칸반의 열 순서: 아침에 먼저 볼 것(답을 기다림, 안 본 결과)이 왼쪽에 온다. | `COLUMNS` | Tickets.columns | t-state | 옮김(칸반 열은 7단계) |
+| 2 | 코드 | 칸반의 열 순서: 아침에 먼저 볼 것(답을 기다림, 안 본 결과)이 왼쪽에 온다. | `COLUMNS` | Tickets.columns | t-state | 옮김 |
 
 합계 280줄.
