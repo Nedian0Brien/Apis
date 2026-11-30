@@ -1,0 +1,252 @@
+import Foundation
+import ApisProtocol
+
+/// 데몬 하나와의 WebSocket 연결. hello, RPC(requestId로 응답 짝짓기), ping, 끊기면 다시 붙기를 맡는다.
+public actor DaemonConnection {
+    public enum State: Sendable, Equatable {
+        case idle
+        case connecting
+        case connected(serverId: String, version: String?)
+        case disconnected(reason: String)
+    }
+
+    public enum Failure: Error, Sendable, LocalizedError {
+        case rpc(type: String?, message: String, code: String?)
+        case notConnected
+        case timeout(String)
+        case rejected(String)
+
+        public var errorDescription: String? {
+            switch self {
+            case .rpc(let type, let message, _): return "\(type ?? "요청") 실패: \(message)"
+            case .notConnected: return "데몬에 연결되어 있지 않다"
+            case .timeout(let what): return "\(what) 응답이 오지 않았다"
+            case .rejected(let reason): return "데몬이 연결을 거절했다: \(reason)"
+            }
+        }
+    }
+
+    public nonisolated let url: URL
+    public nonisolated let clientId: String
+    public nonisolated let events: AsyncStream<SessionMessage>
+    public nonisolated let states: AsyncStream<State>
+
+    private let eventSink: AsyncStream<SessionMessage>.Continuation
+    private let stateSink: AsyncStream<State>.Continuation
+    private let session: URLSession
+    private var task: URLSessionWebSocketTask?
+    private var pending: [String: CheckedContinuation<JSONValue, Error>] = [:]
+    private var helloWaiter: CheckedContinuation<ServerInfoStatusPayload, Error>?
+    private var running = false
+    private var generation = 0
+    public private(set) var state: State = .idle
+    public private(set) var serverInfo: ServerInfoStatusPayload?
+
+    public init(url: URL, clientId: String = "apis-mac-" + UUID().uuidString.prefix(8).lowercased()) {
+        self.url = url
+        self.clientId = clientId
+        (events, eventSink) = AsyncStream.makeStream(of: SessionMessage.self, bufferingPolicy: .unbounded)
+        (states, stateSink) = AsyncStream.makeStream(of: State.self, bufferingPolicy: .bufferingNewest(8))
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 30
+        session = URLSession(configuration: config)
+    }
+
+    /// 연결을 시작하고, 끊기면 다시 붙는다. 첫 연결이 되거나 실패하면 돌아온다.
+    public func start() async {
+        guard !running else { return }
+        running = true
+        Task { await self.loop() }
+    }
+
+    public func stop() {
+        running = false
+        task?.cancel(with: .goingAway, reason: nil)
+        task = nil
+        setState(.idle)
+    }
+
+    private func setState(_ s: State) {
+        state = s
+        stateSink.yield(s)
+    }
+
+    private func loop() async {
+        var delay: UInt64 = 300_000_000
+        while running {
+            do {
+                try await connectOnce()
+                delay = 300_000_000
+                await receiveUntilClosed()
+            } catch {
+                setState(.disconnected(reason: error.localizedDescription))
+            }
+            failPending(Failure.notConnected)
+            guard running else { break }
+            try? await Task.sleep(nanoseconds: delay)
+            delay = min(delay * 2, 5_000_000_000)
+        }
+    }
+
+    private func connectOnce() async throws {
+        setState(.connecting)
+        generation += 1
+        var request = URLRequest(url: url)
+        let t = session.webSocketTask(with: request)
+        t.maximumMessageSize = 64 * 1024 * 1024
+        task = t
+        t.resume()
+        let hello = WSHelloMessage(
+            clientId: clientId,
+            clientType: "browser",
+            protocolVersion: 1,
+            appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+            capabilities: WSHelloMessageCapabilities(explicit_event_subscriptions: true)
+        )
+        try await t.send(.data(try OutboundFrame.hello(hello)))
+        let gen = generation
+        Task { await self.pingLoop(gen) }
+        Task { await self.receiveLoop(t) }
+        let info = try await withCheckedThrowingContinuation { (c: CheckedContinuation<ServerInfoStatusPayload, Error>) in
+            helloWaiter = c
+            Task {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                self.expireHello()
+            }
+        }
+        serverInfo = info
+        setState(.connected(serverId: info.serverId, version: info.version?.stringValue))
+    }
+
+    private func expireHello() {
+        if let w = helloWaiter {
+            helloWaiter = nil
+            w.resume(throwing: Failure.timeout("hello"))
+            task?.cancel(with: .goingAway, reason: nil)
+        }
+    }
+
+    private var closedWaiter: CheckedContinuation<Void, Never>?
+    private var closed = false
+
+    private func receiveUntilClosed() async {
+        if closed { closed = false; return }
+        await withCheckedContinuation { c in closedWaiter = c }
+        closed = false
+    }
+
+    private func markClosed(_ reason: String) {
+        if let w = helloWaiter {
+            helloWaiter = nil
+            w.resume(throwing: Failure.rejected(reason))
+        }
+        setState(.disconnected(reason: reason))
+        if let c = closedWaiter {
+            closedWaiter = nil
+            c.resume()
+        } else {
+            closed = true
+        }
+    }
+
+    private func receiveLoop(_ t: URLSessionWebSocketTask) async {
+        while true {
+            do {
+                let message = try await t.receive()
+                let data: Data
+                switch message {
+                case .data(let d): data = d
+                case .string(let s): data = Data(s.utf8)
+                @unknown default: continue
+                }
+                handle(data)
+            } catch {
+                if t === task { markClosed(error.localizedDescription) }
+                return
+            }
+        }
+    }
+
+    private func pingLoop(_ gen: Int) async {
+        while running, gen == generation {
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            guard gen == generation, let t = task else { return }
+            try? await t.send(.data(try OutboundFrame.ping()))
+        }
+    }
+
+    private func handle(_ data: Data) {
+        guard let frame = try? InboundFrame.decode(data) else { return }
+        switch frame {
+        case .pong, .unknown:
+            return
+        case .helloRejected(let r):
+            markClosed(r.reason)
+        case .session(let message):
+            if case .serverInfo(let info) = message, let w = helloWaiter {
+                helloWaiter = nil
+                w.resume(returning: info)
+            }
+            if let raw = Self.raw(of: data), let id = SessionMessage.requestId(of: raw), let c = pending.removeValue(forKey: id) {
+                if case .rpcError(let e) = message {
+                    c.resume(throwing: Failure.rpc(type: e.payload.requestType, message: e.payload.error, code: e.payload.code))
+                } else if case .agentCreateFailed(let f) = message {
+                    c.resume(throwing: Failure.rpc(type: "create_agent_request", message: f.error, code: f.errorCode))
+                } else {
+                    c.resume(returning: raw)
+                }
+            }
+            eventSink.yield(message)
+        }
+    }
+
+    private static func raw(of data: Data) -> JSONValue? {
+        (try? JSONDecoder().decode(JSONValue.self, from: data))?["message"]
+    }
+
+    private func failPending(_ error: Error) {
+        let all = pending
+        pending.removeAll()
+        for c in all.values { c.resume(throwing: error) }
+    }
+
+    // MARK: 요청
+
+    /// 요청을 보내고 같은 requestId의 응답(세션 메시지 원본)을 기다린다.
+    public func request(_ build: @Sendable (String) -> JSONValue, timeout: TimeInterval = 30) async throws -> JSONValue {
+        guard let t = task, case .connected = state else { throw Failure.notConnected }
+        let id = UUID().uuidString.lowercased()
+        let message = build(id)
+        let what = message["type"]?.stringValue ?? "요청"
+        return try await withCheckedThrowingContinuation { c in
+            pending[id] = c
+            Task {
+                do {
+                    try await t.send(.data(try OutboundFrame.session(message)))
+                } catch {
+                    self.resolve(id, error: error)
+                }
+                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                self.resolve(id, error: Failure.timeout(what))
+            }
+        }
+    }
+
+    private func resolve(_ id: String, error: Error) {
+        pending.removeValue(forKey: id)?.resume(throwing: error)
+    }
+
+    /// 타입이 있는 요청. 응답을 R로 푼다.
+    public func request<Q: Encodable & Sendable, R: Decodable>(
+        _ build: @Sendable (String) -> Q, as: R.Type, timeout: TimeInterval = 30
+    ) async throws -> R {
+        let raw = try await request({ id in (try? JSONValue.from(build(id))) ?? .null }, timeout: timeout)
+        return try raw.decode(R.self)
+    }
+
+    /// 응답을 기다리지 않는 메시지.
+    public func send(_ message: JSONValue) async throws {
+        guard let t = task else { throw Failure.notConnected }
+        try await t.send(.data(try OutboundFrame.session(message)))
+    }
+}
