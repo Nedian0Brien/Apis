@@ -117,10 +117,15 @@ struct KanbanLayer: View {
                     }
                     // 마지막 줄: 프로젝트 추가
                     Rectangle().fill(Tok.line).frame(width: size.width - 36, height: 1).offset(x: 18, y: layout.addTop)
-                    HStack(spacing: 6) {
-                        SVGIcon(d: WinIcon.d("plus")).frame(width: 13, height: 13)
-                        Text("프로젝트 추가").font(.system(size: 12))
+                    Button { model.addProject() } label: {
+                        HStack(spacing: 6) {
+                            SVGIcon(d: WinIcon.d("plus")).frame(width: 13, height: 13)
+                            Text("프로젝트 추가").font(.system(size: 12))
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .disabled(!model.isLive)
                     .foregroundStyle(Tok.dim).offset(x: 22, y: layout.addTop + 12)
                 }
                 .frame(width: size.width, height: layout.height, alignment: .topLeading)

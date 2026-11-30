@@ -199,7 +199,7 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             Lights().frame(height: 44, alignment: .center).padding(.leading, 8)
             VStack(spacing: 2) {
-                SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true)
+                SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: model.isLive ? { model.newTicket() } : nil)
                 SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5, action: { model.snap(to: 0) })
                 SideButton(icon: "find", text: "찾기", key: "⌘K")
                 SideButton(icon: "clock", text: "예약 작업")
@@ -264,8 +264,8 @@ struct Sidebar: View {
             .padding(.top, 6)
             Spacer(minLength: 0)
             VStack(spacing: 2) {
-                SideButton(icon: "plus", text: "프로젝트 추가")
-                SideButton(icon: "host", text: "이 Mac", small: "연결됨")
+                SideButton(icon: "plus", text: "프로젝트 추가", action: model.isLive ? { model.addProject() } : nil)
+                SideButton(icon: "host", text: "이 Mac", small: model.connectionLabel)
                 SideButton(icon: "gear", text: "설정")
             }
         }

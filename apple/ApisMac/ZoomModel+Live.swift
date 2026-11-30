@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// 실제 데몬에 붙었을 때(LiveLink)의 받침·칸반 동작. 화면의 움직임(받침이 나오고 감기기, 카드가 미끄러지기)은 예시 때와 같다.
@@ -133,6 +134,38 @@ extension ZoomModel {
     }
 
     func ticket(_ id: String) -> Ticket? { tickets.first { $0.id == id } }
+
+    /// 새 티켓(⌘N): 칸반으로 가서 판 아래의 받침을 꺼낸다.
+    func newTicket() {
+        snap(to: 0)
+        boardDock.question = "무엇을 할까요?"
+        boardDock.drawAt = now
+        focusTick += 1
+    }
+
+    /// 프로젝트 추가: 폴더를 고르면 판 아래에서 시키는 새 티켓이 그 폴더에서 일한다.
+    func addProject() {
+        guard let live else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "이 폴더에서 일하기"
+        panel.message = "새 티켓이 일할 프로젝트 폴더를 고르세요"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        live.addProject(url.path)
+        newTicket()
+    }
+
+    /// 사이드바의 「이 Mac」 옆: 데몬과의 연결
+    var connectionLabel: String {
+        guard let live else { return "연결됨" }
+        switch live.store.connection {
+        case .connected: return "연결됨"
+        case .connecting, .idle: return "연결 중"
+        case .disconnected: return "끊김"
+        }
+    }
 
     /// 제목 줄의 브랜치
     var branchName: String? {

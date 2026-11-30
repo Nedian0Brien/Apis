@@ -76,7 +76,7 @@ final class LiveLink {
             store.watchTimeline(first.id)
         }
         syncDock(model)
-        if targetProject == nil { targetProject = agents.first?.snapshot.cwd }
+        if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first ?? agents.first?.snapshot.cwd }
         model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
     }
 
@@ -452,9 +452,19 @@ final class LiveLink {
         }
     }
 
-    /// 아는 프로젝트 폴더(티켓들의 폴더, 최근 쓴 순)
+    /// 사람이 고른 프로젝트 폴더(앱 설정에 남는다)
+    func addProject(_ path: String) {
+        var list = UserDefaults.standard.stringArray(forKey: "projects") ?? []
+        list.removeAll { $0 == path }
+        list.insert(path, at: 0)
+        UserDefaults.standard.set(list, forKey: "projects")
+        targetProject = path
+        sync()
+    }
+
+    /// 아는 프로젝트 폴더(고른 폴더, 티켓들의 폴더)
     var knownProjects: [String] {
-        var out: [String] = []
+        var out: [String] = UserDefaults.standard.stringArray(forKey: "projects") ?? []
         for a in store.tickets where !out.contains(a.snapshot.cwd) { out.append(a.snapshot.cwd) }
         return out
     }

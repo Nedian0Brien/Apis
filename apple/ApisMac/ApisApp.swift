@@ -398,6 +398,14 @@ struct ApisApp: App {
         .defaultSize(width: 1240, height: 800)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("새 티켓") { model.newTicket() }
+                    .keyboardShortcut("n", modifiers: .command)
+                    .disabled(!model.isLive)
+                Button("프로젝트 추가…") { model.addProject() }
+                    .keyboardShortcut("o", modifiers: .command)
+                    .disabled(!model.isLive)
+            }
             CommandMenu("확대 단계") {
                 Button("확대") { model.step(1) }
                     .keyboardShortcut("=", modifiers: .command)

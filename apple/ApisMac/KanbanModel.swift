@@ -78,6 +78,11 @@ extension ZoomModel {
     func boardGive() {
         let text = boardDock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, boardDock.reelAt == nil else { return }
+        // 실제 데몬: 일할 폴더를 아직 고르지 않았으면 먼저 고른다
+        if let live, live.targetProject == nil, !text.hasPrefix("@") {
+            addProject()
+            guard live.targetProject != nil else { return }
+        }
         boardAppHops += 1
         boardDock.reelAt = now
         boardBusy(1.2)
