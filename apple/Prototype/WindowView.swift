@@ -36,12 +36,13 @@ struct WindowMetrics {
 
 /// 창: 사이드바, 제목 줄, 몸통(대화 칸과 받침, 오른쪽 칸).
 struct WindowView: View {
+    @Environment(\.colorScheme) private var scheme
     let model: ZoomModel
     let size: CGSize
     let now: Date
-    /// 들어가기 전환의 진행(0 칸반, 1 대화)과 지금 보는 티켓 카드의 자리(본문 좌표)
+    /// 들어가기 전환의 진행(0 칸반, 1 대화)과 지금 보는 티켓의 카드(판 좌표, 본문 위 44 아래부터)
     var morph = 1.0
-    var card: CGRect?
+    var card: KanbanLayout.Card?
 
     /// 칸반은 사이드바 아래의 뷰 하나다(사용자 결정 2026-12-01): 사이드바는 그대로 있고 본문에서 판과 대화가 바뀐다.
     /// 칸반에서는 대화 줄 접기(사이드바를 닫는 모드)를 쓰지 않는다.
@@ -54,23 +55,40 @@ struct WindowView: View {
         let e = morph
         let sideW = Self.sideWidth(model, size, board: e < 1)
         let mainW = size.width - sideW
-        // 잘라 보이기: 카드의 자리(둥근 12)에서 본문 전체로
-        let clip: CGRect = {
-            let to = CGRect(x: 0, y: 0, width: mainW, height: size.height)
-            guard let c = card, e < 1 else { return to }
-            return CGRect(x: c.minX + (to.minX - c.minX) * e, y: c.minY + (to.minY - c.minY) * e,
-                          width: c.width + (to.width - c.width) * e, height: c.height + (to.height - c.height) * e)
-        }()
+        let full = CGRect(x: 0, y: 0, width: mainW, height: size.height)
+        // 들어가기·나오기(컨테이너 변형, 시안 morphAnims): 카드 모양의 판이 카드 자리에서 본문 크기로 커지고 모서리가 펴진다.
+        // 대화 화면은 판의 폭에 맞춰 줄인 채로 판과 함께 커지며 20~60% 사이에 나타나고, 카드의 내용은 처음 35% 동안 사라진다.
+        // 판은 카드 쪽으로 살짝 물러나며(.98) 옅어진다. 사용자 지적 2026-12-01("너무 이상해")로 잘라 보이기를 걷어 냈다.
+        let from = card.map { CGRect(x: $0.rect.minX, y: KanbanLayout.top + $0.rect.minY, width: $0.rect.width, height: $0.rect.height) } ?? full
+        let box = CGRect(x: from.minX + (full.minX - from.minX) * e, y: from.minY + (full.minY - from.minY) * e,
+                         width: from.width + (full.width - from.width) * e, height: from.height + (full.height - from.height) * e)
+        let k = box.width / mainW
+        let chatIn = e >= 1 ? 1 : smooth((e - 0.2) / 0.4)
         HStack(spacing: 0) {
             if sideW > 0 { Sidebar(model: model).frame(width: sideW) }
             ZStack(alignment: .topLeading) {
-                // 칸반: 대화가 커져 나오는 동안 뒤에서 옅어진다
+                // 칸반: 카드가 커지는 동안 카드 쪽으로 물러나며 옅어진다
                 if e < 0.999 {
                     KanbanLayer(model: model, size: CGSize(width: mainW, height: size.height), now: now)
+                        .scaleEffect(1 - 0.02 * e, anchor: UnitPoint(x: from.midX / mainW, y: from.midY / size.height))
                         .opacity(1 - e)
                         .allowsHitTesting(e < 0.02)
                 }
                 if e > 0.001 {
+                    // 커지는 카드(판): 카드와 같은 판 색과 선, 들어 올린 그림자. 카드의 내용은 처음에 사라진다
+                    if e < 1, let card {
+                        ZStack(alignment: .topLeading) {
+                            RoundedRectangle(cornerRadius: 12 * (1 - e)).fill(Tok.panel)
+                                .overlay(RoundedRectangle(cornerRadius: 12 * (1 - e)).strokeBorder(Tok.line, lineWidth: 1))
+                                .themeShadow(Tok.lift, scheme)
+                            KanbanCard(model: model, card: card, now: now.timeIntervalSinceReferenceDate, enterable: true)
+                                .opacity(1 - clamp01(e / 0.35))
+                                .allowsHitTesting(false)
+                        }
+                        .frame(width: box.width, height: box.height, alignment: .topLeading)
+                        .clipShape(RoundedRectangle(cornerRadius: 12 * (1 - e)))
+                        .offset(x: box.minX, y: box.minY)
+                    }
                     VStack(spacing: 0) {
                         TitleBar(model: model, metrics: m)
                             .frame(height: WindowMetrics.top)
@@ -87,9 +105,13 @@ struct WindowView: View {
                     }
                     .frame(width: mainW, height: size.height, alignment: .topLeading)
                     .background(Tok.panel)
+                    // 판의 폭에 맞춰 줄인 대화 화면: 판 밖으로 나가는 아래쪽은 판의 모양으로 잘린다
+                    .scaleEffect(e >= 1 ? 1 : k, anchor: .topLeading)
+                    .offset(x: e >= 1 ? 0 : box.minX, y: e >= 1 ? 0 : box.minY)
                     .mask(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: 12 * (1 - e)).frame(width: clip.width, height: clip.height).offset(x: clip.minX, y: clip.minY)
+                        RoundedRectangle(cornerRadius: 12 * (1 - e)).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
                     }
+                    .opacity(chatIn)
                     .allowsHitTesting(e > 0.98)
                 }
             }
