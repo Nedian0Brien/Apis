@@ -131,7 +131,9 @@ enum ChatMetrics {
     // 꺾쇠(`.req::after` 등): 선 가운데에서 16.5 왼쪽, 위 팔 11.5, 아래 팔 12, 모서리 5, 선 1.5
     static let bracketLeft = 16.5
     // 선의 끝: 지금은 자리만 둔다. 입력 영역 단계에서 받침과 마크가 맡는다
-    static let endHeight = 44.0
+    static let endHeight = 0.0
+    /// 받침 아래의 여백(18)과 단계 표시의 자리
+    static let dockBottom = 18.0 + 54
     static let markDrop = 17.0
 
     // 접고 펼치는 움직임: 0.18초, cubic-bezier(.25,.46,.45,.94), 과정은 8pt 위에서 내려온다(`.fold`, `.body`).
@@ -250,7 +252,7 @@ struct TurnBox: Identifiable {
     var answerFull = 0.0
     var fullHeight = 0.0
     /// 지금 일하는 턴(끝나지 않음): 선 끝이 밝다
-    var live: Bool { turn.answer == nil }
+    var live: Bool { turn.answer == nil && !turn.stopped }
 
     var id: String { turn.id }
     /// 과정이 보이는 정도. 0 접힘, 1 보임.
@@ -416,7 +418,7 @@ struct ChatLayout {
 
     /// 작업 줄의 글(`WorkStrip`과 같은 것).
     static func stripStats(_ turn: Turn) -> [String] {
-        var parts = ["도구 \(turn.tools.count)회", turn.done ? turn.time : "일하는 중"]
+        var parts = ["도구 \(turn.tools.count)회", turn.done ? turn.time : turn.stopped ? "멈춤" : "일하는 중"]
         if turn.done { parts.append(turn.tokens) }
         if turn.added + turn.removed > 0 { parts.append("+\(turn.added) −\(turn.removed)") }
         return parts

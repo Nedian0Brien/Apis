@@ -86,6 +86,8 @@ struct Turn: Identifiable, Sendable {
     var steps: [Step]
     /// 답을 붙여 끝난 턴인지. 끝나지 않은 턴은 과정이 다 펼쳐지고 작업 줄에 「일하는 중」이 선다(chat_kit의 `end`).
     var done: Bool
+    /// 멈춤으로 그친 턴(작업 줄에 「멈춤」)
+    var stopped = false
 
     init(id: String, request: String, time: String, tokens: String, done: Bool = true, _ drafts: [Draft]) {
         self.id = id

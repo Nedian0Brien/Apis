@@ -68,6 +68,8 @@ enum MarkMotion {
     static let soft = CubicBezier(0.2, 0.8, 0.2, 1)
     /// 줄이 놓일 때 한 번 움츠렸다 편다(채팅 모션 시안의 settle, 0.6초)
     static let settle = Track([(0, 1), (0.35, 0.93), (1, 1)], soft)
+    /// 받은 것을 삼킨다(입력 영역 시안의 gulp: .54초)
+    static let gulp = Track([(0, 1), (0.34, 1.16), (0.70, 0.96), (1, 1)], CubicBezier(0.22, 1, 0.36, 1))
     static let corepulse = Track([([0, 1], 0.72), ([0.5], 1)], .easeInOut)
     static let breathe = Track([([0, 1], 0.06), ([0.5], 0.5)], .easeInOut)
     static let hear = Track([([0, 1], 0.25), ([0.5], 0.85)], .easeInOut)
@@ -132,7 +134,7 @@ final class CreatureModel {
     /// 벌어짐(채팅 모션 시안의 Mark): 안쪽 꼭짓점마다의 스프링, 그려지는 도구 그림, 움츠림
     private var vertex: [Spring] = (0..<6).map { _ in Spring(start: -100, from: 0) }
     private(set) var tool: String?
-    private var toolAt = -100.0, settleAt = -100.0
+    private var toolAt = -100.0, settleAt = -100.0, gulpAt = -100.0
 
     /// 도구를 쓰기 시작한다: 안쪽 여섯 꼭짓점이 시계 방향 차례(42ms)로 벌어지고 도구 그림이 선으로 그려진다.
     func unfurl(_ icon: String, at t: Double) {
@@ -149,6 +151,17 @@ final class CreatureModel {
     var isClosing: Bool { vertex.first?.goals.last?.1 == 0 }
     /// 대화 줄에 줄이 놓였다: 한 번 움츠렸다 편다.
     func settle(at t: Double) { settleAt = t }
+    /// 받은 것을 삼킨다: 한 번 부푼다.
+    func gulp(at t: Double) { gulpAt = t }
+    /// 폴짝 뛴다(잠에서 깰 때).
+    func hop(at t: Double) { hopAt = t }
+    /// 포인터가 올라온 쪽을 한 번 본다(16 떨어진 곳)과 고개를 그쪽으로 갸웃(.52초). nil이면 앞을 본다.
+    func notice(_ d: CGSize?, at t: Double) {
+        guard let d else { look(0, 0, t); return }
+        let far = max(1, (d.width * d.width + d.height * d.height).squareRoot())
+        look(d.width / far * 16, d.height / far * 16, t)
+        tiltFor(d.width < 0 ? -6 : 6, 520, t)
+    }
 
     /// announce: 처음 몸짓도 바꾼 때처럼 한 번의 몸짓(마침의 폴짝·훑는 빛, 실패의 움찔)을 한다.
     private let announce: Bool
@@ -279,6 +292,8 @@ final class CreatureModel {
             } else { p.offset = CGSize(width: 0, height: 0.06 * mk); p.rotation = -8 }
         default: break
         }
+        let swallow = Timing(duration: 0.54, iterations: 1)
+        if swallow.running(t - gulpAt) { p.scale *= MarkMotion.gulp.value(swallow.progress(t - gulpAt)) }
         let squeeze = Timing(duration: 0.6, iterations: 1)
         if squeeze.running(t - settleAt) { p.scale *= MarkMotion.settle.value(squeeze.progress(t - settleAt)) }
         let hop = Timing(duration: 0.46, iterations: 1)
@@ -374,6 +389,13 @@ struct CreatureView: View {
     var tool: String? = nil
     /// 대화 줄에 놓인 줄의 수. 바뀔 때마다 한 번 움츠렸다 편다.
     var settles = 0
+    /// 삼킨 수와 폴짝 뛴 수. 바뀔 때마다 그 몸짓을 한 번 한다.
+    var gulps = 0
+    var hops = 0
+    /// 포인터가 마크 위에 있을 때 마크 가운데에서 포인터까지(없으면 nil)
+    var pointer: CGSize? = nil
+    /// 마크 뒤 육각형의 오른쪽 아래 사분면의 색(받침이 나와 있을 때 받침 색, 시안의 --back conic-gradient)
+    var backCorner: ThemeColor? = nil
     /// 시각(절대 초)을 밖에서 줄 때. 재생을 멈춰 찍을 때 대화 줄과 같은 시각으로 그린다.
     var clock: Double? = nil
     /// 시각표로 그리는 마크: 처음 시각부터 그 시각까지의 일을 매번 다시 밟는다(재생 중의 레일 마크).
@@ -381,7 +403,7 @@ struct CreatureView: View {
     var driveStart = 0.0
     @State private var holder = Holder()
     /// 몸짓 상태를 담는 상자. 그리는 중에 바꿔도 화면을 다시 그리게 하지 않으려고 참조로 둔다.
-    @MainActor final class Holder { var model: CreatureModel?; var settles = 0 }
+    @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var pointer: CGSize?; var pointerSet = false }
     @Environment(\.colorScheme) private var scheme
 
     /// 실행 인자 `-marktime <초>`: 몸짓을 바꾼 때부터 그 시각에 멈춘 모습으로 그린다.
@@ -413,13 +435,16 @@ struct CreatureView: View {
                 if let tool { m.unfurl(tool, at: start) } else { m.furl(at: start) }
             }
             if holder.settles != settles { holder.settles = settles; m.settle(at: start) }
+            if holder.gulps != gulps { holder.gulps = gulps; m.gulp(at: start) }
+            if holder.hops != hops { holder.hops = hops; m.hop(at: start) }
+            if holder.pointer != pointer || !holder.pointerSet { if holder.pointerSet { m.notice(pointer, at: start) }; holder.pointer = pointer; holder.pointerSet = true }
             return m
         }
         let m = CreatureModel(mood: mood, seed: seed, desync: desync, announce: announce, at: start)
         // 처음부터 도구를 쓰는 중이면 벌어진 채로 둔다(정지 그림)
         if let tool { m.unfurl(tool, at: start - 10) }
         holder.model = m
-        holder.settles = settles
+        holder.settles = settles; holder.gulps = gulps; holder.hops = hops
         return m
     }
 
@@ -428,6 +453,9 @@ struct CreatureView: View {
             ZStack {
                 // 육각형 바탕(시안의 .cr .mark::before)
                 HexBack().fill(back)
+                if let corner = backCorner {
+                    HexBack().fill(corner).mask(Rectangle().frame(width: mk / 2, height: mk / 2).frame(width: mk, height: mk, alignment: .bottomTrailing))
+                }
                 Canvas { ctx, size in MarkRenderer.draw(&ctx, size: size, frame: p.frame, scheme: scheme) }
                 if let g = p.glyph { GlyphView(glyph: g, pose: p, mk: mk, color: MarkColors.of(mood.state).glyph(scheme)) }
                 if p.capOpacity > 0.001 {

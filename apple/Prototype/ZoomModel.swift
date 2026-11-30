@@ -99,6 +99,15 @@ final class ZoomModel {
         }
         // 실행 인자 `-full <걸음,...>`: 그 카드의 내용을 다 펼친 모습으로 그린다.
         if let ids = defaults.string(forKey: "full") { fullCards = Set(ids.split(separator: ",").map(String.init)) }
+        // 졸기: 아홉 초 동안 아무 일도 없으면 레일 마크가 잠든다(입력 영역 시안)
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                if !self.asleep, !self.dock.working, !self.overlayOpen, !self.livePlaying, self.frozenTime == nil,
+                   self.now - self.stirredAt > 9 { self.asleep = true }
+            }
+        }
     }
 
     var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets[0] }
@@ -115,11 +124,11 @@ final class ZoomModel {
     // MARK: 채팅의 자리
 
     /// 이벤트를 처리할 때의 시각.
-    private var clock: Date { frozenTime ?? .now }
+    var clock: Date { frozenTime ?? .now }
 
     /// 화면을 그릴 시각. 움직이지 않을 때는 먼 미래를 주어 모든 값이 끝난 자리에 있게 한다.
     /// 멈춘 `TimelineView`가 건네는 시각은 움직임이 끝나기 직전의 것일 수 있다.
-    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying ? date : .distantFuture) }
+    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying || dockBusy ? date : .distantFuture) }
 
     // MARK: 새 턴 재생
 
@@ -127,43 +136,119 @@ final class ZoomModel {
     var liveStart: Double?
     /// 재생하는 동안 화면이 프레임마다 다시 그린다.
     var livePlaying = false
+    /// 재생 중 물음에 받침에서 답한 것(재생 뒤의 초, 고른 것, 글). 없으면 캔버스 쪽에서 「이 화면만」으로 답한 것으로 둔다.
+    var liveAnswer: (at: Double, choice: Int, label: String)?
     @ObservationIgnored private var liveTimer: Task<Void, Never>?
+
+    var liveScript: LiveScript? {
+        guard liveStart != nil, let three = ticket.turns.last else { return nil }
+        guard let a = liveAnswer else { return LiveScript(base: three) }
+        return LiveScript(base: three, answerAt: a.at, choice: a.choice, label: a.label)
+    }
 
     /// 셋째 턴(요약 API의 500 오류 티켓)을 새 턴처럼 다시 재생한다(시안 작업대의 「다시 보내기」).
     func startLive(at start: Double? = nil) {
         guard ticket.turns.count == Scenario.turns.count else { return }
         liveStart = start ?? clock.timeIntervalSinceReferenceDate
+        liveAnswer = nil
+        sent[ticketID] = nil
         anchor = .bottom
         // 마지막 턴은 펼친 채로 둔다(시안의 levels(): 마지막 턴은 과정 전부)
         pins = ticket.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
+        playLive()
+    }
+
+    private func playLive() {
+        guard let script = liveScript, let start = liveStart else { return }
         livePlaying = true
         liveTimer?.cancel()
+        let left = max(0, start + script.duration - clock.timeIntervalSinceReferenceDate)
         liveTimer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(LiveScript.duration))
+            try? await Task.sleep(for: .seconds(left))
             guard !Task.isCancelled else { return }
             self?.livePlaying = false
         }
     }
 
-    private func tau(_ now: Date) -> Double? { liveStart.map { now.timeIntervalSinceReferenceDate - $0 } }
-    private var liveBase: Turn? { liveStart == nil ? nil : ticket.turns.last }
-
-    /// 그 시각의 턴들: 재생 중이면 마지막 턴이 그때까지의 걸음만 가진다.
-    func turns(at now: Date) -> [Turn] {
-        guard let base = liveBase, let tau = tau(now) else { return ticket.turns }
-        return Array(ticket.turns.dropLast()) + [LiveScript.turn(base, at: tau)]
+    /// 재생 중 받침에서 물음에 답한다: 받침이 싣고 감기고, 고른 갈래로 이어진다.
+    func answerLive(choice: Int, label: String) {
+        guard let start = liveStart else { return }
+        let tau = clock.timeIntervalSinceReferenceDate - start
+        guard tau >= LiveScript.askAt, tau < LiveScript.autoAnswerAt, liveAnswer == nil else { return }
+        liveAnswer = (tau, choice, label)
+        playLive()
     }
 
-    /// 줄이 나타나는 움직임(재생 중일 때만).
+    private func tau(_ now: Date) -> Double? { liveStart.map { now.timeIntervalSinceReferenceDate - $0 } }
+
+    /// 그 시각의 턴들: 재생 중이면 마지막 턴이 그때까지의 걸음만 가진다. 받침에서 전달해 생긴 턴이 뒤에 붙는다.
+    func turns(at now: Date) -> [Turn] {
+        var list = ticket.turns
+        if let script = liveScript, let tau = tau(now) { list = Array(list.dropLast()) + [script.turn(at: tau)] }
+        return list + (sent[ticketID] ?? [])
+    }
+
+    /// 줄이 나타나는 움직임: 재생 중의 턴과 받침에서 전달한 턴.
     func motion(at now: Date) -> ChatMotion? {
-        guard let base = liveBase, let start = liveStart, tau(now) != nil else { return nil }
-        return LiveScript.motion(base, start: start, now: now.timeIntervalSinceReferenceDate)
+        var m = ChatMotion(now: now.timeIntervalSinceReferenceDate)
+        if let script = liveScript, let start = liveStart, tau(now) != nil {
+            m = script.motion(start: start, now: now.timeIntervalSinceReferenceDate)
+        }
+        for (k, v) in sentBorn { m.born[k] = v }
+        return m.born.isEmpty ? nil : m
     }
 
     /// 레일 마크를 시각표대로 그리는 일(재생 중일 때만).
     var railDrive: ((CreatureModel, Double) -> Void)? {
-        guard livePlaying || frozenTime != nil, let base = liveBase, let start = liveStart else { return nil }
-        return { c, now in LiveScript.drive(c, base: base, start: start, now: now) }
+        guard livePlaying || frozenTime != nil, let script = liveScript, let start = liveStart else { return nil }
+        return { c, now in script.drive(c, start: start, now: now) }
+    }
+
+    /// 그 시각의 받침: 재생 중이면 시각표의 받침, 아니면 사람이 다루는 받침.
+    func dockState(at now: Date) -> DockState {
+        if let script = liveScript, let start = liveStart, let tau = tau(now), tau < script.endAt {
+            return script.dock(start: start, tau: tau, answeredInDock: liveAnswer != nil)
+        }
+        return dock
+    }
+
+    // MARK: 받침(입력 영역)
+
+    var dock = DockState()
+    /// 받침에서 전달해 생긴 턴(티켓마다)과 그 줄이 놓인 시각
+    var sent: [String: [Turn]] = [:]
+    var sentBorn: [String: Double] = [:]
+    /// 받침이 움직이는 동안(그리기, 감기, 쌓인 것) 화면이 프레임마다 다시 그린다
+    var dockBusy = false
+    /// 레일 마크: 끝낸 뒤 「마침」을 보이는 때, 삼킨 횟수, 놓인 줄의 수, 포인터의 자리(마크 가운데에서), 잠
+    var doneUntil = 0.0
+    var gulps = 0
+    var landings = 0
+    var railPointer: CGSize?
+    var asleep = false
+    var hops = 0
+    /// 마크를 눌러 커진 마크(여섯 면)가 열려 있는지와 처음 고를 면
+    var overlayOpen = false
+    var overlayKey: String?
+    @ObservationIgnored var dockRun = 0
+    @ObservationIgnored var dockBusyUntil = 0.0
+    @ObservationIgnored var dockBusyTask: Task<Void, Never>?
+    @ObservationIgnored var stirredAt = Date.now.timeIntervalSinceReferenceDate
+    @ObservationIgnored var asks: [AskSpec] = []
+    @ObservationIgnored var askedOne = 0
+    @ObservationIgnored var askedAll = 0
+    @ObservationIgnored var askThen: ((String) -> Void)?
+    @ObservationIgnored var nextItem = 1
+    @ObservationIgnored var sentCount = 0
+
+    var now: Double { clock.timeIntervalSinceReferenceDate }
+
+    /// 받침의 높이와 목록 창의 높이: 머리글 아래부터 받침 위까지. 받침 아래에는 여백 18과 단계 표시가 있다.
+    func dockHeight(_ size: CGSize) -> Double {
+        DockView<EmptyView, EmptyView>.height(dockState(at: clock), width: ChatMetrics.columnWidth(size))
+    }
+    func viewport(_ size: CGSize) -> Double {
+        max(0, size.height - ChatMetrics.headerBottom - dockHeight(size) - ChatMetrics.dockBottom)
     }
 
     /// 확대 값이 정하는 기준의 모습. 1에서 접힘, 2에서 사이에 한 말, 3에서 과정 전부이고 그 사이를 잇는다.
@@ -212,7 +297,7 @@ final class ZoomModel {
 
     /// 창 안의 한 점(왼쪽 위가 원점)을 목록 안의 점으로 바꾼다. 목록 창 밖이면 nil이다.
     private func listPoint(_ point: CGPoint, in size: CGSize, layout: ChatLayout) -> CGPoint? {
-        let viewport = ChatMetrics.viewport(size)
+        let viewport = viewport(size)
         let local = CGPoint(x: point.x - ChatMetrics.columnX(size), y: point.y - ChatMetrics.headerBottom)
         guard local.y >= 0, local.y <= viewport else { return nil }
         return CGPoint(x: local.x, y: local.y + scroll(for: layout, viewport: viewport))
@@ -223,7 +308,7 @@ final class ZoomModel {
         let layout = layout(in: size, at: clock)
         guard let local = listPoint(point, in: size, layout: layout),
               let box = layout.turn(at: local) else { return nil }
-        return (box.id, box.top - scroll(for: layout, viewport: ChatMetrics.viewport(size)))
+        return (box.id, box.top - scroll(for: layout, viewport: viewport(size)))
     }
 
     /// 창 안의 한 점 아래에서 누를 수 있는 것.
@@ -275,7 +360,7 @@ final class ZoomModel {
         let now = clock
         let layout = layout(in: size, at: now)
         guard let box = layout.turns.first(where: { $0.id == id }), box.foldable else { return }
-        anchor = .turn(id: id, y: box.top - scroll(for: layout, viewport: ChatMetrics.viewport(size)))
+        anchor = .turn(id: id, y: box.top - scroll(for: layout, viewport: viewport(size)))
         let home = Self.base(at: level)
         let goal: Fold = expanded(box.turn) ? (home.near(.full) ? .folded : home) : .full
         pins[id] = .move(from: box.fold, to: goal, at: now)
@@ -323,7 +408,7 @@ final class ZoomModel {
     /// ⌘ 없이 굴린 휠: 목록을 올리고 내린다. 받았으면 참을 돌려준다.
     func scrolled(by delta: Double, in size: CGSize) -> Bool {
         guard zoom > 0.98 else { return false }
-        let viewport = ChatMetrics.viewport(size)
+        let viewport = viewport(size)
         let layout = layout(in: size, at: clock)
         let limit = max(0, layout.height - viewport)
         let current = scroll(for: layout, viewport: viewport)

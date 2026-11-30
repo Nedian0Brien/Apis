@@ -29,16 +29,14 @@ struct ZoomScreen: View {
                     .allowsHitTesting(zoom < 0.5)
 
                 // 접고 펼치는 동안만 화면 주사에 맞춰 다시 그린다.
-                TimelineView(.animation(paused: !(model.folding || model.livePlaying))) { context in
+                TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy))) { context in
                     ChatLayer(model: model, zoom: zoom, size: size, now: model.frame(context.date))
                 }
 
-                VStack(spacing: 12) {
-                    PromptBar()
-                    LevelBar(model: model, zoom: zoom)
-                }
-                .frame(width: size.width)
-                .offset(y: size.height - 118)
+                // 단계 표시: 이 프로토타입에만 있는 장치(화면 구성 단계에서 창 틀의 확대 단추로 바뀐다)
+                LevelBar(model: model, zoom: zoom)
+                    .frame(width: size.width)
+                    .offset(y: size.height - 50)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .clipped()
@@ -54,7 +52,7 @@ struct ZoomScreen: View {
             )
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let point): model.hover(at: point, in: size)
+                case .active(let point): model.hover(at: point, in: size); model.stir()
                 case .ended: model.hover(at: nil, in: size)
                 }
             }

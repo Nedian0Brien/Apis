@@ -17,8 +17,12 @@ struct ApisPrototypeApp: App {
     /// 확인용 실행 인자.
     /// `-snapshot <경로>`: 창을 띄우지 않고 지금 상태의 화면을 PNG로 쓰고 끝낸다.
     /// `-film <폴더> -filmturn <턴>`: 그 턴의 작업 줄을 눌렀을 때의 움직임을 1/120초 간격의 PNG로 쓰고 끝낸다. 한 번 더 눌러 되돌아가는 움직임까지 담는다.
+    /// 화면 밖에서 그림으로 찍는 실행인지. 글 쓰는 칸(AppKit의 글 상자)은 그림으로 찍히지 않아 정지 모습으로 바꾼다.
+    nonisolated(unsafe) static var offscreen = false
+
     init() {
         let defaults = UserDefaults.standard
+        Self.offscreen = ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet"].contains { defaults.string(forKey: $0) != nil }
         let width = defaults.object(forKey: "width") == nil ? 1240.0 : defaults.double(forKey: "width")
         let height = defaults.object(forKey: "height") == nil ? 800.0 : defaults.double(forKey: "height")
         let size = CGSize(width: width, height: height)
@@ -82,6 +86,11 @@ struct ApisPrototypeApp: App {
             let base = 1000.0
             model.frozenTime = Date(timeIntervalSinceReferenceDate: base)
             model.startLive(at: base)
+            // `-liveanswer <초>,<고른 것>`: 재생 중 그 시각에 받침에서 답한 것으로 둔다(0 같이 바꾸기, 1 이 화면만)
+            if let a = defaults.string(forKey: "liveanswer")?.split(separator: ",").compactMap({ Double($0) }), a.count == 2 {
+                let choice = Int(a[1])
+                model.liveAnswer = (a[0], choice, Scenario.askPick.options[choice].0)
+            }
             for tau in (defaults.string(forKey: "livetimes") ?? "1").split(separator: ",").compactMap({ Double($0) }) {
                 model.frozenTime = Date(timeIntervalSinceReferenceDate: base + tau)
                 Self.write(model, size: size, scale: 2, to: "\(folder)/l\(Int(tau * 1000)).png")
