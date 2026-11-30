@@ -121,6 +121,8 @@ final class ZoomModel {
             boardTickets = []
             benches = [:]
             ticketID = ""
+            boardDock.model = "새 티켓"
+            boardDock.captionRest = ""
             goal = zoom
             level = zoom.rounded()
             if defaults.string(forKey: "right") == "none" { rightShown = false }

@@ -2,8 +2,6 @@ ApisPrototype.xcodeproj/
 Apis.xcodeproj/
 build/
 ApisMac/Info.plist
-Resources/runtime/
-Resources/daemon/
 .build/
 .swiftpm/
 Tools/protocol-gen/schema.json

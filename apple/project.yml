@@ -27,10 +27,6 @@ targets:
       - path: ApisMac
         type: syncedFolder
         excludes: ["Info.plist"]
-      - path: Resources
-        type: folder
-        optional: true
-        buildPhase: resources
     dependencies:
       - package: ApisKit
         product: ApisKit
