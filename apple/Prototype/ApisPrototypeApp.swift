@@ -89,6 +89,25 @@ struct ApisPrototypeApp: App {
             exit(0)
         }
 
+        // `-docksheet <경로> -dockstate rest|work|more|pick|perm -chatwidth <너비>`: 받침 하나를 시안의 대조 페이지(dockref.py)와 같은 자리에 그린다
+        if let path = defaults.string(forKey: "docksheet") {
+            let width = defaults.object(forKey: "chatwidth") == nil ? 738.0 : defaults.double(forKey: "chatwidth")
+            let state = DockState.sample(defaults.string(forKey: "dockstate") ?? "rest")
+            let h = DockView<EmptyView, DockFieldStill>.height(state, width: width)
+            let sheet = DockView(state: state, width: width, mark: { EmptyView() }, field: { DockFieldStill(state: state) })
+                .offset(x: 40, y: 30)
+                .frame(width: width + 160, height: h + 70, alignment: .topLeading)
+                .background(Tok.panel)
+                .environment(\.colorScheme, Self.scheme ?? .light)
+            let renderer = ImageRenderer(content: sheet)
+            renderer.scale = 2
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+               let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: path))
+            }
+            exit(0)
+        }
+
         if defaults.string(forKey: "chatsheet") != nil || defaults.string(forKey: "chatdump") != nil || defaults.bool(forKey: "chatcheck") {
             Self.chatSheet(defaults)
             exit(0)

@@ -120,9 +120,17 @@ struct Turn: Identifiable, Sendable {
 
 /// 답 받기: 마크가 받침에 올려 내미는 물음(입력 영역 단계에서 쓴다).
 struct AskSpec: Sendable {
+    /// "perm" 실행 허가, "pick" 결정 요청
     var kind: String
     var question: String
-    var options: [(String, String)]
+    var options: [(String, String)] = []
+    /// 실행 허가: 작업 폴더, 명령, 늘 허락의 말
+    var place = ""
+    var code = ""
+    var always = ""
+    /// 결정 요청: 여러 개 고르기, 맨 위가 권장
+    var multi = false
+    var recommend = false
 }
 
 /// 시안의 예시 대화(`src/scenario.js`). 대화 줄과 캔버스가 같은 이야기를 한다.
