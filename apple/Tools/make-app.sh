@@ -75,6 +75,10 @@ if [[ $INSTALL == 1 ]]; then
   DEST="$HOME/Applications/Apis.app"
   mkdir -p "$HOME/Applications"
   pkill -x Apis 2>/dev/null || true
+  # 앞 설치본이 띄운 데몬은 지울 파일을 쓰고 있다. 내리고 새 앱이 다시 띄우게 한다(하던 에이전트는 멈춘다)
+  PORT=$(defaults read kr.ai.projects.apis daemonPort 2>/dev/null || echo 6780)
+  for pid in $(lsof -tnP -iTCP:$PORT -sTCP:LISTEN 2>/dev/null); do kill $pid 2>/dev/null || true; done
+  pkill -f "$DEST/Contents/Resources/runtime/node" 2>/dev/null || true
   rm -rf "$DEST"
   ditto "$APP" "$DEST"
   echo "설치: $DEST"

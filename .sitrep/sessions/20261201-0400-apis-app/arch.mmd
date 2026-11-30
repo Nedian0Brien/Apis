@@ -1,0 +1,17 @@
+flowchart TD
+  App[Apis.app]:::done --> Link[LiveLink]:::done
+  Link --> Store[AgentStore]:::done
+  Store --> Conn[DaemonConnection]:::done
+  Conn --> Daemon[(번들 데몬 6780)]:::done
+  App --> Host[DaemonHost]:::done
+  Host --> Daemon
+  Link --> Panes[변경·파일]:::done
+  Link --> Term[터미널]:::decide
+  Link --> Bench[작업대 저장·MCP]:::todo
+  App --> Remote[SSH 원격]:::todo
+  Daemon --> Relay[릴레이·iPhone]:::decide
+  App --> Notary[공증]:::decide
+  classDef done fill:#d1fae5,stroke:#059669,color:#000000
+  classDef doing fill:#fef3c7,stroke:#d97706,color:#000000
+  classDef decide fill:#fee2e2,stroke:#dc2626,color:#000000
+  classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4,color:#000000

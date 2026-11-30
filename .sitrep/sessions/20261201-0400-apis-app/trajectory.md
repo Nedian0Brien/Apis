@@ -1,0 +1,41 @@
+# 경과
+
+## 2026-12-01
+
+### 04:00 · 이어받음 · 20261128-1356-apis-visualization
+
+프로토타입(proto/zoom)과 구현 계획을 바탕으로 worktree/app(app/m0)에서 시작함
+
+### 04:10 · T1 완료 · 프로토콜 생성기와 연결
+
+- zod toJSONSchema → gen.py → Generated.swift(메시지 26종), 실제 데몬 기록 디코드 테스트 통과
+- DaemonConnection(hello, RPC, ping), AgentStore(에이전트·타임라인·허가), 커밋 64af876bb, 8fac88729
+
+### 04:30 · T2 완료 · 화면을 데몬 데이터에 붙임
+
+- apple/Prototype → apple/ApisMac, LiveLink, DaemonHost, 커밋 33767f314
+- 대화 줄 대조 45/45 그대로 맞음
+
+### 04:35 · T1 발견 · Node 번들
+
+- Homebrew node는 libnode 동적 링크라 옮길 수 없음 → 이 Mac의 공식 빌드 Node 24 사본 사용, node-pty는 N-API 프리빌드라 그대로 동작
+- 데몬 번들 739MB → 217MB(Claude SDK 플랫폼 바이너리·음성 런타임 제외, 데몬은 설치된 claude를 씀)
+
+### 04:45 · T8 · Developer ID 서명과 설치
+
+- make-app.sh로 Release 빌드·싣기·서명·~/Applications 설치, 배포본이 6780에 자기 데몬을 띄움
+
+### 05:00 · T3 발견 · 허가 답
+
+- 받침에 적은 글이 「늘 허락」으로 가던 결함을 고침(적은 글은 거절 이유). 늘 허락은 suggestions → updatedPermissions
+- 데몬 모델 목록에 Fable 5.2가 없어 실제 모드의 모델 고르기를 데몬 목록으로 바꿈
+
+### 05:10 · T3 완료 · 실제 흐름 확인(-livecheck)
+
+- 새 티켓, 허락, 거절, 쌓기, 끼워 넣기, 멈춤, 쌓인 말의 다음 턴 모두 통과(개발 데몬, Haiku)
+- 번들 데몬에서 LiveFlowTests 통과, 기본값(Opus 5.5·acceptEdits·medium) 생성 확인
+
+### 05:20 · 보고 · 상태 구현 중 55%
+
+- M0~M2와 M3 일부(변경·파일), M7 일부(서명·NOTICE) 완료. M3 터미널, M4, M5, M6, 공증 남음
+- 결정 요청: D1 SwiftTerm 승인, D2 공증 프로필, D3 릴레이 서버 접근
