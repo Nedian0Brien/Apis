@@ -90,6 +90,11 @@ extension ZoomModel {
         while boardTickets.contains(where: { $0.name == name }) { name += " " }
         boardRemember()
         boardTickets.insert(TicketRow(name: name, state: .run, project: "", when: "방금", line: "홈 레포의 포인터 확인"), at: 0)
+        // 들어가면 시킨 말이 첫 요청인 일하는 중의 대화가 열린다
+        let id = "new-\(tickets.count)"
+        tickets.append(Ticket(id: id, title: name, repo: "", state: .running, column: BoardColumn.allCases.first!, lastLine: "",
+                              turns: [Turn(id: id + "-t1", request: text, time: "", tokens: "", done: false, [])]))
+        let b = BenchModel(); b.labels = [text]; benches[id] = b
         // 카드의 자리는 먼저 잡아 두고 비워 둔다. 빛이 거기에 닿으면 카드가 생긴다
         boardSpark = (name, now)
         boardBorn[name] = now + 0.62
@@ -108,6 +113,8 @@ extension ZoomModel {
     func boardReset() {
         boardRun += 1
         boardTickets = Tickets.list
+        tickets = SampleData.tickets
+        if !tickets.contains(where: { $0.id == ticketID }) { select(ticket: "summary-api") }
         boardBorn = [:]; boardHops = [:]; boardSpark = nil; boardMoves = [:]
         boardDock = DockState(); boardDock.question = "무엇을 할까요?"; boardDock.drawAt = now
         boardBusy(0.8)

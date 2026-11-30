@@ -79,7 +79,7 @@ final class ZoomModel {
     @ObservationIgnored var boardRun = 0
     /// 작업대(무한 캔버스)
     /// 티켓마다의 작업대
-    @ObservationIgnored let benches: [String: BenchModel] = Dictionary(uniqueKeysWithValues: SampleData.tickets.map { t in
+    @ObservationIgnored var benches: [String: BenchModel] = Dictionary(uniqueKeysWithValues: SampleData.tickets.map { t in
         let b = BenchModel()
         if t.id != "summary-api" { b.labels = t.turns.map(\.request) }
         return (t.id, b)
@@ -90,7 +90,8 @@ final class ZoomModel {
     /// 확인용으로 고정한 받침(`-bench work`)
     var dockPin: DockState?
 
-    let tickets = SampleData.tickets
+    /// 티켓 목록: 예시 티켓에 판 아래의 마크에게 시켜 생긴 티켓이 붙는다
+    var tickets = SampleData.tickets
     @ObservationIgnored private var pinchBase: Double?
     @ObservationIgnored private var animation: Task<Void, Never>?
     @ObservationIgnored private var goal = 0.0
@@ -436,9 +437,9 @@ final class ZoomModel {
         dockRun += 1
         dock = DockState()
         // 끝나지 않은 턴이 있는 티켓: 일하는 중이면 받침이 들어가 있고, 묻는 중이면 받침에 그 물음이 있다
-        if let chat = TicketChats.chat(ticket.title), chat.live != nil {
+        if let last = ticket.turns.last, !last.done, id != "summary-api" {
             dock.working = true
-            if let ask = chat.ask { dock.asking = ask; dock.question = ask.question; dock.trayShown = true }
+            if let ask = TicketChats.chat(ticket.title)?.ask { dock.asking = ask; dock.question = ask.question; dock.trayShown = true }
             else { dock.trayShown = false; dock.question = "" }
         }
     }

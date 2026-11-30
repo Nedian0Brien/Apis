@@ -615,3 +615,4 @@
 - Swift: `TicketChats.swift`, `SampleData.tickets`를 공용 목록으로, `ZoomModel.open(ticketNamed:)`, 티켓마다 따로인 작업대(`benches`), 받침의 일하는 중·묻는 중, 제목 줄의 이름·브랜치, 사이드바 티켓 줄(Button)
 - 대조: 랜딩·가격·캐시 세 티켓을 시안(사이드바 줄 누르기)과 `-ticket`으로 나란히. `-eventcheck`: 다른 카드·끝남 줄·사이드바 줄로 들어감
 - 목록 표 288줄: 옮김 272, 뺌 16
+- 보강: 판 아래 마크에게 시켜 새로 생긴 티켓도 눌러 들어감(시킨 말이 첫 요청인 일하는 중의 대화, 빈 작업대, 브랜치 칩 없음). 시안 design 커밋과 layout v27, Swift `-boardtest` 13장째로 확인

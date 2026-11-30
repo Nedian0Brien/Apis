@@ -404,7 +404,8 @@ struct TitleBar: View {
                 if metrics.sideW == 0 { Lights().padding(.trailing, 6) }
                 BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
                 Text(model.currentName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
-                if !metrics.mini && (!metrics.narrow || !metrics.right) {
+                // 브랜치: 예시 대화 티켓과 TicketChats의 티켓. 막 생긴 티켓은 아직 워크트리가 없다
+                if !metrics.mini && (!metrics.narrow || !metrics.right) && (model.ticketID == "summary-api" || TicketChats.chat(model.currentName) != nil) {
                     HStack(spacing: 6) {
                         SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
                         Text(TicketChats.chat(model.currentName)?.branch ?? "fix/empty-summary").font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)

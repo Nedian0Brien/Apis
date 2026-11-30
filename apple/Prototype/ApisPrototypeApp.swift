@@ -199,6 +199,8 @@ struct ApisPrototypeApp: App {
             m.boardFinish("응답 캐시 추가"); wait(0.25); snap("finish-sliding")
             m.snap(to: 1); wait(0.12); snap("enter-mid"); wait(1.0); snap("entered")
             m.snap(to: 0); wait(0.12); snap("leave-mid"); wait(1.0); snap("left")
+            m.open(ticketNamed: "검색 결과 정렬 옵션"); wait(1.0); snap("spawned-entered")
+            print("새 티켓:", m.currentName, m.ticket.turns.first?.request ?? "-", "받침 일하는 중", m.dockState(at: Date()).working)
             exit(0)
         }
 
