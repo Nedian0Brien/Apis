@@ -29,7 +29,7 @@ struct ZoomScreen: View {
                     .allowsHitTesting(zoom < 0.5)
 
                 // 접고 펼치는 동안만 화면 주사에 맞춰 다시 그린다.
-                TimelineView(.animation(paused: !model.folding)) { context in
+                TimelineView(.animation(paused: !(model.folding || model.livePlaying))) { context in
                     ChatLayer(model: model, zoom: zoom, size: size, now: model.frame(context.date))
                 }
 

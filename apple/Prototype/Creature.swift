@@ -5,13 +5,13 @@ import SwiftUI
 
 /// 몸짓(시안의 MOODS). 마크의 상태, 눈 자리 글자, 눈이 쉬는 자리를 정한다.
 enum Mood: String, Sendable, CaseIterable {
-    case sleep, awake, listen, think, work, speak, ask, done, fail
+    case sleep, awake, prep, listen, think, work, speak, ask, done, fail
 
     var state: MarkState {
         switch self {
         case .sleep, .awake, .think, .speak: .idle
         case .listen: .listening
-        case .work: .running
+        case .work, .prep: .running
         case .ask: .needsInput
         case .done: .done
         case .fail: .failed
@@ -40,7 +40,7 @@ enum Mood: String, Sendable, CaseIterable {
     }
     var name: String {
         switch self {
-        case .sleep: "자는 중"; case .awake: "깨어 있음"; case .listen: "듣는 중"; case .think: "생각하는 중"; case .work: "일하는 중"
+        case .sleep: "자는 중"; case .awake: "깨어 있음"; case .prep: "준비 중"; case .listen: "듣는 중"; case .think: "생각하는 중"; case .work: "일하는 중"
         case .speak: "말하는 중"; case .ask: "물어볼 것이 있음"; case .done: "마침"; case .fail: "실패"
         }
     }
@@ -62,6 +62,12 @@ enum Glyph: Sendable { case zzz, dots, question, bang }
 /// 시안의 @keyframes(mark-alive.html). 값의 단위는 시안 그대로다: mk는 마크 크기의 비율, 그 밖은 px 또는 도.
 enum MarkMotion {
     static let rise = Track([(0, 0), (0.18, 0.96), (0.58, 0), (1, 0)], .easeInOut)
+    /// 준비 중: 빛이 한 면씩 돈다(상태 모션 시안의 sweep, 1.5초, linear)
+    static let sweep = Track([(0, 0), (0.07, 0.96), (0.52, 0), (1, 0)], .linear)
+    /// 채팅 모션 시안의 부드러운 멎음(--soft)
+    static let soft = CubicBezier(0.2, 0.8, 0.2, 1)
+    /// 줄이 놓일 때 한 번 움츠렸다 편다(채팅 모션 시안의 settle, 0.6초)
+    static let settle = Track([(0, 1), (0.35, 0.93), (1, 1)], soft)
     static let corepulse = Track([([0, 1], 0.72), ([0.5], 1)], .easeInOut)
     static let breathe = Track([([0, 1], 0.06), ([0.5], 0.5)], .easeInOut)
     static let hear = Track([([0, 1], 0.25), ([0.5], 0.85)], .easeInOut)
@@ -123,6 +129,24 @@ final class CreatureModel {
     private var nextIdle: Double, nextListen: Double
     private var hopAt = -100.0, glintAt = -100.0, winceAt = -100.0
     private var started = false
+    /// 벌어짐(채팅 모션 시안의 Mark): 안쪽 꼭짓점마다의 스프링, 그려지는 도구 그림, 움츠림
+    private var vertex: [Spring] = (0..<6).map { _ in Spring(start: -100, from: 0) }
+    private(set) var tool: String?
+    private var toolAt = -100.0, settleAt = -100.0
+
+    /// 도구를 쓰기 시작한다: 안쪽 여섯 꼭짓점이 시계 방향 차례(42ms)로 벌어지고 도구 그림이 선으로 그려진다.
+    func unfurl(_ icon: String, at t: Double) {
+        tool = icon; toolAt = t
+        for k in 0..<6 { vertex[k].goals.append((t + Double(k) * 0.042, 1)) }
+    }
+    /// 도구가 끝났다: 거꾸로 차례로 닫힌다.
+    func furl(at t: Double) {
+        for order in 0..<6 { vertex[5 - order].goals.append((t + Double(order) * 0.042, 0)) }
+    }
+    /// 마지막으로 닫는 중인지(도구가 같은 이름으로 다시 시작될 때 다시 벌어지게).
+    var isClosing: Bool { vertex.first?.goals.last?.1 == 0 }
+    /// 대화 줄에 줄이 놓였다: 한 번 움츠렸다 편다.
+    func settle(at t: Double) { settleAt = t }
 
     /// announce: 처음 몸짓도 바꾼 때처럼 한 번의 몸짓(마침의 폴짝·훑는 빛, 실패의 움찔)을 한다.
     private let announce: Bool
@@ -253,6 +277,8 @@ final class CreatureModel {
             } else { p.offset = CGSize(width: 0, height: 0.06 * mk); p.rotation = -8 }
         default: break
         }
+        let squeeze = Timing(duration: 0.6, iterations: 1)
+        if squeeze.running(t - settleAt) { p.scale *= MarkMotion.settle.value(squeeze.progress(t - settleAt)) }
         let hop = Timing(duration: 0.46, iterations: 1)
         if hop.running(t - hopAt) {
             let q = hop.progress(t - hopAt)
@@ -278,6 +304,7 @@ final class CreatureModel {
                 p.frame.glow[i] = MarkMotion.swellglow.value(q)
                 p.frame.lift[i] = 15 * MarkMotion.swell.value(q)
             }
+            if m == .prep { p.frame.glow[i] = MarkMotion.sweep.value(Timing(duration: 1.5, delay: Double(i) * 0.25 - 1.5).progress(loop)) }
             let g = Timing(duration: 1.1, delay: r * 0.11, iterations: 1)
             if m == .done, g.running(t - glintAt) { p.frame.glow[i] = MarkMotion.glint.value(g.progress(t - glintAt)) }
         }
@@ -297,6 +324,11 @@ final class CreatureModel {
         var co = m == .sleep ? 0.6 : 1
         if m.state == .running { co = MarkMotion.corepulse.value(Timing(duration: 1.9).progress(loop)) }
         p.frame.coreOpacity = m.glyph != nil ? 0 : co
+
+        // 벌어짐: 꼭짓점마다의 자리와 도구 그림(CSS transition stroke-dashoffset .75s --soft, 지연 .12s)
+        p.frame.open = vertex.map { $0.value(t) }
+        p.frame.icon = tool
+        p.frame.iconDraw = MarkMotion.soft(clamp01((t - toolAt - 0.02 - 0.12) / 0.75))
 
         // 눈 자리 글자: 나타날 때 커지며 뜨고(.16초, .32초), 사라질 때 거꾸로
         let showG = m.glyph != nil
@@ -336,9 +368,18 @@ struct CreatureView: View {
     var announce = false
     /// 마크 뒤 육각형 바탕의 색(마크가 올라앉은 것이 비치지 않게)
     var back: ThemeColor = Tok.panel
+    /// 지금 쓰는 도구의 그림 이름. 있으면 벌어지고, 없어지면 닫힌다.
+    var tool: String? = nil
+    /// 대화 줄에 놓인 줄의 수. 바뀔 때마다 한 번 움츠렸다 편다.
+    var settles = 0
+    /// 시각(절대 초)을 밖에서 줄 때. 재생을 멈춰 찍을 때 대화 줄과 같은 시각으로 그린다.
+    var clock: Double? = nil
+    /// 시각표로 그리는 마크: 처음 시각부터 그 시각까지의 일을 매번 다시 밟는다(재생 중의 레일 마크).
+    var drive: ((CreatureModel, Double) -> Void)? = nil
+    var driveStart = 0.0
     @State private var holder = Holder()
     /// 몸짓 상태를 담는 상자. 그리는 중에 바꿔도 화면을 다시 그리게 하지 않으려고 참조로 둔다.
-    @MainActor final class Holder { var model: CreatureModel? }
+    @MainActor final class Holder { var model: CreatureModel?; var settles = 0 }
     @Environment(\.colorScheme) private var scheme
 
     /// 실행 인자 `-marktime <초>`: 몸짓을 바꾼 때부터 그 시각에 멈춘 모습으로 그린다.
@@ -348,8 +389,8 @@ struct CreatureView: View {
         GeometryReader { geo in
             let mk = min(geo.size.width, geo.size.height)
             TimelineView(.animation(minimumInterval: 1.0 / 60, paused: Self.frozen != nil)) { tl in
-                let now = tl.date.timeIntervalSinceReferenceDate
-                let m = current(now)
+                let now = clock ?? tl.date.timeIntervalSinceReferenceDate
+                let m = drive.map { d in let c = CreatureModel(mood: .awake, seed: seed, at: driveStart); d(c, now); return c } ?? current(now)
                 let t = Self.frozen.map { m.moodAt + $0 } ?? now
                 let p = m.pose(at: t, mk: mk)
                 body(p, mk: mk)
@@ -366,10 +407,17 @@ struct CreatureView: View {
         let start = Self.frozen != nil ? 0 : now
         if let m = holder.model {
             if m.mood != mood { m.feel(mood, at: start) }
+            if m.tool != tool || (tool != nil && m.isClosing) {
+                if let tool { m.unfurl(tool, at: start) } else { m.furl(at: start) }
+            }
+            if holder.settles != settles { holder.settles = settles; m.settle(at: start) }
             return m
         }
         let m = CreatureModel(mood: mood, seed: seed, desync: desync, announce: announce, at: start)
+        // 처음부터 도구를 쓰는 중이면 벌어진 채로 둔다(정지 그림)
+        if let tool { m.unfurl(tool, at: start - 10) }
         holder.model = m
+        holder.settles = settles
         return m
     }
 

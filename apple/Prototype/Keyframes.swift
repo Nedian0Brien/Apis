@@ -128,3 +128,33 @@ struct SeededRandom: Sendable {
     }
     mutating func between(_ a: Double, _ b: Double) -> Double { a + next() * (b - a) }
 }
+
+/// 채팅 모션 시안의 스프링(가속도 = 210 × (목표 − 자리) − 22 × 속도). 시안은 화면 주사마다 적분하고, 여기서는 같은 식의 닫힌 꼴로 시각마다 같은 값을 낸다.
+/// 목표가 여러 번 바뀌는 꼭짓점 하나의 움직임을 (시각, 목표) 목록으로 받는다.
+struct Spring: Sendable {
+    static let stiffness = 210.0, damping = 22.0
+    var start: Double
+    var from: Double
+    /// 목표가 바뀌는 시각과 목표. 시각 순서여야 한다.
+    var goals: [(Double, Double)] = []
+
+    /// 자리 x0, 속도 v0에서 목표 g로 dt만큼 간 뒤의 자리와 속도(감쇠 진동).
+    static func step(_ x0: Double, _ v0: Double, _ g: Double, _ dt: Double) -> (Double, Double) {
+        let w0 = stiffness.squareRoot(), zeta = damping / (2 * w0), wd = w0 * (1 - zeta * zeta).squareRoot()
+        let a = x0 - g, b = (v0 + zeta * w0 * a) / wd
+        let e = exp(-zeta * w0 * dt), c = cos(wd * dt), s = sin(wd * dt)
+        let x = g + e * (a * c + b * s)
+        let v = e * ((b * wd - zeta * w0 * a) * c - (a * wd + zeta * w0 * b) * s)
+        return (x, v)
+    }
+
+    func value(_ t: Double) -> Double {
+        var x = from, v = 0.0, at = start, goal = from
+        for (time, g) in goals where time <= t {
+            if time > at { (x, v) = Self.step(x, v, goal, time - at); at = time }
+            goal = g
+        }
+        if t > at { (x, v) = Self.step(x, v, goal, t - at) }
+        return x
+    }
+}

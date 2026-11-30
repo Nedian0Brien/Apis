@@ -119,7 +119,51 @@ final class ZoomModel {
 
     /// 화면을 그릴 시각. 움직이지 않을 때는 먼 미래를 주어 모든 값이 끝난 자리에 있게 한다.
     /// 멈춘 `TimelineView`가 건네는 시각은 움직임이 끝나기 직전의 것일 수 있다.
-    func frame(_ date: Date) -> Date { frozenTime ?? (folding ? date : .distantFuture) }
+    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying ? date : .distantFuture) }
+
+    // MARK: 새 턴 재생
+
+    /// 재생을 시작한 시각(절대 초). 없으면 예시 대화 그대로다.
+    var liveStart: Double?
+    /// 재생하는 동안 화면이 프레임마다 다시 그린다.
+    var livePlaying = false
+    @ObservationIgnored private var liveTimer: Task<Void, Never>?
+
+    /// 셋째 턴(요약 API의 500 오류 티켓)을 새 턴처럼 다시 재생한다(시안 작업대의 「다시 보내기」).
+    func startLive(at start: Double? = nil) {
+        guard ticket.turns.count == Scenario.turns.count else { return }
+        liveStart = start ?? clock.timeIntervalSinceReferenceDate
+        anchor = .bottom
+        pins = [:]
+        livePlaying = true
+        liveTimer?.cancel()
+        liveTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(LiveScript.duration))
+            guard !Task.isCancelled else { return }
+            self?.livePlaying = false
+        }
+    }
+
+    private func tau(_ now: Date) -> Double? { liveStart.map { now.timeIntervalSinceReferenceDate - $0 } }
+    private var liveBase: Turn? { liveStart == nil ? nil : ticket.turns.last }
+
+    /// 그 시각의 턴들: 재생 중이면 마지막 턴이 그때까지의 걸음만 가진다.
+    func turns(at now: Date) -> [Turn] {
+        guard let base = liveBase, let tau = tau(now) else { return ticket.turns }
+        return Array(ticket.turns.dropLast()) + [LiveScript.turn(base, at: tau)]
+    }
+
+    /// 줄이 나타나는 움직임(재생 중일 때만).
+    func motion(at now: Date) -> ChatMotion? {
+        guard let base = liveBase, let start = liveStart, tau(now) != nil else { return nil }
+        return LiveScript.motion(base, start: start, now: now.timeIntervalSinceReferenceDate)
+    }
+
+    /// 레일 마크를 시각표대로 그리는 일(재생 중일 때만).
+    var railDrive: ((CreatureModel, Double) -> Void)? {
+        guard let base = liveBase, let start = liveStart else { return nil }
+        return { c, now in LiveScript.drive(c, base: base, start: start, now: now) }
+    }
 
     /// 확대 값이 정하는 기준의 모습. 1에서 접힘, 2에서 사이에 한 말, 3에서 과정 전부이고 그 사이를 잇는다.
     private var base: Fold { Fold(open: smooth(zoom - 1), spread: smooth(zoom - 2)) }
@@ -144,9 +188,11 @@ final class ZoomModel {
     }
 
     func layout(in size: CGSize, at now: Date) -> ChatLayout {
-        ChatLayout.make(
-            turns: ticket.turns, folds: ticket.turns.map { fold(of: $0, at: now) },
-            width: ChatMetrics.columnWidth(size), full: fullCards, expanded: ticket.turns.map { expanded($0) }
+        let turns = turns(at: now)
+        return ChatLayout.make(
+            turns: turns, folds: turns.map { fold(of: $0, at: now) },
+            width: ChatMetrics.columnWidth(size), full: fullCards, expanded: turns.map { expanded($0) },
+            motion: motion(at: now)
         )
     }
 

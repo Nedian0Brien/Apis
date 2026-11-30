@@ -54,7 +54,7 @@ struct ApisPrototypeApp: App {
                     HStack(spacing: 24) {
                         ForEach(Mood.allCases, id: \.self) { mood in
                             VStack(spacing: 10) {
-                                CreatureView(mood: mood, seed: 7, announce: true).frame(width: side, height: side)
+                                CreatureView(mood: mood, seed: 7, announce: true, tool: defaults.string(forKey: "marktool")).frame(width: side, height: side)
                                 Text(mood.name).font(.system(size: 12)).foregroundStyle(Tok.sub)
                             }
                         }
@@ -76,6 +76,19 @@ struct ApisPrototypeApp: App {
         // `-chatsheet <경로>`: 대화 기둥 하나를 시안의 대조 페이지(apple/parity/capture/chatref.py)와 같은 자리(왼쪽 40, 위 30)에 그려 쓰고 끝낸다.
         // `-chatfixture scenario|tools`(예시 대화, 도구 기록 시안의 한 턴), `-chatlevel 1|2|3`, `-chatwidth <너비>`, `-full <카드 순번,...>`.
         // `-chatdump <경로>`: 같은 조건에서 줄마다의 위치를 JSON으로 쓴다(시안 쪽 식과 같은 꼴).
+        // `-livefilm <폴더> -livetimes <초,초,...>`: 새 턴 재생(시안 작업대의 「다시 보내기」)을 그 시각들에 멈춰 찍고 끝낸다. 파일 이름은 l<밀리초>.png.
+        if let folder = defaults.string(forKey: "livefilm") {
+            let model = ZoomModel()
+            let base = 1000.0
+            model.frozenTime = Date(timeIntervalSinceReferenceDate: base)
+            model.startLive(at: base)
+            for tau in (defaults.string(forKey: "livetimes") ?? "1").split(separator: ",").compactMap({ Double($0) }) {
+                model.frozenTime = Date(timeIntervalSinceReferenceDate: base + tau)
+                Self.write(model, size: size, scale: 2, to: "\(folder)/l\(Int(tau * 1000)).png")
+            }
+            exit(0)
+        }
+
         if defaults.string(forKey: "chatsheet") != nil || defaults.string(forKey: "chatdump") != nil || defaults.bool(forKey: "chatcheck") {
             Self.chatSheet(defaults)
             exit(0)
@@ -226,6 +239,9 @@ struct ApisPrototypeApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                 Button("과정 전부") { model.snap(to: 3) }
                     .keyboardShortcut("3", modifiers: .command)
+                Divider()
+                Button("새 턴 다시 보기") { model.startLive() }
+                    .keyboardShortcut("r", modifiers: .command)
             }
         }
     }

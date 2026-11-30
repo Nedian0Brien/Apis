@@ -12,7 +12,7 @@
 | 2 | 스타일 | 채팅의 끝부분 | `.chat, .r, .r::before, .req::before 외 9` |  |  | 뺌(시안 페이지의 대화 견본, 대화 줄은 chat-levels 기준으로 2단계) |
 | 3 | 스타일 | 마크: 두 테마의 그림을 겹쳐 두고 테마에 맞는 쪽만 보인다. | `.mark, .mark::before, .mark svg,.m-light, .m-metal 외 12` | ApisMark.swift | -marksheet | 옮김 |
 | 4 | 스타일 | 듣는 중(제안): 글을 쓰거나 말하는 동안 입력창을 향한 면이 밝아진다 | `.mark[data-state="listening"] .glow.f1, .mark[data-state="listening"][data-live] .glow.f1, @keyframes hear` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 5 | 스타일 | 새로 생기는 줄은 높이로 열린다 | `.grow, .grow.open, .grow > div, h2` |  |  | 아직(대화 줄 2단계) |
+| 5 | 스타일 | 새로 생기는 줄은 높이로 열린다 | `.grow, .grow.open, .grow > div, h2` | ChatLayout(grow), ChatMotion.grow | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
 | 6 | 스타일 | 마크의 몸: 자리(--bx, --by), 기울기(--tilt), 눈의 자리(--gx, --gy) | `.cr, .cr .mark` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
 | 7 | 스타일 | 마크는 불투명한 물체다. | `.cr .mark::before, .cr .core, .cr.blink .core, .cr.nod .mark 외 16` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
 | 8 | 스타일 | 가운데 눈 자리의 글자: 자는 중 zzz, 물어볼 것이 있음 ?, 실패 !, 말하는 중 점 세 개. | `.glyph, .cr[data-glyph] .glyph, .cr[data-glyph] .core, .glyph .dots 외 11` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
@@ -23,20 +23,21 @@
 | 13 | 스타일 | 생각하는 중: 위를 보며 눈을 굴린다 | `.cr[data-mood="think"] .mark, @keyframes muse, .cr[data-mood="think"] .core, @keyframes ponder` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
 | 14 | 스타일 | 생성 중(생각하는 중, 말하는 중): 면이 물결처럼 차례로 솟았다 | `.cr[data-mood="think"] .mark,.cr[data-mood="speak"] .mark, .cr[data-mood="think"] .fc,.cr[data-mood="speak"] .fc, .cr[data-mood="think"] .glow,.cr[data-mood="speak"] .glow, @keyframes swell 외 1` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
 | 15 | 스타일 | 일하는 중: 몸을 까딱인다. | `.cr[data-mood="work"] .mark, @keyframes bob` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 16 | 스타일 | 물어볼 것이 있음: 가끔 폴짝 뛰며 고개를 흔들어 부른다 | `.cr[data-mood="ask"] .mark, @keyframes hey` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 17 | 스타일 | 실패: 움찔한 뒤 고개를 떨군다 | `.cr[data-mood="fail"] .mark, @keyframes wince` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 18 | 스타일 | 움직이지 않는 쪽은 그 자세로 멈춘다 | `.cr.frozen,.cr.frozen *` | Creature.swift |  | 뺌(결정 바뀜: 마크는 저마다 움직임, 박자 어긋내기로 옮김) |
-| 19 | 스타일 | 무대: 마크 하나 | `.states, .stand, .stand::after, .cap` |  |  | 뺌(시안 페이지의 무대와 상태 단추) |
-| 20 | 스타일 | 일하는 모습: 왼쪽은 대화, 오른쪽은 에이전트가 보는 대상 | `.job, .jobhead, .desk, .talk 외 26` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
-| 21 | 스타일 | 날아다니는 마크 | `.fly, .fly::after, .fly.away::after, .fly.moving::after 외 10` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
-| 22 | 코드 | 마크. | `RANK` | ApisMark.swift | -marksheet | 옮김 |
-| 23 | 코드 | 면 하나의 묶음. | `faceGroup` | ApisMark.swift | -marksheet | 옮김 |
-| 24 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` | ApisMark.swift | -marksheet | 옮김 |
-| 25 | 코드 | 상태마다: 이름, 마크의 상태(색과 빛), 눈이 쉬는 자리, 언제 이러는지. | `MOODS` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 26 | 코드 | quiet: 상태만 바꾸고 마침의 폴짝·훑는 빛 같은 한 번의 몸짓은 하지 않는다(칸반에 처음 놓을 때) | `feel` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 27 | 코드 | 깨어 있을 때 스스로 하는 짓. | `fidget` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 28 | 코드 | 날아가는 자리: 대상의 왼쪽 위 모서리 바깥. | `spot` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
-| 29 | 코드 | 요청을 받고, 화면을 살피고, 코드를 고치고, 다시 화면으로 확인한 뒤 돌아와 알린다. | `run` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 16 | 스타일 | 준비 중: 에이전트를 시작하거나 세션을 불러오는 동안 빛이 한 면씩 돈다. | `.cr[data-mood="prep"] .glow, @keyframes sweep` | Mood.prep, MarkMotion.sweep | -marksheet | 옮김 |
+| 17 | 스타일 | 물어볼 것이 있음: 가끔 폴짝 뛰며 고개를 흔들어 부른다 | `.cr[data-mood="ask"] .mark, @keyframes hey` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 18 | 스타일 | 실패: 움찔한 뒤 고개를 떨군다 | `.cr[data-mood="fail"] .mark, @keyframes wince` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 19 | 스타일 | 움직이지 않는 쪽은 그 자세로 멈춘다 | `.cr.frozen,.cr.frozen *` | Creature.swift |  | 뺌(결정 바뀜: 마크는 저마다 움직임, 박자 어긋내기로 옮김) |
+| 20 | 스타일 | 무대: 마크 하나 | `.states, .stand, .stand::after, .cap` |  |  | 뺌(시안 페이지의 무대와 상태 단추) |
+| 21 | 스타일 | 일하는 모습: 왼쪽은 대화, 오른쪽은 에이전트가 보는 대상 | `.job, .jobhead, .desk, .talk 외 26` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 22 | 스타일 | 날아다니는 마크 | `.fly, .fly::after, .fly.away::after, .fly.moving::after 외 10` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 23 | 코드 | 마크. | `RANK` | ApisMark.swift | -marksheet | 옮김 |
+| 24 | 코드 | 면 하나의 묶음. | `faceGroup` | ApisMark.swift | -marksheet | 옮김 |
+| 25 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` | ApisMark.swift | -marksheet | 옮김 |
+| 26 | 코드 | 상태마다: 이름, 마크의 상태(색과 빛), 눈이 쉬는 자리, 언제 이러는지. | `MOODS` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 27 | 코드 | quiet: 상태만 바꾸고 마침의 폴짝·훑는 빛 같은 한 번의 몸짓은 하지 않는다(칸반에 처음 놓을 때) | `feel` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 28 | 코드 | 깨어 있을 때 스스로 하는 짓. | `fidget` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
+| 29 | 코드 | 날아가는 자리: 대상의 왼쪽 위 모서리 바깥. | `spot` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 30 | 코드 | 요청을 받고, 화면을 살피고, 코드를 고치고, 다시 화면으로 확인한 뒤 돌아와 알린다. | `run` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
 
 ## 대화 줄: 확대 단계와 접기 (`chat-levels.html`)
 
@@ -80,14 +81,14 @@
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
 | 1 | 스타일 | 검은 바탕 한 가지 모습으로 고정한다. | `:root` | - | - | 뺌(시안 페이지의 장치: 검은 바탕 한 가지로 고정한 페이지) |
-| 2 | 스타일 | 멀리서 빠르게 와서 천천히 멎는 이동 | `*, body, .wrap, h1 외 10` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
-| 3 | 스타일 | 세로 선: 로고가 지나온 길. | `.trail, .trail::after, .turn.live .trail::after` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
-| 4 | 스타일 | 로고 오브젝트 | `.head, .head::before, .head::after, .head[data-state="running"]::after 외 4` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
-| 5 | 스타일 | 남겨진 흔적: 메시지는 작은 원, 도구는 아이콘이 든 육각형 | `.trace, .trace.on, .trace.dot, .trace.chip 외 9` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
-| 6 | 스타일 | 글: 낱말마다 | `.row, .row.say, .row.say p, .w 외 1` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
-| 7 | 스타일 | 도구 줄: 실행하는 동안 명령 위로 빛이 지나간다 | `.row.tool, .row.tool.on, .row.tool code, .row.tool code::after 외 8` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
+| 2 | 스타일 | 멀리서 빠르게 와서 천천히 멎는 이동 | `*, body, .wrap, h1 외 10` | ChatMotion.glide·soft | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 3 | 스타일 | 세로 선: 로고가 지나온 길. | `.trail, .trail::after, .turn.live .trail::after` | TurnView(live 빛) | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 4 | 스타일 | 로고 오브젝트 | `.head, .head::before, .head::after, .head[data-state="running"]::after 외 4` | MarkMotion.settle(움츠림), 레일 마크 | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김(마크 모습은 살아 있는 마크 시안) |
+| 5 | 스타일 | 남겨진 흔적: 메시지는 작은 원, 도구는 아이콘이 든 육각형 | `.trace, .trace.on, .trace.dot, .trace.chip 외 9` | LandingDot, RailHex(물결) | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 6 | 스타일 | 글: 낱말마다 | `.row, .row.say, .row.say p, .w 외 1` | WordReveal, FlowWords | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 7 | 스타일 | 도구 줄: 실행하는 동안 명령 위로 빛이 지나간다 | `.row.tool, .row.tool.on, .row.tool code, .row.tool code::after 외 8` | ToolRun(enter), Shimmer, ToolCard(shown) | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
 | 8 | 스타일 | 마크: 상태별 가운데 셀 색과 면에 얹는 빛 | `.mk, .mk svg, .mk[data-state="running"], .mk[data-state="attention"] 외 16` | MarkRenderer, CreatureView | 1단계 -marksheet | 옮김(1단계: 마크는 뒤의 결정인 mark-alive 시안으로) |
-| 9 | 스타일 | 도구 아이콘은 선이 그려지며 나타난다 | `.ico *, .ico.draw *, .fast .head,.fast .trail,.fast .row,.fast .trace,.fast .row.tool span,.fast .w,.fast .user,.fast .ico *, .fast .trace.on::after,.fast .trace.chip.on .rp 외 2` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
+| 9 | 스타일 | 도구 아이콘은 선이 그려지며 나타난다 | `.ico *, .ico.draw *, .fast .head,.fast .trail,.fast .row,.fast .trace,.fast .row.tool span,.fast .w,.fast .user,.fast .ico *, .fast .trace.on::after,.fast .trace.chip.on .rp 외 2` | MarkRenderer.drawIcon, RailHex(trim) | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
 | 10 | 코드 | 로고 오브젝트. | `Mark` | MarkRenderer, CreatureView | 1단계 -marksheet | 옮김(1단계: 마크는 뒤의 결정인 mark-alive 시안으로) |
 
 ## 입력 영역 (`chat-input.html`)
@@ -126,26 +127,27 @@
 | 30 | 코드 | 마크. | `RANK` |  |  | 아직 |
 | 31 | 코드 | 면 하나의 묶음. | `faceGroup` |  |  | 아직 |
 | 32 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` |  |  | 아직 |
-| 33 | 코드 | 여섯 면의 역할. | `MODELS` |  |  | 아직 |
-| 34 | 코드 | 테두리 선: 마크(왼쪽 위 모서리)에서 나와 시계 방향으로 한 바퀴 돌아 마크로 돌아온다. | `trace` |  |  | 아직 |
-| 35 | 코드 | 답 받기: 받침에 올릴 고를 것. | `picksOf` |  |  | 아직 |
-| 36 | 코드 | 마크가 묻는다: 영역이 나온다. | `ask` |  |  | 아직 |
-| 37 | 코드 | 전달: 영역이 마크로 돌아간다. | `withdraw` |  |  | 아직 |
-| 38 | 코드 | 받침 위에 쌓인 것 하나: 글, 지금 끼워 넣기, 빼기. | `enqueue` |  |  | 아직 |
-| 39 | 코드 | 쌓인 것이 마크에게 간다: 마크 쪽으로 미끄러지며 사라지고, 마크가 삼킨다. | `hand` |  |  | 아직 |
-| 40 | 코드 | 지금 끼워 넣기: 하던 턴 안에 사람이 한 말로 들어간다. | `steer` |  |  | 아직 |
-| 41 | 코드 | 마크가 일하다 | `asks` |  |  | 아직 |
-| 42 | 코드 | 답: 고른 것(과 적은 글)을 받침이 싣고 감긴다. | `answerAsk` |  |  | 아직 |
-| 43 | 코드 | 멈춤: 하던 일을 그치고 다시 묻는다. | `halt` |  |  | 아직 |
-| 44 | 코드 | 큰 마크의 가운데는 줄에 있는 마크의 가운데다. | `place` |  |  | 아직 |
-| 45 | 코드 | 줄에 있는 마크의 자리에서 출발하고 그 자리로 돌아간다. | `aim` |  |  | 아직 |
-| 46 | 코드 | 면 하나를 고른다: 그 면이 빛나고 가운데 셀이 그쪽으로 다가가며, 고를 것이 면의 바깥쪽으로 펼쳐진다. | `heat` |  |  | 아직 |
-| 47 | 코드 | 깨어 있고 한가할 때 스스로 하는 짓: 두리번거리기, 한 곳을 흘끗 보기, 깜빡이기, 갸웃하기. | `fidget` |  |  | 아직 |
-| 48 | 코드 | 글을 한 자씩 채운다. | `typeIn` |  |  | 아직 |
-| 49 | 코드 | 처음부터 보기: 빈칸이 나오고, 글이 채워지고, 전달된다. | `demo` |  |  | 아직 |
-| 50 | 코드 | 일하는 중 보기: 전달한 뒤 마크를 눌러 받침을 다시 꺼내고, 두 가지를 쌓고, 하나를 지금 끼워 넣는다. | `demoWork` |  |  | 아직 |
-| 51 | 코드 | 허가 보기: 일하다 | `PERM` |  |  | 아직 |
-| 52 | 코드 | 결정 보기: 두 가지를 차례로 묻는다(하나 고르기, 여러 개 고르기) | `PICKS` |  |  | 아직 |
+| 33 | 코드 | 벌어짐(채팅 모션 시안 chat-motion.html의 Mark): 도구를 쓰는 동안 안쪽 여섯 꼭짓점이 저마다 | `unfurler` | CreatureModel.unfurl·furl, MarkRenderer.innerVertices·drawIcon | -marksheet -marktool web, -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 34 | 코드 | 여섯 면의 역할. | `MODELS` |  |  | 아직 |
+| 35 | 코드 | 테두리 선: 마크(왼쪽 위 모서리)에서 나와 시계 방향으로 한 바퀴 돌아 마크로 돌아온다. | `trace` |  |  | 아직 |
+| 36 | 코드 | 답 받기: 받침에 올릴 고를 것. | `picksOf` |  |  | 아직 |
+| 37 | 코드 | 마크가 묻는다: 영역이 나온다. | `ask` |  |  | 아직 |
+| 38 | 코드 | 전달: 영역이 마크로 돌아간다. | `withdraw` |  |  | 아직 |
+| 39 | 코드 | 받침 위에 쌓인 것 하나: 글, 지금 끼워 넣기, 빼기. | `enqueue` |  |  | 아직 |
+| 40 | 코드 | 쌓인 것이 마크에게 간다: 마크 쪽으로 미끄러지며 사라지고, 마크가 삼킨다. | `hand` |  |  | 아직 |
+| 41 | 코드 | 지금 끼워 넣기: 하던 턴 안에 사람이 한 말로 들어간다. | `steer` |  |  | 아직 |
+| 42 | 코드 | 마크가 일하다 | `asks` |  |  | 아직 |
+| 43 | 코드 | 답: 고른 것(과 적은 글)을 받침이 싣고 감긴다. | `answerAsk` |  |  | 아직 |
+| 44 | 코드 | 멈춤: 하던 일을 그치고 다시 묻는다. | `halt` |  |  | 아직 |
+| 45 | 코드 | 큰 마크의 가운데는 줄에 있는 마크의 가운데다. | `place` |  |  | 아직 |
+| 46 | 코드 | 줄에 있는 마크의 자리에서 출발하고 그 자리로 돌아간다. | `aim` |  |  | 아직 |
+| 47 | 코드 | 면 하나를 고른다: 그 면이 빛나고 가운데 셀이 그쪽으로 다가가며, 고를 것이 면의 바깥쪽으로 펼쳐진다. | `heat` |  |  | 아직 |
+| 48 | 코드 | 깨어 있고 한가할 때 스스로 하는 짓: 두리번거리기, 한 곳을 흘끗 보기, 깜빡이기, 갸웃하기. | `fidget` |  |  | 아직 |
+| 49 | 코드 | 글을 한 자씩 채운다. | `typeIn` |  |  | 아직 |
+| 50 | 코드 | 처음부터 보기: 빈칸이 나오고, 글이 채워지고, 전달된다. | `demo` |  |  | 아직 |
+| 51 | 코드 | 일하는 중 보기: 전달한 뒤 마크를 눌러 받침을 다시 꺼내고, 두 가지를 쌓고, 하나를 지금 끼워 넣는다. | `demoWork` |  |  | 아직 |
+| 52 | 코드 | 허가 보기: 일하다 | `PERM` |  |  | 아직 |
+| 53 | 코드 | 결정 보기: 두 가지를 차례로 묻는다(하나 고르기, 여러 개 고르기) | `PICKS` |  |  | 아직 |
 
 ## 대화 줄 공용 부품의 덧붙임 (`src/chat_kit.css`)
 
@@ -158,6 +160,16 @@
 | 5 | 스타일 | 과정 중에 사람이 답한 말: 요청과 같은 고리와 말풍선. | `.ch-req.ch-reply, .ch-req.ch-reply::after, .ch-turn .ch-req.ch-reply::before` | TurnView 사람이 답한 말 | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 6 | 스타일 | 캔버스에서 보고 있는 턴: 요청의 고리만 포인트 색이 된다. | `.ch-turn.sel .ch-ring` | ChatColumn.selected, RingNode(edge) | - | 옮김(쓰는 곳은 6단계) |
 | 7 | 스타일 | 누르면 캔버스의 그것으로 가는 도구 줄 | `.ch-tool.jump .ch-t` | - | - | 아직(6단계: 캔버스로 가는 도구 줄) |
+| 8 | 스타일 | 이징: 접는 움직임(확대 단계 시안), 멀리서 빠르게 와서 천천히 멎는 이동과 부드러운 멎음(채팅 모션 시안). | `:root` | ChatMotion.glide·soft·growCurve, ChatMetrics.foldCurve | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 9 | 스타일 | 물결과 지나가는 빛의 색. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"]` | MotionTone | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 10 | 스타일 | 요청과 사람이 답한 말: 떠오른다 | `.ch-mv.ch-user,.ch-mv .ch-user, .ch-user.ch-rise` | ChatMotion.rise, TurnView | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 11 | 스타일 | 말: 다 | `.ch-say.ch-mv .ch-dot, .ch-say.ch-wait .ch-dot, .ch-say.ch-mv.ch-land .ch-dot::after` | LandingDot, ChatMotion.landAge·ripple | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 12 | 스타일 | 도구: 왼쪽에서 흐림이 걷히며 들어온다(.row.tool) | `.ch-tool.ch-mv .ch-t, .ch-tool.ch-enter .ch-t` | ToolRun.list(enter) | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 13 | 스타일 | 실행하는 동안: 명령(꼬리표) 위로 빛이 지나가고, 결과는 끝나면 나타난다(.row.tool.run code::after, .row.tool span) | `.ch-tool.ch-run .ch-tc, .ch-tool.ch-run .ch-tc::after, .ch-tool.ch-mv .ch-ts,.ch-tool.ch-mv .ch-tm, .ch-tool.ch-run .ch-ts,.ch-tool.ch-run .ch-tm` | Shimmer, ToolCard(running·shown) | -livefilm ↔ 시안 작업대 #answer1 같은 시각, -chatsheet live | 옮김 |
+| 14 | 스타일 | 육각형: 실행하는 동안 선 위에서 벌어져 있고(여섯 꼭짓점이 차례로, 사용자 결정 2026-11-30) 도구 그림이 선으로 그려진다. | `.ch-hex svg` | RailHex, ChatMotion.hexVertices·iconDraw | -livefilm ↔ 시안 작업대 #answer1 같은 시각, -chatsheet live | 옮김 |
+| 15 | 스타일 | 마크: 벌어진 동안 가운데에 그려지는 도구 그림의 색, 줄이 놓일 때마다 | `.mark .ch-ico, .cr.settle .mark, .ch-rp, .ch-tool.ch-mv.ch-land .ch-rp` | MarkRenderer.drawIcon, MarkMotion.settle | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
+| 16 | 스타일 | 일하는 동안 선 끝이 은은하게 밝다(.turn.live .trail::after): 그 턴의 선 아래쪽 84px | `.ch-turn.ch-live, .ch-turn.ch-live::after` | TurnView(live 빛) | -livefilm ↔ 시안 작업대 #answer1 같은 시각, -chatsheet live | 옮김 |
+| 17 | 스타일 | 빛은 선 위에 있고, 육각형과 점은 그 위에 놓인다 | `.ch-live .ch-hex, @media (prefers-reduced-motion:reduce), .ch-rp,.ch-dot::after,.ch-tc::after` | TurnView(그리는 차례) | -chatsheet live | 옮김 |
 
 ## 대화 줄 공용 부품의 조립 (`src/chat_kit.js`)
 
@@ -165,7 +177,7 @@
 |---|---|---|---|---|---|---|
 | 1 | 코드 | 대상: 파일, 검색어, 명령은 도구 기록 시안의 함수가 그린다. | `target` | ToolCard.targetParts·targetGlyph | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 2 | 코드 | 부품의 클래스에 ch-를 붙인다. | `HOSTCLS` | - | - | 뺌(DOM 클래스 접두사, Swift에 해당 없음) |
-| 3 | 코드 | 한 턴. | `turnNode` | Turn, ChatLayout.turnBox, TurnView | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
+| 3 | 코드 | 실행 중인 도구를 끝낸다: 결과가 나타나고 육각형이 놓인다. | `settle` | ChatMotion.landed, LiveScript | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
 | 4 | 코드 | 답: 에이전트의 마지막 메시지. | `end` | Turn.done·answer, ChatLayout.make(끝나지 않은 턴은 전부) | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 5 | 코드 | 꺾쇠를 누르는 자리. | `hit` | ChatLayout.target, ZoomModel.clicked | -hover | 옮김 |
 | 6 | 코드 | 걸음이 다 | `turnOf` | Turn.done·answer, ChatLayout.make(끝나지 않은 턴은 전부) | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
@@ -178,16 +190,17 @@
 | 1 | 스타일 | 사용자의 손: 댓글, 화살표, 글, 도형은 모두 한 가지 펜 색이다. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"], .hint 외 3` |  |  | 아직 |
 | 2 | 스타일 | 창: 왼쪽 대화 줄, 오른쪽 작업대 | `.app, .talk, .turn, .turn:hover 외 7` |  |  | 아직 |
 | 3 | 스타일 | 요청에 딸려 간 캔버스의 댓글 | `.att, .att i, .att:focus-visible, .rec 외 9` |  |  | 아직 |
-| 4 | 스타일 | 작업대: 끝없이 넓은 바닥. | `.canvas, .canvas.panning, .canvas[data-tool="comment"],.canvas[data-tool="text"],.canvas[data-tool="shape"],.canvas[data-tool="oval"],.canvas[data-tool="link"], .world 외 6` |  |  | 아직 |
-| 5 | 스타일 | 턴의 자리: 캔버스에도 대화 줄과 같은 고리가 요청을 연다 | `.fl, .fl i, .fl.cur, .fl.cur i` |  |  | 아직 |
-| 6 | 스타일 | 마크가 올린 것. | `.obj, .tag, .tag > svg, .tag .nm 외 20` |  |  | 아직 |
-| 7 | 스타일 | 코드: 바뀐 줄이 보이는 종이 | `.sheet.code, .row, .row .ln, .row .sg 외 11` |  |  | 아직 |
-| 8 | 스타일 | 터미널: 두 테마 모두 어두운 판 | `.sheet.term, .sheet.term .pr, .sheet.term .ok` |  |  | 아직 |
-| 9 | 스타일 | 웹페이지: 마크가 본 화면 그대로. | `.sheet.web, .web .site, .web .site b, .web .site span:last-child 외 7` |  |  | 아직 |
-| 10 | 스타일 | 마크가 보고 있는 곳 | `.seen, .seen.good, .row.seen` |  |  | 아직 |
-| 11 | 스타일 | 사용자가 더한 것 | `.cm, .cm > i, .cb, .cm.sel .cb 외 15` |  |  | 아직 |
-| 12 | 스타일 | 고정한 것은 캔버스에서 떠올라 화면에 붙는다 | `.tray, .tray > *, .now, .now:hover 외 2` |  |  | 아직 |
-| 13 | 스타일 | 도구 줄. | `.tools, .tools button, .tools button:hover, .tools button:focus-visible 외 11` |  |  | 아직 |
+| 4 | 스타일 | 작업대: 끝없이 넓은 바닥. | `.canvas, .canvas.panning, .canvas[data-tool="comment"],.canvas[data-tool="text"],.canvas[data-tool="shape"],.canvas[data-tool="oval"],.canvas[data-tool="link"], .world 외 3` | - | - | 아직(작업대 6단계) |
+| 5 | 스타일 | 캔버스에 나가는 작은 마크(레일 마크에서 갈라져 나온 것, 사용자 결정 2026-12-01). | `.fly, .fly.out, .fly.glide, .still .glide 외 1` | - | - | 아직(작업대 6단계) |
+| 6 | 스타일 | 턴의 자리: 캔버스에도 대화 줄과 같은 고리가 요청을 연다 | `.fl, .fl i, .fl.cur, .fl.cur i` |  |  | 아직 |
+| 7 | 스타일 | 마크가 올린 것. | `.obj, .tag, .tag > svg, .tag .nm 외 20` |  |  | 아직 |
+| 8 | 스타일 | 코드: 바뀐 줄이 보이는 종이 | `.sheet.code, .row, .row .ln, .row .sg 외 11` |  |  | 아직 |
+| 9 | 스타일 | 터미널: 두 테마 모두 어두운 판 | `.sheet.term, .sheet.term .pr, .sheet.term .ok` |  |  | 아직 |
+| 10 | 스타일 | 웹페이지: 마크가 본 화면 그대로. | `.sheet.web, .web .site, .web .site b, .web .site span:last-child 외 7` |  |  | 아직 |
+| 11 | 스타일 | 마크가 보고 있는 곳 | `.seen, .seen.good, .row.seen` |  |  | 아직 |
+| 12 | 스타일 | 사용자가 더한 것 | `.cm, .cm > i, .cb, .cm.sel .cb 외 15` |  |  | 아직 |
+| 13 | 스타일 | 고정한 것은 캔버스에서 떠올라 화면에 붙는다 | `.tray, .tray > *, .now, .now:hover 외 2` |  |  | 아직 |
+| 14 | 스타일 | 도구 줄. | `.tools, .tools button, .tools button:hover, .tools button:focus-visible 외 11` |  |  | 아직 |
 
 ## 작업대 캔버스: 손과 표시 (`src/canvas_hand.css`)
 
@@ -237,13 +250,14 @@
 | 22 | 코드 | 턴을 고르면 화면이 그 턴의 자리로 옮겨 간다. | `show` |  |  | 아직 |
 | 23 | 코드 | 날아다니는 마크: 캔버스의 어떤 것에 붙어 있으면 캔버스를 움직여도 따라가고, 화면 밖으로 나가면 캔버스 가장자리에 걸린다. | `at` |  |  | 아직 |
 | 24 | 코드 | how: "fly"는 날아가고, "glide"는 캔버스와 같은 박자로 따라가고, 그 밖에는 바로 옮긴다. | `go` |  |  | 아직 |
-| 25 | 코드 | 물음: 마크가 묻는 자리에 가서 멈추고, 물음이 마크에서 나온다. | `ask` |  |  | 아직 |
-| 26 | 코드 | 같은 물음을 선 끝의 받침에서도 묻는다(사용자 결정 2026-11-30: 캔버스에서도, 받침에서도 답한다). | `settle` |  |  | 아직 |
-| 27 | 코드 | 새 턴: 마크가 함께 전해진 것부터 읽고, 본 것과 고친 것을 캔버스에 올리고, 물을 것은 그 자리에서 묻는다. | `run` |  |  | 아직 |
-| 28 | 코드 | 걸음 하나를 대화 줄에 더한다. | `put` |  |  | 아직 |
-| 29 | 코드 | 방금의 턴을 지우고 보내기 전으로 되감는다. | `stop` |  |  | 아직 |
-| 30 | 코드 | 손으로 다루기: 빈 곳을 끌면 캔버스가 움직이고, 것을 끌면 그것이 움직인다. | `TOOLS` |  |  | 아직 |
-| 31 | 코드 | 글자가 아니라 자판의 자리로 본다. | `keys` |  |  | 아직 |
+| 25 | 코드 | 갈라져 나오기와 합쳐지기: 작은 마크가 레일 마크 자리에서 커지며 나오고(.35초), 돌아오면 작아지며 스며든다. | `split` | - | - | 아직(작업대 6단계: 갈라져 나가는 작은 마크) |
+| 26 | 코드 | 물음: 마크가 묻는 자리에 가서 멈추고, 물음이 마크에서 나온다. | `ask` |  |  | 아직 |
+| 27 | 코드 | 같은 물음을 선 끝의 받침에서도 묻는다(사용자 결정 2026-11-30: 캔버스에서도, 받침에서도 답한다). | `settle` |  |  | 아직 |
+| 28 | 코드 | 새 턴: 마크가 함께 전해진 것부터 읽고, 본 것과 고친 것을 캔버스에 올리고, 물을 것은 그 자리에서 묻는다. | `run` |  |  | 아직 |
+| 29 | 코드 | 걸음 하나를 대화 줄에 더한다. | `put` |  |  | 아직 |
+| 30 | 코드 | 방금의 턴을 지우고 보내기 전으로 되감는다. | `stop` |  |  | 아직 |
+| 31 | 코드 | 손으로 다루기: 빈 곳을 끌면 캔버스가 움직이고, 것을 끌면 그것이 움직인다. | `TOOLS` |  |  | 아직 |
+| 32 | 코드 | 글자가 아니라 자판의 자리로 본다. | `keys` |  |  | 아직 |
 
 ## 칸반 (`src/board.css`)
 
@@ -354,4 +368,4 @@
 | 1 | 코드 | 예시 티켓. | `TICKETS` |  |  | 아직 |
 | 2 | 코드 | 칸반의 열 순서: 아침에 먼저 볼 것(답을 기다림, 안 본 결과)이 왼쪽에 온다. | `COLUMNS` |  |  | 아직 |
 
-합계 250줄.
+합계 264줄.

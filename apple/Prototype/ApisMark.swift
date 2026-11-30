@@ -64,6 +64,12 @@ struct MarkFrame {
     var coreOffset = CGSize.zero                            // 눈의 자리(그림 단위)
     var coreScale = CGSize(width: 1, height: 1)             // 숨(scale)과 깜빡임(scaleY)
     var coreOpacity = 1.0
+    /// 벌어짐: 안쪽 꼭짓점마다 0(닫힘)~1(벌어짐), 가운데에 그려지는 도구 그림과 그려진 정도
+    var open: [Double] = Array(repeating: 0, count: 6)
+    var icon: String?
+    var iconDraw = 0.0
+    /// 벌어진 정도의 평균(시안의 m: 0~1.15)
+    var spread: Double { min(1.15, max(0, open.reduce(0, +) / 6)) }
     /// 다크의 면 바탕 투명도(.base)와 라이트의 가라앉은 빛깔(.dull)
     var base: Double { state == .running ? 0.46 : state == .failed ? 0.4 : 1 }
     var dull: Double { state == .running ? 0.5 : state == .failed ? 0.62 : 0 }
@@ -103,11 +109,28 @@ enum MarkRenderer {
         let colors = MarkColors.of(frame.state)
         if scheme == .dark { drawDark(&c, frame, colors, scale) } else { drawLight(&c, frame, colors, scale) }
         drawCore(&c, frame, colors, scheme, scale)
+        drawIcon(&c, frame, scheme)
+    }
+
+    /// 안쪽 꼭짓점: 벌어진 만큼 104에서 152까지 바깥으로(채팅 모션 시안의 RI + 48 × pos)
+    static func innerVertices(_ f: MarkFrame) -> [CGPoint] { (0..<6).map { vertex(inner + 48 * f.open[$0], $0) } }
+
+    /// 벌어진 동안 가운데에 선으로 그려지는 도구 그림(채팅 모션 시안의 .ico: 172 상자, 글자색).
+    private static func drawIcon(_ c: inout GraphicsContext, _ f: MarkFrame, _ scheme: ColorScheme) {
+        guard let icon = f.icon else { return }
+        let k = f.spread, o = clamp01(k * 1.3 - 0.3)
+        guard o > 0.001, f.iconDraw > 0.001 else { return }
+        var g = c
+        g.opacity = o
+        g.translateBy(x: 256, y: 256); g.scaleBy(x: 0.55 + 0.45 * k, y: 0.55 + 0.45 * k); g.translateBy(x: -256, y: -256)
+        g.translateBy(x: 170, y: 170); g.scaleBy(x: 172 / 24, y: 172 / 24)
+        let path = SVGPath.path(ChatIcon.d(icon)).trimmedPath(from: 0, to: f.iconDraw)
+        g.stroke(path, with: .color(Tok.fg.color(scheme)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
     }
 
     // MARK: 다크(은색 금속): 면 바탕, 면마다 빛(번짐과 색 있는 면)
     private static func drawDark(_ c: inout GraphicsContext, _ f: MarkFrame, _ m: MarkColors, _ scale: Double) {
-        let o = (0..<6).map { vertex(outer, $0) }, n = (0..<6).map { vertex(inner, $0) }
+        let o = (0..<6).map { vertex(outer, $0) }, n = innerVertices(f)
         var faces: [Path] = [], grads: [(CGPoint, CGPoint)] = []
         for i in 0..<6 {
             let j = (i + 1) % 6, nm = normal(i), d = f.lift[i]
@@ -154,7 +177,7 @@ enum MarkRenderer {
     }
 
     private static func drawLight(_ c: inout GraphicsContext, _ f: MarkFrame, _ m: MarkColors, _ scale: Double) {
-        let o = (0..<6).map { vertex(outer, $0) }, n = (0..<6).map { vertex(inner, $0) }
+        let o = (0..<6).map { vertex(outer, $0) }, n = innerVertices(f)
         let inset = 3.5 / sin(Double.pi / 3)
         struct Face { var path = Path(); var q: [CGPoint] = []; var nm = (0.0, 0.0); var t = 0.0 }
         var faces: [Face] = []
@@ -200,12 +223,16 @@ enum MarkRenderer {
 
     // MARK: 가운데 셀(눈): 자리, 숨과 깜빡임, 그림자(라이트)
     private static func drawCore(_ c: inout GraphicsContext, _ f: MarkFrame, _ m: MarkColors, _ scheme: ColorScheme, _ scale: Double) {
-        guard f.coreOpacity > 0.001 else { return }
+        // 벌어지면 가운데 셀(눈)은 작아지며 사라진다(시안의 .unf: 투명도 1 − 1.25m, 크기 1 − 0.75m)
+        let unfold = f.spread
+        let unfoldOpacity = max(0, 1 - unfold * 1.25), unfoldScale = max(0.2, 1 - 0.75 * unfold)
+        guard f.coreOpacity * unfoldOpacity > 0.001 else { return }
         var k = c
+        k.translateBy(x: 256, y: 256); k.scaleBy(x: unfoldScale, y: unfoldScale); k.translateBy(x: -256, y: -256)
         k.translateBy(x: 256 + f.coreOffset.width, y: 256 + f.coreOffset.height)
         k.scaleBy(x: f.coreScale.width, y: f.coreScale.height)
         k.translateBy(x: -256, y: -256)
-        k.opacity = f.coreOpacity
+        k.opacity = f.coreOpacity * unfoldOpacity
         let cols = scheme == .dark ? [m.c0, m.c1, m.c2] : [m.lc0, m.lc1, m.lc2]
         let grad = Gradient(stops: [.init(color: cols[0], location: 0), .init(color: cols[1], location: 0.5), .init(color: cols[2], location: 1)])
         let shading = GraphicsContext.Shading.linearGradient(grad, startPoint: CGPoint(x: 228, y: 216), endPoint: CGPoint(x: 284, y: 296))

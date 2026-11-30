@@ -75,7 +75,11 @@ struct ChatLayer: View {
             ChatColumn(
                 layout: layout, scroll: scroll, viewport: viewport, state: ticket.state,
                 hovered: model.hovered, expanded: { model.expanded($0) },
-                toggle: { model.toggle(turn: $0, in: size) }
+                toggle: { model.toggle(turn: $0, in: size) },
+                motion: model.motion(at: now),
+                railClock: model.liveStart == nil ? nil : now.timeIntervalSinceReferenceDate,
+                railStart: model.liveStart ?? 0,
+                railDrive: model.railDrive
             )
                 .frame(width: columnWidth, height: viewport, alignment: .topLeading)
                 .offset(x: pad, y: headerBottom)

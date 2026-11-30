@@ -29,6 +29,8 @@ enum TextMeasure {
     }
 
     private static var widths: [String: Double] = [:]
+    /// 본문 글(15.5)의 띄어쓰기 폭. 낱말마다 나타나는 글을 꺾을 때 줄 끝의 띄어쓰기를 빼고 잰다.
+    static var spaceWidth: Double { width(" ", size: ChatMetrics.textSize) }
 
     static func width(_ text: String, size: Double, mono: Bool = false, weight: NSFont.Weight = .regular) -> Double {
         let key = "\(size)|\(mono)|\(weight.rawValue)|\(text)"
@@ -192,6 +194,11 @@ struct CardBox: Identifiable {
     let lines: [(index: Int, rows: Int)]
     /// 「더 보기」의 글. 접어 둔 줄이 없으면 nil.
     let more: String?
+    /// 실행 중(명령 위로 빛이 지나가고 결과와 육각형은 아직)
+    var running = false
+    /// 새로 놓여 열리는 정도와 다 열렸을 때의 높이
+    var grow = 1.0
+    var fullHeight = 0.0
     var id: String { step.id }
 }
 
@@ -215,6 +222,9 @@ struct RowBox: Identifiable {
     let top: Double
     let height: Double
     let content: Content
+    /// 새로 놓여 열리는 정도(1이면 다 열림)와 다 열렸을 때의 높이
+    var grow = 1.0
+    var fullHeight = 0.0
 }
 
 /// 턴 하나의 자리. 좌표는 턴의 왼쪽 위가 원점이다. 위에서부터 요청, 작업 줄, 과정, 답이다.
@@ -234,6 +244,13 @@ struct TurnBox: Identifiable {
     let processHeight: Double
     let answerLines: Int
     let answerHeight: Double
+    /// 새 턴과 답이 열리는 정도
+    var grow = 1.0
+    var answerGrow = 1.0
+    var answerFull = 0.0
+    var fullHeight = 0.0
+    /// 지금 일하는 턴(끝나지 않음): 선 끝이 밝다
+    var live: Bool { turn.answer == nil }
 
     var id: String { turn.id }
     /// 과정이 보이는 정도. 0 접힘, 1 보임.
@@ -242,6 +259,7 @@ struct TurnBox: Identifiable {
     var workHeight: Double { max(ChatMetrics.workHeight, strip.size.height) }
     var processTop: Double { workTop + workHeight }
     var answerTop: Double { processTop + processHeight * open }
+
     /// 접을 과정이 있는지.
     var foldable: Bool { !rows.isEmpty && turn.answer != nil }
     /// 꺾쇠를 누르는 자리 두 조각: 요청과 작업 줄(과정 포함) 쪽, 답 쪽. 접힌 턴에만 있다.
@@ -281,7 +299,7 @@ struct ChatLayout {
     var markY: Double { height - ChatMetrics.endHeight + ChatMetrics.markDrop }
 
     @MainActor
-    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil) -> ChatLayout {
+    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil, motion: ChatMotion? = nil) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
         for (index, turn) in turns.enumerated() {
@@ -289,7 +307,7 @@ struct ChatLayout {
             // 끝나지 않은 턴은 과정이 다 펼쳐져 있다.
             if turn.answer == nil { fold = .full }
             let open = expanded?[index] ?? fold.near(.full)
-            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open)
+            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open, motion: motion)
             boxes.append(box)
             top += box.height
         }
@@ -335,8 +353,15 @@ struct ChatLayout {
     /// 답은 잘린 높이만큼 통째로 오르내린다. 이어서 쓴 도구는 묶은 줄(42)과 카드들이 `spread`에 따라 함께 접히고 열린다.
     @MainActor
     private static func turnBox(
-        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>, expanded: Bool
+        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>, expanded: Bool, motion: ChatMotion?
     ) -> TurnBox {
+        func grow(_ id: String) -> Double { motion?.grow(id) ?? 1 }
+        // 실행 중인 도구: 끝나지 않은 턴의 마지막 걸음이 도구이면(정지 그림), 움직이는 턴에서는 다음 걸음이 아직 오지 않은 도구
+        let lastTool = turn.answer == nil ? turn.steps.last?.tool?.id : nil
+        func running(_ id: String) -> Bool {
+            if let motion, motion.born[id] != nil { return motion.running(id) }
+            return id == lastTool
+        }
         typealias M = ChatMetrics
 
         let (bubble, bubbleLines) = bubbleBox(turn.request, width: width)
@@ -346,7 +371,7 @@ struct ChatLayout {
         var run: [ToolStep] = []
         func flush() {
             guard let first = run.first else { return }
-            let box = runBox(run, width: width, full: full)
+            let box = runBox(run, width: width, full: full, grow: grow, running: running)
             let height = M.packHeight * (1 - fold.spread) + box.listHeight * fold.spread
             rows.append(RowBox(id: first.id + "-run", top: y, height: height, content: .run(box)))
             y += height
@@ -357,15 +382,15 @@ struct ChatLayout {
             case .say(let id, let text):
                 flush()
                 let lines = TextMeasure.lines(text, size: M.textSize, width: messageWidth)
-                let height = max(M.sayMin, M.sayTop + Double(lines) * M.lineBox + M.rowBottom)
-                rows.append(RowBox(id: id, top: y, height: height, content: .say(text, lines: lines)))
-                y += height
+                let full = max(M.sayMin, M.sayTop + Double(lines) * M.lineBox + M.rowBottom), g = grow(id)
+                rows.append(RowBox(id: id, top: y, height: full * g, content: .say(text, lines: lines), grow: g, fullHeight: full))
+                y += full * g
             case .user(let id, let text):
                 flush()
                 let (b, lines) = bubbleBox(text, width: width)
-                let height = M.replyTop + b.height + M.requestGap
-                rows.append(RowBox(id: id, top: y, height: height, content: .user(text, bubble: b.offsetBy(dx: 0, dy: M.replyTop), lines: lines)))
-                y += height
+                let full = M.replyTop + b.height + M.requestGap, g = grow(id)
+                rows.append(RowBox(id: id, top: y, height: full * g, content: .user(text, bubble: b.offsetBy(dx: 0, dy: M.replyTop), lines: lines), grow: g, fullHeight: full))
+                y += full * g
             case .tool(let step):
                 run.append(step)
             }
@@ -373,15 +398,19 @@ struct ChatLayout {
         flush()
 
         let answerLines = turn.answer.map { TextMeasure.lines($0, size: M.textSize, width: messageWidth) } ?? 0
-        let answerHeight = answerLines == 0 ? 0 : max(
+        let answerGrow = grow(turn.id + "-answer")
+        let answerFull = answerLines == 0 ? 0 : max(
             M.sayMin, M.answerTop + Double(answerLines) * M.lineBox + (isLast ? M.lastAnswerBottom : M.answerBottom)
         )
+        let answerHeight = answerFull * answerGrow
         let workTop = bubble.height + M.requestGap
         let strip = stripBox(turn, expanded: expanded, width: width)
+        let full = workTop + max(M.workHeight, strip.size.height) + y * fold.open + answerHeight, g = grow(turn.id)
         return TurnBox(
-            turn: turn, top: top, height: workTop + max(M.workHeight, strip.size.height) + y * fold.open + answerHeight,
+            turn: turn, top: top, height: full * g,
             isFirst: isFirst, isLast: isLast, fold: fold, bubble: bubble, bubbleLines: bubbleLines,
-            workTop: workTop, strip: strip, rows: rows, processHeight: y, answerLines: answerLines, answerHeight: answerHeight
+            workTop: workTop, strip: strip, rows: rows, processHeight: y, answerLines: answerLines, answerHeight: answerHeight,
+            grow: g, answerGrow: answerGrow, answerFull: answerFull, fullHeight: full
         )
     }
 
@@ -442,11 +471,16 @@ struct ChatLayout {
     }
 
     @MainActor
-    private static func runBox(_ steps: [ToolStep], width: Double, full: Set<String>) -> RunBox {
+    private static func runBox(_ steps: [ToolStep], width: Double, full: Set<String>, grow: (String) -> Double, running: (String) -> Bool) -> RunBox {
         var cards: [CardBox] = []
         var y = 0.0
         for step in steps {
-            let card = cardBox(step, width: width - ChatMetrics.rail, top: y, full: full.contains(step.id))
+            var card = cardBox(step, width: width - ChatMetrics.rail, top: y, full: full.contains(step.id))
+            card.running = running(step.id)
+            card.grow = grow(step.id)
+            card.fullHeight = card.height
+            card = CardBox(step: card.step, top: card.top, height: card.height * card.grow, cardHeight: card.cardHeight, headHeight: card.headHeight,
+                           head: card.head, lines: card.lines, more: card.more, running: card.running, grow: card.grow, fullHeight: card.fullHeight)
             cards.append(card)
             y += card.height
         }

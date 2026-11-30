@@ -7,6 +7,11 @@ struct ToolCard: View {
     let card: CardBox
     let width: Double
     var moreHover = false
+    /// 실행 중: 꼬리표 위로 빛이 지나가고 결과와 시간은 아직 없다
+    var running = false
+    /// 끝난 뒤 결과가 나타난 정도(0~1)
+    var shown = 1.0
+    var now = 0.0
 
     private typealias M = ChatMetrics
     private var step: ToolStep { card.step }
@@ -16,9 +21,11 @@ struct ToolCard: View {
         ZStack(alignment: .topLeading) {
             shape.fill(Tok.card)
             ForEach(Array(card.head.enumerated()), id: \.offset) { _, item in
+                let late = item.kind == .result || item.kind == .meta
                 headItem(item.kind)
-                    .frame(width: item.frame.width, height: item.frame.height, alignment: .leading)
-                    .offset(x: 1 + item.frame.minX, y: 1 + item.frame.minY)
+                    .frame(width: item.frame.width, height: item.frame.height, alignment: item.kind == .meta ? .trailing : .leading)
+                    .opacity(late ? shown : 1)
+                    .offset(x: 1 + item.frame.minX - (late ? 6 * (1 - shown) : 0), y: 1 + item.frame.minY)
             }
             if !card.lines.isEmpty { content.offset(x: 1, y: 1 + card.headHeight) }
             shape.strokeBorder(Tok.chipLine, lineWidth: 1)
@@ -59,6 +66,7 @@ struct ToolCard: View {
         .padding(.trailing, 8)
         .frame(height: 13 * 1.62 + 4)
         .background(step.kind.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+        .overlay { if running { Shimmer(now: now).clipShape(RoundedRectangle(cornerRadius: 6)) } }
         .fixedSize()
     }
 

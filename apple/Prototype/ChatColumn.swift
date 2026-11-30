@@ -17,6 +17,12 @@ struct ChatColumn: View {
     var fades = true
     /// 선 끝의 마크를 그릴지. 대조 그림에서는 시안의 부품처럼 빼 둔다.
     var endMark = true
+    /// 줄이 나타나는 움직임(새 턴을 재생할 때)
+    var motion: ChatMotion?
+    /// 레일 마크(선 끝의 마크)를 시각표로 그릴 때: 시각, 시작 시각, 밟을 일. 없으면 마크가 상태대로 스스로 산다.
+    var railClock: Double?
+    var railStart = 0.0
+    var railDrive: ((CreatureModel, Double) -> Void)?
 
     var body: some View {
         let below = layout.height - scroll - viewport
@@ -26,7 +32,7 @@ struct ChatColumn: View {
             ForEach(layout.turns) { box in
                 TurnView(
                     box: box, width: layout.width, expanded: expanded(box.turn), hovered: hovered, selected: box.id == selected,
-                    toggle: { toggle(box.id) }
+                    toggle: { toggle(box.id) }, motion: motion
                 )
                 .offset(y: box.top - scroll)
             }
@@ -36,7 +42,7 @@ struct ChatColumn: View {
                     .fill(Tok.railLine)
                     .frame(width: 1.5, height: ChatMetrics.markDrop)
                     .offset(x: railX - 0.75, y: endTop - scroll)
-                ApisMark(state: state)
+                CreatureView(mood: Mood.of(state), clock: railClock, drive: railDrive, driveStart: railStart)
                     .frame(width: ChatMetrics.mark, height: ChatMetrics.mark)
                     .background(Circle().fill(Tok.panel).padding(3))
                     .position(x: railX, y: layout.markY - scroll)
@@ -106,6 +112,8 @@ struct TurnView: View {
     let hovered: ChatTarget?
     let selected: Bool
     var toggle: () -> Void = {}
+    var motion: ChatMotion?
+    @Environment(\.colorScheme) private var scheme
 
     private typealias M = ChatMetrics
     private var railX: Double { M.rail / 2 }
@@ -119,8 +127,20 @@ struct TurnView: View {
         ZStack(alignment: .topLeading) {
             rail
 
+            // 일하는 동안 선 끝이 은은하게 밝다. 점과 육각형은 그 위에 놓인다(그 턴의 선 아래쪽 84pt, 위는 투명에서 아래는 --ch-trail로)
+            if box.live {
+                let h = min(84, box.height), c = MotionTone.trail.color(scheme)
+                Rectangle()
+                    .fill(LinearGradient(colors: [c.opacity(0), c], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 2, height: h)
+                    .offset(x: railX - 1, y: box.height - h)
+                    .allowsHitTesting(false)
+            }
+
             RingNode(edge: selected ? Tok.accentText : Tok.dim).position(x: railX, y: M.ringDrop)
+            let up = motion?.rise(box.id) ?? (opacity: 1, y: 0)
             Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble)
+                .opacity(up.opacity).offset(y: up.y)
 
             WorkStrip(turn: box.turn, strip: box.strip, expanded: expanded, workHover: hovered == .work(box.id), lit: lit, toggle: toggle)
                 .offset(x: M.rail - M.stripInset, y: box.workTop + (box.workHeight - box.strip.size.height) / 2)
@@ -128,12 +148,35 @@ struct TurnView: View {
             if box.open > 0 { process }
 
             if let answer = box.turn.answer {
-                DotNode().position(x: railX, y: box.answerTop + M.answerDotDrop)
-                Prose(text: answer, lines: box.answerLines, width: messageWidth)
-                    .offset(x: M.rail, y: box.answerTop + M.answerTop)
+                let id = box.id + "-answer"
+                ZStack(alignment: .topLeading) {
+                    LandingDot(size: 9, color: Tok.accent, since: motion?.landAge(id, words: answer.split(separator: " ").count))
+                        .position(x: railX, y: M.answerDotDrop)
+                    said(id, answer, lines: box.answerLines, color: Tok.fg)
+                        .offset(x: M.rail, y: M.answerTop)
+                }
+                .frame(width: width, height: box.answerFull, alignment: .topLeading)
+                .frame(height: box.answerHeight, alignment: .top)
+                .clipIf(box.answerGrow < 1)
+                .offset(y: box.answerTop)
             }
+
         }
-        .frame(width: width, height: box.height, alignment: .topLeading)
+        .frame(width: width, height: box.fullHeight, alignment: .topLeading)
+        .frame(height: box.height, alignment: .top)
+        .clipIf(box.grow < 1)
+    }
+
+    /// 마크의 말: 낱말마다 나타나는 동안은 낱말을 늘어놓고, 다 나타나면 보통의 글로 둔다.
+    @ViewBuilder
+    private func said(_ id: String, _ text: String, lines: Int, color: ThemeColor) -> some View {
+        let n = text.split(separator: " ").count
+        if let motion, motion.revealing(id, words: n) {
+            WordReveal(text: text, width: messageWidth, color: color) { motion.word(id, $0) }
+                .frame(width: messageWidth, height: Double(lines) * M.lineBox, alignment: .topLeading)
+        } else {
+            Prose(text: text, lines: lines, width: messageWidth, color: color)
+        }
     }
 
     /// 세로 선은 첫 요청의 고리 위(24)에서 끝까지 끊기지 않는다. 과정이 접힌 턴에서는 선 왼쪽의 꺾쇠가 요청의 고리와 답의 점을 잇고, 펼치면 사라진다.
@@ -166,18 +209,30 @@ struct TurnView: View {
     private var process: some View {
         ZStack(alignment: .topLeading) {
             ForEach(box.rows) { row in
-                switch row.content {
-                case .say(let text, let lines):
-                    DotNode(size: 7, color: Tok.dim).position(x: railX, y: row.top + M.dotDrop)
-                    Prose(text: text, lines: lines, width: messageWidth, color: Tok.sub)
-                        .offset(x: M.rail, y: row.top + M.sayTop)
-                case .user(let text, let bubble, let lines):
-                    RingNode().position(x: railX, y: row.top + M.ringDrop)
-                    Bubble(text: text, lines: lines, rect: bubble.offsetBy(dx: 0, dy: row.top))
-                case .run(let run):
-                    ToolRun(run: run, spread: box.fold.spread, width: width, moreHover: moreHover)
-                        .offset(y: row.top)
+                Group {
+                    switch row.content {
+                    case .say(let text, let lines):
+                        ZStack(alignment: .topLeading) {
+                            LandingDot(size: 7, color: Tok.dim, since: motion?.landAge(row.id, words: text.split(separator: " ").count))
+                                .position(x: railX, y: M.dotDrop)
+                            said(row.id, text, lines: lines, color: Tok.sub)
+                                .offset(x: M.rail, y: M.sayTop)
+                        }
+                        .frame(width: width, height: row.fullHeight, alignment: .topLeading)
+                    case .user(let text, let bubble, let lines):
+                        let up = motion?.rise(row.id) ?? (opacity: 1, y: 0)
+                        ZStack(alignment: .topLeading) {
+                            RingNode().position(x: railX, y: M.ringDrop)
+                            Bubble(text: text, lines: lines, rect: bubble).opacity(up.opacity).offset(y: up.y)
+                        }
+                        .frame(width: width, height: row.fullHeight, alignment: .topLeading)
+                    case .run(let run):
+                        ToolRun(run: run, spread: box.fold.spread, width: width, moreHover: moreHover, motion: motion)
+                    }
                 }
+                .frame(height: row.height, alignment: .top)
+                .clipIf(row.grow < 1)
+                .offset(y: row.top)
             }
         }
         .frame(width: width, height: box.processHeight, alignment: .topLeading)
@@ -214,6 +269,7 @@ struct ToolRun: View {
     let spread: Double
     let width: Double
     var moreHover: String?
+    var motion: ChatMotion?
 
     private typealias M = ChatMetrics
 
@@ -260,15 +316,29 @@ struct ToolRun: View {
     private var list: some View {
         ZStack(alignment: .topLeading) {
             ForEach(run.cards) { card in
-                let step = card.step
-                HexBadge(
-                    icon: step.kind.rawValue,
-                    edge: step.ok ? Tok.nodeLine : Tok.minus,
-                    ink: step.ok ? step.kind.tint : Tok.minus
-                )
-                .offset(x: M.rail / 2 - 15, y: card.top + M.hexTop)
-                ToolCard(card: card, width: width - M.rail, moreHover: card.id == moreHover)
-                    .offset(x: M.rail, y: card.top + M.toolTop)
+                let step = card.step, id = card.id
+                let k = motion?.enter(id) ?? 1
+                ZStack(alignment: .topLeading) {
+                    // 선 위 육각형: 실행하는 동안 벌어져 있고(꼭짓점마다 스프링) 끝나면 닫히며 물결이 퍼진다
+                    RailHex(
+                        icon: step.kind.rawValue,
+                        scales: motion?.hexVertices(id, running: card.running) ?? Array(repeating: card.running ? 1.14 : 1, count: 6),
+                        edge: step.ok ? Tok.nodeLine : Tok.minus,
+                        ink: step.ok ? step.kind.tint : Tok.minus,
+                        draw: motion?.iconDraw(id) ?? 1,
+                        ripple: ChatMotion.ripple(motion?.landed[id].map { motion!.now - $0 })
+                    )
+                    .offset(x: M.rail / 2 - 15, y: M.hexTop)
+                    ToolCard(card: card, width: width - M.rail, moreHover: card.id == moreHover,
+                             running: card.running, shown: card.running ? 0 : (motion?.result(id) ?? 1), now: motion?.now ?? 0)
+                        .opacity(k)
+                        .blur(radius: 5 * (1 - k))
+                        .offset(x: M.rail - 8 * (1 - k), y: M.toolTop)
+                }
+                .frame(width: width, height: card.fullHeight, alignment: .topLeading)
+                .frame(height: card.height, alignment: .top)
+                .clipIf(card.grow < 1)
+                .offset(y: card.top)
             }
         }
     }
@@ -333,5 +403,69 @@ struct WorkStrip: View {
 
     private var separator: some View {
         Text("·").foregroundStyle(Tok.bracket).padding(.horizontal, 6)
+    }
+}
+
+
+extension View {
+    /// 새로 놓인 줄이 열리는 동안만 잘라 낸다(다 열리면 물결과 흐림이 줄 밖으로 나가도 된다).
+    @ViewBuilder func clipIf(_ on: Bool) -> some View {
+        if on { self.clipped() } else { self }
+    }
+}
+
+/// 말을 쓴 자리에 놓이는 점. 다 쓰면 0.3배에서 커지며 놓이고 물결이 한 번 퍼진다(since: 놓인 뒤의 초, 없으면 처음부터 있던 점).
+struct LandingDot: View {
+    let size: Double
+    let color: ThemeColor
+    let since: Double?
+
+    var body: some View {
+        let land = ChatMotion.landing(since)
+        ZStack {
+            if let r = ChatMotion.ripple(since) {
+                Circle().strokeBorder(MotionTone.wave, lineWidth: 1.5)
+                    .frame(width: size + 3, height: size + 3)
+                    .scaleEffect(r.scale).opacity(r.opacity)
+            }
+            DotNode(size: size, color: color).scaleEffect(land.scale).opacity(land.opacity)
+        }
+        .frame(width: size + 6, height: size + 6)
+    }
+}
+
+/// 선 위 도구의 육각형(꼭짓점마다 크기가 다르다): 바탕(패널색, 지나가는 선을 끊음), 물결, 얼굴, 선으로 그려지는 도구 그림.
+struct RailHex: View {
+    let icon: String
+    let scales: [Double]
+    var edge: ThemeColor = Tok.nodeLine
+    var ink: ThemeColor = Tok.nodeFg
+    var draw = 1.0
+    var ripple: (scale: Double, opacity: Double)?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Canvas { ctx, size in
+            let pts = HexShape.points.enumerated().map { i, p in CGPoint(x: 15 + (p.x - 15) * scales[i], y: 16.5 + (p.y - 16.5) * scales[i]) }
+            var hex = Path(); hex.addLines(pts); hex.closeSubpath()
+            ctx.fill(hex, with: .color(Tok.panel.color(scheme)))
+            ctx.stroke(hex, with: .color(Tok.panel.color(scheme)), style: StrokeStyle(lineWidth: 7, lineJoin: .round))
+            if let r = ripple {
+                // transform-box: fill-box → 육각형의 상자 가운데를 기준으로 커진다
+                let b = hex.boundingRect
+                var g = ctx
+                g.translateBy(x: b.midX, y: b.midY); g.scaleBy(x: r.scale, y: r.scale); g.translateBy(x: -b.midX, y: -b.midY)
+                g.opacity = r.opacity
+                g.stroke(hex, with: .color(MotionTone.wave.color(scheme)), lineWidth: 1.5)
+            }
+            ctx.fill(hex, with: .color(Tok.node.color(scheme)))
+            ctx.stroke(hex, with: .color(edge.color(scheme)), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            var c = ctx
+            c.translateBy(x: 8, y: 9.5); c.scaleBy(x: 14 / 24, y: 14 / 24)
+            c.stroke(SVGPath.path(ChatIcon.d(icon)).trimmedPath(from: 0, to: draw), with: .color(ink.color(scheme)),
+                     style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: 30, height: 33)
+        .allowsHitTesting(false)
     }
 }
