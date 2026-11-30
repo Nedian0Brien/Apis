@@ -38,17 +38,18 @@ struct CtxRowView: View {
         HStack(spacing: 5) {
             SVGIcon(d: WinIcon.d(row.line.icon), filled: false)
                 .frame(width: 13, height: 13)
-                .foregroundStyle(row.line.fixed ? Tok.accentText : Tok.pen)
+                .foregroundStyle(row.line.off ? Tok.dim : row.line.fixed ? Tok.accentText : Tok.pen)
                 .frame(width: 22, height: 22)
-            Text(row.text).font(.system(size: 12.5)).foregroundStyle(Tok.fg)
+            Text(row.text).font(.system(size: 12.5)).foregroundStyle(row.line.off ? Tok.dim : Tok.fg).strikethrough(row.line.off)
                 .lineLimit(1).truncationMode(.tail).frame(width: row.ct, alignment: .leading)
             if row.ca > 0 {
                 Text(row.line.addr).font(.mono(11.5)).monoTrack(11.5).foregroundStyle(Tok.sub)
                     .lineLimit(1).truncationMode(.tail)
                     .padding(.horizontal, 5).frame(width: row.ca, height: 20.4, alignment: .leading)
                     .background(Tok.chip, in: RoundedRectangle(cornerRadius: 5))
+                    .opacity(row.line.off ? 0.5 : 1)
             }
-            if row.cn > 0 { Text(row.line.none).font(.system(size: 11.5)).foregroundStyle(Tok.dim).fixedSize() }
+            if row.cn > 0 { Text(row.line.none).font(.system(size: 11.5)).foregroundStyle(Tok.dim).fixedSize().opacity(row.line.off ? 0.5 : 1) }
         }
         .frame(width: row.width, height: 26, alignment: .leading)
     }

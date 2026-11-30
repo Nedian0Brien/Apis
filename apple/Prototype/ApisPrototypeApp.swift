@@ -120,6 +120,62 @@ struct ApisPrototypeApp: App {
         // `-docktest <폴더>`: 받침의 동작을 실제 시간으로 차례로 돌리며 단계마다 찍는다(사람이 누르는 길을 대신 밟는다).
         // 묻기 → 쓰기 → 전달 → 일하는 중 → 마크 누르기 → 두 개 쌓기 → 지금 끼워 넣기 → 끝나면 남은 하나가 다음 턴 → 멈춤
         // → 실행 허가 예시 → 허락 → 결정 예시 둘 → 일하는 중에 ⌘R
+        // `-benchcheck 1`: 작업대를 손으로 다루는 일을 함수로 차례로 밟고, 그때마다 놓인 것과 다음 요청에 전해질 줄을 찍는다.
+        // 마우스를 쓰지 않고 도구(댓글, 글, 네모, 화살표), 옮기기, 고정, 지우기와 되돌리기, 바닥 밀기를 확인한다.
+        if defaults.string(forKey: "benchcheck") != nil {
+            let model = ZoomModel()
+            let pane = CGSize(width: 680, height: 856)
+            func report(_ what: String) {
+                let s = model.bench.state(run: nil, now: model.now, size: pane)
+                let cam = Bench.camera(s, at: model.now)
+                let user = s.order.compactMap { s.items[$0] }.filter { $0.made == "user" && $0.sent == nil }
+                print("— \(what): 놓인 것 \(s.order.count), 사람이 더한 것 \(user.map { "\($0.kind.rawValue)(\($0.text))" }), 화살표 \(s.conns.count), 카메라 \(Int(cam.x)),\(Int(cam.y)) \(Int(cam.s * 100))%")
+                for p in Bench.pending(s) { print("   전해질 줄: [\(p.line.icon)] \(p.line.text) \(p.line.addr) \(p.line.none)") }
+            }
+            let s0 = model.bench.state(run: nil, now: model.now, size: pane)
+            let cam = Bench.camera(s0, at: model.now)
+            func screen(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: cam.x + x * cam.s, y: cam.y + y * cam.s) }
+            report("처음(셋째 턴까지 끝난 상태)")
+            let web = s0.order.first { s0.items[$0]?.kind == .web }!, w = s0.items[web]!
+            // 댓글 도구로 웹 화면의 단추를 누른다 → 단추를 가리키는 댓글
+            model.bench.tool = "comment"
+            let b = w.spot("btn")!
+            model.benchDown(screen(w.x + b.midX, w.y + b.midY), size: pane); model.benchUp(screen(w.x + b.midX, w.y + b.midY), size: pane)
+            if let id = model.bench.editing { model.benchCommit(id, "단추 색도 바꿀까?") }
+            report("댓글 도구로 단추를 누르고 글을 씀")
+            // 글 도구
+            model.bench.tool = "text"
+            model.benchDown(screen(w.x + 40, w.y + 520), size: pane); model.benchUp(screen(w.x + 40, w.y + 520), size: pane)
+            if let id = model.bench.editing { model.benchCommit(id, "내일 확인") }
+            report("글 도구")
+            // 네모 도구로 웹 화면을 감싼다
+            model.bench.tool = "shape"
+            model.benchDown(screen(w.x - 20, w.y - 40), size: pane); model.benchMoved(screen(w.x + 440, w.y + 260), size: pane); model.benchUp(screen(w.x + 440, w.y + 260), size: pane)
+            report("네모 도구로 웹 화면을 감쌈")
+            // 화살표 도구: 글 → 코드 종이의 둘째 줄
+            let code = s0.order.first { s0.items[$0]?.name == "hero.tsx" }!, c = s0.items[code]!
+            let s1 = model.bench.state(run: nil, now: model.now, size: pane)
+            let note = s1.order.first { s1.items[$0]?.text == "내일 확인" }!, n = s1.items[note]!
+            model.bench.tool = "link"
+            model.benchDown(screen(n.x + 10, n.y + 10), size: pane); model.benchMoved(screen(c.x + 100, c.y + 9 + 22 + 11), size: pane); model.benchUp(screen(c.x + 100, c.y + 9 + 22 + 11), size: pane)
+            report("화살표 도구로 글에서 코드 둘째 줄을 가리킴")
+            // 옮기기
+            model.bench.tool = "select"
+            model.benchDown(screen(n.x + 10, n.y + 10), size: pane); model.benchMoved(screen(n.x + 60, n.y + 40), size: pane); model.benchUp(screen(n.x + 60, n.y + 40), size: pane)
+            let moved = model.bench.state(run: nil, now: model.now, size: pane).items[note]!
+            print("— 글을 끌어 옮김: \(Int(n.x)),\(Int(n.y)) → \(Int(moved.x)),\(Int(moved.y))")
+            // 고정과 풀기
+            model.benchTogglePin(web, size: pane); report("웹 화면 고정"); model.benchTogglePin(web, size: pane)
+            // 지우기와 되돌리기
+            model.bench.selected = note
+            model.benchRemove(note); report("글을 지움"); model.bench.undo(); report("되돌리기")
+            // 바닥 밀기
+            model.benchDown(CGPoint(x: 600, y: 800), size: pane); model.benchMoved(CGPoint(x: 500, y: 700), size: pane); model.benchUp(CGPoint(x: 500, y: 700), size: pane)
+            report("빈 곳을 끌어 바닥을 밈")
+            model.benchZoom(1.25, size: pane); report("확대")
+            exit(0)
+        }
+
         if let folder = defaults.string(forKey: "docktest") {
             let m = ZoomModel()
             m.zoom = 1; m.snap(to: 1)
@@ -309,6 +365,8 @@ struct ApisPrototypeApp: App {
                 Button("과정 전부") { model.snap(to: 3) }
                     .keyboardShortcut("3", modifiers: .command)
                 Divider()
+                Button(model.railMini ? "대화 줄 펴기" : "대화 줄 접기(작업대 넓게)") { model.railMini.toggle() }
+                    .keyboardShortcut("\\", modifiers: .command)
                 Button("새 턴 다시 보기") { model.startLive() }
                     .keyboardShortcut("r", modifiers: .command)
                 // 입력 영역 시안의 「허가 보기」, 「결정 보기」: 전달한 뒤 일하다 받침에서 묻는다

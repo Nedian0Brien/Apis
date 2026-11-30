@@ -10,13 +10,17 @@ struct WindowMetrics {
     let right: Bool
     static let top = 44.0
 
-    init(size: CGSize, sidebar: Bool, right: Bool) {
+    /// 작업대 넓게(대화 줄 접음): 사이드바가 들어가고 대화 줄은 선과 노드만 남은 84pt 레일이 된다
+    let mini: Bool
+
+    init(size: CGSize, sidebar: Bool, right: Bool, mini: Bool = false) {
         self.size = size
         self.right = right
+        self.mini = mini && right
         let w = size.width
         narrow = w < 1300
-        sideW = sidebar ? (narrow ? 232 : w >= 1700 ? 280 : 260) : 0
-        talkW = right ? (narrow ? 420 : w >= 1700 ? 580 : 500) : w - sideW
+        sideW = sidebar && !self.mini ? (narrow ? 232 : w >= 1700 ? 280 : 260) : 0
+        talkW = self.mini ? 84 : right ? (narrow ? 420 : w >= 1700 ? 580 : 500) : w - sideW
     }
 
     /// 대화 기둥의 너비와 왼쪽 끝(창 좌표). 오른쪽 칸이 없으면 738로 가운데.
@@ -46,8 +50,10 @@ struct WindowView: View {
                 TitleBar(model: model, metrics: m)
                     .frame(height: WindowMetrics.top)
                 HStack(spacing: 0) {
-                    Talk(model: model, metrics: m, now: now)
-                        .frame(width: m.talkW)
+                    Group {
+                        if m.mini { MiniRail(model: model, now: now) } else { Talk(model: model, metrics: m, now: now) }
+                    }
+                    .frame(width: m.talkW)
                     if m.right {
                         // 오른쪽 칸: 고른 탭의 내용(새 탭, 작업대, 브라우저, 파일, 변경, 터미널, 사이드 채팅)
                         RightPane(model: model, metrics: m, now: now)
@@ -57,6 +63,8 @@ struct WindowView: View {
         }
         .frame(width: size.width, height: size.height)
         .background(Tok.panel)
+        // 작은 마크: 레일 마크에서 갈라져 나와 작업대로 갔다가 돌아온다(재생 중)
+        .overlay(alignment: .topLeading) { Flyer(model: model, size: size, now: now).allowsHitTesting(true) }
     }
 }
 
@@ -78,12 +86,18 @@ struct Talk: View {
             return s
         }()
         let x = metrics.columnX - metrics.sideW
+        let m = metrics
+        // 작업대가 보고 있는 턴: 요청의 고리가 포인트 색이 된다
+        let shown = model.benchState(size, at: now).shown
+        let selectedTurn = layout.turns.indices.contains(shown) ? layout.turns[shown].id : nil
         ZStack(alignment: .topLeading) {
             LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0), .init(color: Tok.panel.color(scheme), location: 1)],
                            startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 200 / max(200, size.height - WindowMetrics.top)))
             ChatColumn(
                 layout: layout, scroll: scroll, viewport: viewport, state: model.ticket.state,
-                hovered: model.hovered, expanded: { model.expanded($0) },
+                hovered: model.hovered,
+                selected: m.right ? selectedTurn : nil,
+                expanded: { model.expanded($0) },
                 toggle: { model.toggle(turn: $0, in: size) },
                 // 시안의 대화 줄(.scroll)은 위아래 끝을 흐리게 하지 않는다
                 fades: false,
@@ -331,7 +345,7 @@ struct TitleBar: View {
                 if metrics.sideW == 0 { Lights().padding(.trailing, 6) }
                 BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
                 Text(Tickets.current).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
-                if !metrics.narrow || !metrics.right {
+                if !metrics.mini && (!metrics.narrow || !metrics.right) {
                     HStack(spacing: 6) {
                         SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
                         Text("fix/empty-summary").font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
@@ -339,12 +353,15 @@ struct TitleBar: View {
                     .padding(.horizontal, 9).frame(height: 26)
                     .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))
                 }
-                Spacer(minLength: 0)
-                zoomControl
+                if !metrics.mini {
+                    Spacer(minLength: 0)
+                    zoomControl
+                }
                 if !metrics.right { BarButton(icon: "panel", on: false) { model.rightShown = true } }
             }
             .padding(.leading, 14).padding(.trailing, 12)
-            .frame(width: metrics.right ? metrics.talkW : nil)
+            .fixedSize(horizontal: metrics.mini, vertical: false)
+            .frame(width: metrics.right && !metrics.mini ? metrics.talkW : nil)
             .frame(maxWidth: metrics.right ? nil : .infinity)
 
             if metrics.right {
@@ -368,7 +385,7 @@ struct TitleBar: View {
                         .padding(.leading, 2)
                 }
                 .padding(.leading, 14).padding(.trailing, 10)
-                .frame(width: metrics.size.width - metrics.sideW - metrics.talkW)
+                .frame(maxWidth: .infinity)
                 .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
             }
         }
@@ -469,5 +486,69 @@ struct TabItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 작업대 넓게 쓸 때의 대화 줄(.mini): 선과 노드만 남는다. 턴마다 요청의 고리, 도구마다 육각형, 답의 점. 일하는 중인 턴은 지금까지의 도구만 있다.
+/// 아래(.homeonly)에 레일 마크가 제자리에 있다.
+struct MiniRail: View {
+    let model: ZoomModel
+    let now: Date
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let turns = model.turns(at: now)
+        let nodes = Self.nodes(turns)
+        GeometryReader { g in
+            let lineH = g.size.height - 84
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(Tok.railLine).frame(width: 1.5, height: max(0, lineH - 22)).offset(x: 42 - 0.75, y: 22)
+                ForEach(Array(nodes.enumerated()), id: \.offset) { _, n in
+                    let y = lineH * n.1 / 100
+                    Group {
+                        switch n.0 {
+                        case "rq": Circle().fill(Tok.panel).overlay(Circle().strokeBorder(Tok.dim, lineWidth: 1.5)).frame(width: 10, height: 10)
+                                .background(Circle().fill(Tok.panel).padding(-3))
+                        case "an": Circle().fill(Tok.accent).frame(width: 9, height: 9).background(Circle().fill(Tok.panel).padding(-3))
+                        default: MiniHex().frame(width: 16, height: 18)
+                        }
+                    }
+                    .position(x: 42, y: y)
+                }
+                // 아래: 선이 레일 마크로 들어온다
+                Rectangle().fill(Tok.railLine).frame(width: 1.5, height: 20).offset(x: 42 - 0.75, y: lineH)
+                RailMark(model: model, now: now, trayShown: false, action: { model.railMini = false })
+                    .frame(width: 54, height: 54)
+                    .offset(x: 15, y: lineH + 8)
+            }
+        }
+        .background(LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0), .init(color: Tok.panel.color(scheme), location: 1)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.25)))
+    }
+
+    /// 노드의 자리(%): 예시 대화에서 센다. 턴 사이 2, 도구마다 1, 답 1.4.
+    static func nodes(_ turns: [Turn]) -> [(String, Double)] {
+        var out: [(String, Double)] = []
+        var at = 0.0
+        for (i, t) in turns.enumerated() {
+            if i > 0 { at += 2 }
+            out.append(("rq", at))
+            for step in t.process where step.tool != nil { at += 1; out.append(("hx", at)) }
+            if t.answer != nil { at += 1.4; out.append(("an", at)) }
+        }
+        return out.map { ($0.0, 8 + 88 * $0.1 / max(1, at)) }
+    }
+}
+
+/// 접힌 대화 줄의 육각형 노드(.hexn): 판 색 바탕, 노드 선.
+struct MiniHex: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let sx = size.width / 16, sy = size.height / 18
+            var p = Path()
+            p.addLines([(8, 1), (15, 5), (15, 13), (8, 17), (1, 13), (1, 5)].map { CGPoint(x: $0.0 * sx, y: $0.1 * sy) })
+            p.closeSubpath()
+            ctx.fill(p, with: .style(Tok.node))
+            ctx.stroke(p, with: .style(Tok.nodeLine), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+        }
     }
 }

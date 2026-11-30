@@ -31,6 +31,20 @@ final class WheelInput {
             }
             // 커진 마크가 열려 있으면 휠은 그 목록(명령)이 받는다
             if MainActor.assumeIsolated({ WheelInput.shared.model?.overlayOpen == true }) { return event }
+            // 오른쪽 칸 위의 휠: 작업대면 캔버스를 밀거나(⌘면 확대) 하고, 다른 탭이면 그대로 둔다
+            let rawX = event.scrollingDeltaX
+            let inRight = MainActor.assumeIsolated { () -> Bool? in
+                guard let model = WheelInput.shared.model, model.zoom > 0.98 else { return nil }
+                let m = model.metrics(size)
+                guard m.right, point.x >= m.sideW + m.talkW else { return nil }
+                if model.rightTab == "bench" {
+                    let d = precise ? 1.0 : 40.0
+                    model.benchWheel(dx: -rawX * d, dy: -rawY * d, command: command, at: point, in: size)
+                    return true
+                }
+                return false
+            }
+            if let inRight { return inRight ? nil : event }
             let consumed = MainActor.assumeIsolated {
                 WheelInput.shared.handle(
                     command: command, momentum: momentum, ended: ended, precise: precise,

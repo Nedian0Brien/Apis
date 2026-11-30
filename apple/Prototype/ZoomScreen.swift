@@ -29,7 +29,7 @@ struct ZoomScreen: View {
                     .allowsHitTesting(zoom < 0.5)
 
                 // 접고 펼치는 동안만 화면 주사에 맞춰 다시 그린다.
-                TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy))) { context in
+                TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy || model.benchBusy))) { context in
                     let now = model.frame(context.date)
                     ZStack(alignment: .topLeading) {
                         ChatLayer(model: model, zoom: zoom, size: size, now: now)
@@ -62,8 +62,12 @@ struct ZoomScreen: View {
             .contentShape(Rectangle())
             .gesture(
                 MagnifyGesture()
-                    .onChanged { value in model.pinchChanged(value.magnification, at: value.startLocation, in: size) }
-                    .onEnded { _ in model.pinchEnded() }
+                    .onChanged { value in
+                        // 작업대 위에서 벌리면 캔버스가 커진다
+                        if model.benchRect(size)?.contains(value.startLocation) == true { model.benchPinch(value.magnification, at: value.startLocation, in: size) }
+                        else { model.pinchChanged(value.magnification, at: value.startLocation, in: size) }
+                    }
+                    .onEnded { _ in if model.bench.pinchBase != nil { model.bench.pinchBase = nil } else { model.pinchEnded() } }
             )
             // 작업 줄을 누르는 클릭. 줄마다 받지 않고 누른 자리로 턴을 찾는다.
             .simultaneousGesture(

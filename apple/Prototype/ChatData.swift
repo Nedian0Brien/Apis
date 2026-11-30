@@ -85,6 +85,8 @@ struct CtxLine: Hashable, Sendable {
     var addr = ""
     var none = ""
     var fixed = false
+    /// 전하지 않기로 뺀 줄(그림과 글이 옅어지고 글에 줄이 그어진다)
+    var off = false
 }
 
 struct Turn: Identifiable, Sendable {

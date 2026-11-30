@@ -190,6 +190,8 @@ final class CreatureModel {
         look(cos(a) * far, sin(a) * far, t)
     }
     private func blink(_ t: Double) { blinks.append(t) }
+    /// 바로 깜빡인다(작업대의 작은 마크가 살필 때)
+    func blinkNow(at t: Double) { blink(t) }
     private func setTilt(_ deg: Double, _ t: Double) { tilt = Tween(from: tilt.value(t), to: deg, start: t, duration: 0.42, ease: MarkMotion.tiltEase) }
     private func tiltFor(_ deg: Double, _ ms: Double, _ t: Double) {
         setTilt(deg, t)

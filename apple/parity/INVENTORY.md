@@ -28,16 +28,16 @@
 | 18 | 스타일 | 실패: 움찔한 뒤 고개를 떨군다 | `.cr[data-mood="fail"] .mark, @keyframes wince` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
 | 19 | 스타일 | 움직이지 않는 쪽은 그 자세로 멈춘다 | `.cr.frozen,.cr.frozen *` | Creature.swift |  | 뺌(결정 바뀜: 마크는 저마다 움직임, 박자 어긋내기로 옮김) |
 | 20 | 스타일 | 무대: 마크 하나 | `.states, .stand, .stand::after, .cap` |  |  | 뺌(시안 페이지의 무대와 상태 단추) |
-| 21 | 스타일 | 일하는 모습: 왼쪽은 대화, 오른쪽은 에이전트가 보는 대상 | `.job, .jobhead, .desk, .talk 외 26` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
-| 22 | 스타일 | 날아다니는 마크 | `.fly, .fly::after, .fly.away::after, .fly.moving::after 외 10` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 21 | 스타일 | 일하는 모습: 왼쪽은 대화, 오른쪽은 에이전트가 보는 대상 | `.job, .jobhead, .desk, .talk 외 26` | Flyer, BenchPane(일하는 모습은 작업대에 합친 모습으로 옮김) | -livefilm 0.2~16초 | 옮김(마크 시안의 일하는 장면은 작업대 재생으로 합쳐짐) |
+| 22 | 스타일 | 날아다니는 마크 | `.fly, .fly::after, .fly.away::after, .fly.moving::after 외 10` | Flyer, BenchPane(일하는 모습은 작업대에 합친 모습으로 옮김) | -livefilm 0.2~16초 | 옮김(마크 시안의 일하는 장면은 작업대 재생으로 합쳐짐) |
 | 23 | 코드 | 마크. | `RANK` | ApisMark.swift | -marksheet | 옮김 |
 | 24 | 코드 | 면 하나의 묶음. | `faceGroup` | ApisMark.swift | -marksheet | 옮김 |
 | 25 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` | ApisMark.swift | -marksheet | 옮김 |
 | 26 | 코드 | 상태마다: 이름, 마크의 상태(색과 빛), 눈이 쉬는 자리, 언제 이러는지. | `MOODS` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
 | 27 | 코드 | quiet: 상태만 바꾸고 마침의 폴짝·훑는 빛 같은 한 번의 몸짓은 하지 않는다(칸반에 처음 놓을 때) | `feel` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
 | 28 | 코드 | 깨어 있을 때 스스로 하는 짓. | `fidget` | Creature.swift | -marksheet -marktime 1.0 | 옮김 |
-| 29 | 코드 | 날아가는 자리: 대상의 왼쪽 위 모서리 바깥. | `spot` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
-| 30 | 코드 | 요청을 받고, 화면을 살피고, 코드를 고치고, 다시 화면으로 확인한 뒤 돌아와 알린다. | `run` |  |  | 아직(작업대 6단계: 마크가 대상 위를 날아다니는 장면) |
+| 29 | 코드 | 날아가는 자리: 대상의 왼쪽 위 모서리 바깥. | `spot` | Flyer.spot(대상 왼쪽 위 바깥 -14,-8), BenchRun.apply | -livefilm | 옮김(작업대 재생) |
+| 30 | 코드 | 요청을 받고, 화면을 살피고, 코드를 고치고, 다시 화면으로 확인한 뒤 돌아와 알린다. | `run` | Flyer.spot(대상 왼쪽 위 바깥 -14,-8), BenchRun.apply | -livefilm | 옮김(작업대 재생) |
 
 ## 대화 줄: 확대 단계와 접기 (`chat-levels.html`)
 
@@ -156,10 +156,10 @@
 | 1 | 스타일 | 꺾쇠가 요청의 고리와 답의 점에 닿는 자리. | `.ch-turn` | ChatMetrics.ringDrop, answerDotDrop | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 2 | 스타일 | 도구 기록 시안의 토큰 가운데 입력 영역 시안의 토큰에 없는 것: 도구마다의 색, 바뀐 줄과 찾은 곳의 바탕, 칩과 육각형 안의 글자색. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"]` | Tokens.swift | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 3 | 스타일 | 도구 종류 둘: 브라우저(색은 제안), 마크가 캔버스에 남긴 표시(캔버스에서 마크의 손이 쓰는 색) | `.ch-tool[data-kind="web"], .ch-tool[data-kind="canvas"]` | ToolKind.tint(web, canvas) | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
-| 4 | 스타일 | 요청 아래에 함께 전해진 줄이 놓인다 | `.ch-req` | - | - | 아직(6단계: 요청과 함께 전해진 줄) |
+| 4 | 스타일 | 요청 아래에 함께 전해진 줄이 놓인다 | `.ch-req` | TurnBox.under, CtxRowView | t-none 맨 위 | 옮김 |
 | 5 | 스타일 | 과정 중에 사람이 답한 말: 요청과 같은 고리와 말풍선. | `.ch-req.ch-reply, .ch-req.ch-reply::after, .ch-turn .ch-req.ch-reply::before` | TurnView 사람이 답한 말 | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 6 | 스타일 | 캔버스에서 보고 있는 턴: 요청의 고리만 포인트 색이 된다. | `.ch-turn.sel .ch-ring` | ChatColumn.selected, RingNode(edge) | - | 옮김(쓰는 곳은 6단계) |
-| 7 | 스타일 | 누르면 캔버스의 그것으로 가는 도구 줄 | `.ch-tool.jump .ch-t` | - | - | 아직(6단계: 캔버스로 가는 도구 줄) |
+| 7 | 스타일 | 누르면 캔버스의 그것으로 가는 도구 줄 | `.ch-tool.jump .ch-t` | ZoomModel.clicked(표시 도구 줄 → 작업대의 글) | - | 옮김(누르기. 포인터를 올릴 때의 밑줄은 Mac 포인터 모양이 없는 프로토타입이라 뺌) |
 | 8 | 스타일 | 이징: 접는 움직임(확대 단계 시안), 멀리서 빠르게 와서 천천히 멎는 이동과 부드러운 멎음(채팅 모션 시안). | `:root` | ChatMotion.glide·soft·growCurve, ChatMetrics.foldCurve | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
 | 9 | 스타일 | 물결과 지나가는 빛의 색. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"]` | MotionTone | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
 | 10 | 스타일 | 요청과 사람이 답한 말: 떠오른다 | `.ch-mv.ch-user,.ch-mv .ch-user, .ch-user.ch-rise` | ChatMotion.rise, TurnView | -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
@@ -187,77 +187,77 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 사용자의 손: 댓글, 화살표, 글, 도형은 모두 한 가지 펜 색이다. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"], .hint 외 3` |  |  | 아직 |
-| 2 | 스타일 | 창: 왼쪽 대화 줄, 오른쪽 작업대 | `.app, .talk, .turn, .turn:hover 외 7` |  |  | 아직 |
-| 3 | 스타일 | 요청에 딸려 간 캔버스의 댓글 | `.att, .att i, .att:focus-visible, .rec 외 9` |  |  | 아직 |
-| 4 | 스타일 | 작업대: 끝없이 넓은 바닥. | `.canvas, .canvas.panning, .canvas[data-tool="comment"],.canvas[data-tool="text"],.canvas[data-tool="shape"],.canvas[data-tool="oval"],.canvas[data-tool="link"], .world 외 3` | - | - | 아직(작업대 6단계) |
-| 5 | 스타일 | 캔버스에 나가는 작은 마크(레일 마크에서 갈라져 나온 것, 사용자 결정 2026-12-01). | `.fly, .fly.out, .fly.glide, .still .glide 외 1` | - | - | 아직(작업대 6단계) |
-| 6 | 스타일 | 턴의 자리: 캔버스에도 대화 줄과 같은 고리가 요청을 연다 | `.fl, .fl i, .fl.cur, .fl.cur i` |  |  | 아직 |
-| 7 | 스타일 | 마크가 올린 것. | `.obj, .tag, .tag > svg, .tag .nm 외 20` |  |  | 아직 |
-| 8 | 스타일 | 코드: 바뀐 줄이 보이는 종이 | `.sheet.code, .row, .row .ln, .row .sg 외 11` |  |  | 아직 |
-| 9 | 스타일 | 터미널: 두 테마 모두 어두운 판 | `.sheet.term, .sheet.term .pr, .sheet.term .ok` |  |  | 아직 |
-| 10 | 스타일 | 웹페이지: 마크가 본 화면 그대로. | `.sheet.web, .web .site, .web .site b, .web .site span:last-child 외 7` |  |  | 아직 |
-| 11 | 스타일 | 마크가 보고 있는 곳 | `.seen, .seen.good, .row.seen` |  |  | 아직 |
-| 12 | 스타일 | 사용자가 더한 것 | `.cm, .cm > i, .cb, .cm.sel .cb 외 15` |  |  | 아직 |
-| 13 | 스타일 | 고정한 것은 캔버스에서 떠올라 화면에 붙는다 | `.tray, .tray > *, .now, .now:hover 외 2` |  |  | 아직 |
-| 14 | 스타일 | 도구 줄. | `.tools, .tools button, .tools button:hover, .tools button:focus-visible 외 11` |  |  | 아직 |
+| 1 | 스타일 | 사용자의 손: 댓글, 화살표, 글, 도형은 모두 한 가지 펜 색이다. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"], .hint 외 3` | Tok.pen·penSoft·grid·term*·lift | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김(.hint는 시안 페이지 안내 글이라 뺌) |
+| 2 | 스타일 | 창: 왼쪽 대화 줄, 오른쪽 작업대 | `.app, .talk, .turn, .turn:hover 외 7` | 창의 대화 칸(Talk, ChatColumn) | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김(작업대 시안 단독 페이지의 틀은 창이 맡음) |
+| 3 | 스타일 | 요청에 딸려 간 캔버스의 댓글 | `.att, .att i, .att:focus-visible, .rec 외 9` | 화면 구성 2(PickPane 최근, MiniHex) | - | 옮김(.att는 그리는 곳이 없어 뺌) |
+| 4 | 스타일 | 작업대: 끝없이 넓은 바닥. | `.canvas, .canvas.panning, .canvas[data-tool="comment"],.canvas[data-tool="text"],.canvas[data-tool="shape"],.canvas[data-tool="oval"],.canvas[data-tool="link"], .world 외 3` | BenchPane, DotGrid, World | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 5 | 스타일 | 캔버스에 나가는 작은 마크(레일 마크에서 갈라져 나온 것, 사용자 결정 2026-12-01). | `.fly, .fly.out, .fly.glide, .still .glide 외 1` | Flyer | -livefilm 0.2~16초 | 옮김 |
+| 6 | 스타일 | 턴의 자리: 캔버스에도 대화 줄과 같은 고리가 요청을 연다 | `.fl, .fl i, .fl.cur, .fl.cur i` | FrameLabel | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 7 | 스타일 | 마크가 올린 것. | `.obj, .tag, .tag > svg, .tag .nm 외 20` | SheetView(이름표, 고정 단추, 내려앉기) | b-work·ask·pin·back-1440 ↔ -bench <장면>·-livefilm 0.2~16초 | 옮김 |
+| 8 | 스타일 | 코드: 바뀐 줄이 보이는 종이 | `.sheet.code, .row, .row .ln, .row .sg 외 11` | CodeSheet | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 9 | 스타일 | 터미널: 두 테마 모두 어두운 판 | `.sheet.term, .sheet.term .pr, .sheet.term .ok` | TermSheet | b-back | 옮김 |
+| 10 | 스타일 | 웹페이지: 마크가 본 화면 그대로. | `.sheet.web, .web .site, .web .site b, .web .site span:last-child 외 7` | WebSheet | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 11 | 스타일 | 마크가 보고 있는 곳 | `.seen, .seen.good, .row.seen` | SeenRing, CodeSheet·NoteView·ShapeView의 seen | -livefilm 0.2~16초 | 옮김 |
+| 12 | 스타일 | 사용자가 더한 것 | `.cm, .cm > i, .cb, .cm.sel .cb 외 15` | CommentView, NoteView, ShapeView, Links, EditField | b-back·-benchcheck | 옮김 |
+| 13 | 스타일 | 고정한 것은 캔버스에서 떠올라 화면에 붙는다 | `.tray, .tray > *, .now, .now:hover 외 2` | BenchPane(고정한 것, 지금으로) | b-pin·b-back | 옮김 |
+| 14 | 스타일 | 도구 줄. | `.tools, .tools button, .tools button:hover, .tools button:focus-visible 외 11` | ToolBar | b-work·ask·pin·back-1440 ↔ -bench <장면>·-benchcheck | 옮김 |
 
 ## 작업대 캔버스: 손과 표시 (`src/canvas_hand.css`)
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 마크의 손: 찬 금속 색과 찬 점. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"]` |  |  | 아직 |
-| 2 | 스타일 | 댓글은 주고받는 말이 한 묶음으로 쌓인다 | `.cs, .cb,.cm.sel .cb, .cm.sel .cs, .re 외 5` |  |  | 아직 |
-| 3 | 스타일 | 마크의 화살표는 점에서 시작한다 | `.ln2.hand,.ah.hand, .ad, .lt2.hand, .row.pointed.hand 외 1` |  |  | 아직 |
-| 4 | 스타일 | 마크가 사람의 글에 남긴 표시 | `.tx.chk, .tx.chk::before` |  |  | 아직 |
-| 5 | 스타일 | 물음: 마크에서 나오는 영역. | `#flyer, .ask, .ask[hidden], .ask.left 외 12` |  |  | 아직 |
-| 6 | 스타일 | 다음 요청에 함께 전해질 것: 기다리는 마크 옆에 줄로 놓인다. | `.home, .ctx, .ctx:empty, .cap 외 19` |  |  | 아직 |
-| 7 | 스타일 | 예시 화면을 조금 낮춰 한 턴에 세 장이 들어가게 한다 | `.web .pg, .wbox, @media (max-width:520px)` |  |  | 아직 |
+| 1 | 스타일 | 마크의 손: 찬 금속 색과 찬 점. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"]` | Tok.hand·handSoft | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 2 | 스타일 | 댓글은 주고받는 말이 한 묶음으로 쌓인다 | `.cs, .cb,.cm.sel .cb, .cm.sel .cs, .re 외 5` | CommentView | b-back·b-pin | 옮김 |
+| 3 | 스타일 | 마크의 화살표는 점에서 시작한다 | `.ln2.hand,.ah.hand, .ad, .lt2.hand, .row.pointed.hand 외 1` | Links(손 색, 점에서 시작), CodeSheet(가리킨 줄) | b-back | 옮김 |
+| 4 | 스타일 | 마크가 사람의 글에 남긴 표시 | `.tx.chk, .tx.chk::before` | NoteView(chk) | -livefilm 0.2~16초 | 옮김 |
+| 5 | 스타일 | 물음: 마크에서 나오는 영역. | `#flyer, .ask, .ask[hidden], .ask.left 외 12` | AskBubble | b-ask·-livefilm 0.2~16초 | 옮김 |
+| 6 | 스타일 | 다음 요청에 함께 전해질 것: 기다리는 마크 옆에 줄로 놓인다. | `.home, .ctx, .ctx:empty, .cap 외 19` | CtxRowView(off), PendingNode, benchPendingTap | b-pin·-benchcheck | 옮김 |
+| 7 | 스타일 | 예시 화면을 조금 낮춰 한 턴에 세 장이 들어가게 한다 | `.web .pg, .wbox, @media (max-width:520px)` | WebSheet | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
 
 ## 작업대 캔버스: 대화 줄 (`src/canvas_chat.css`)
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 대화 줄: 턴은 채팅 공용 부품이 그린다(확대 단계, 도구 카드). | `.app, .talk, .talk .ch-turn, .talk .ch-turn:focus-visible 외 3` |  |  | 아직 |
-| 2 | 스타일 | 선 끝: 전해질 줄, 그 아래에 입력 영역. | `.home, .home::before, .ctx, .ctx::before` |  |  | 아직 |
-| 3 | 스타일 | 일하는 동안에는 받침이 들어가고 선 위 오른쪽 끝에 멈춤만 선다(입력 영역 시안). | `.home .ch-obj i, .home.away .ch-obj i, @media (max-width:640px)` |  |  | 아직 |
+| 1 | 스타일 | 대화 줄: 턴은 채팅 공용 부품이 그린다(확대 단계, 도구 카드). | `.app, .talk, .talk .ch-turn, .talk .ch-turn:focus-visible 외 3` | Talk, ChatColumn | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 2 | 스타일 | 선 끝: 전해질 줄, 그 아래에 입력 영역. | `.home, .home::before, .ctx, .ctx::before` | PendingNode | b-pin | 옮김 |
+| 3 | 스타일 | 일하는 동안에는 받침이 들어가고 선 위 오른쪽 끝에 멈춤만 선다(입력 영역 시안). | `.home .ch-obj i, .home.away .ch-obj i, @media (max-width:640px)` | - | - | 뺌(마크가 둘로 바뀌어 레일 마크가 늘 받침에 있으므로 빈 자리 고리를 그리지 않음) |
 
 ## 작업대 캔버스: 동작 (`src/canvas.js`)
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 코드 | ---- 작업대: 무한 캔버스 ---- 세계 좌표 위에 마크가 올린 것(코드, 웹페이지, 터미널)과 사람이 더한 것(댓글, 화살표, 글, 도형)이 놓인다. | `byId` |  |  | 아직 |
-| 2 | 코드 | 입력 영역: 선 끝의 마크가 묻는 자리(채팅 공용 부품, 입력 영역 시안의 것). | `dock` |  |  | 아직 |
-| 3 | 코드 | 카메라 | `apply` |  |  | 아직 |
-| 4 | 코드 | 한 턴의 자리: 그 턴에 놓인 것을 모두 감싸는 네모. | `frameBox` |  |  | 아직 |
-| 5 | 코드 | 한 자리로 옮겨 간다. | `lookAt` |  |  | 아직 |
-| 6 | 코드 | 새로 올라온 것이 화면 아래로 벗어나면 그만큼 올려 보인다. | `reveal` |  |  | 아직 |
-| 7 | 코드 | 캔버스에 놓이는 것 | `place` |  |  | 아직 |
-| 8 | 코드 | 지운 것은 되돌릴 수 있다. | `remove` |  |  | 아직 |
-| 9 | 코드 | 어떤 것 안에서 한 부분이 놓인 자리(세계 좌표의 차이). | `offsetIn` |  |  | 아직 |
-| 10 | 코드 | 놓을 자리가 이미 있는 것과 겹치면 아래로 비킨다. | `clearSpot` |  |  | 아직 |
-| 11 | 코드 | 마크가 올린 것: 그 턴의 자리에 위에서 아래로 쌓인다. | `sheetOf` |  |  | 아직 |
-| 12 | 코드 | 글이 있는 것(댓글, 글, 도형의 이름). | `wordsOf` |  |  | 아직 |
-| 13 | 코드 | 댓글은 주고받는 말이 한 묶음으로 쌓인다. | `comment` |  |  | 아직 |
-| 14 | 코드 | 마크가 사람의 글에 남기는 표시: 끝낸 일에 금속 색 체크가 붙는다. | `check` |  |  | 아직 |
-| 15 | 코드 | 연결과 가리키기: 화살표는 것과 것을 잇거나, 코드의 한 줄이나 화면의 한 요소를 가리킨다. | `connect` |  |  | 아직 |
-| 16 | 코드 | 고정: 캔버스에서 떠올라 화면의 그 자리에 붙는다. | `togglePin` |  |  | 아직 |
-| 17 | 코드 | 마크가 읽는 구조: 사람이 캔버스에 남긴 표시를 주소와 관계로 푼다. | `addrOf` |  |  | 아직 |
-| 18 | 코드 | 전해질 줄들. | `ctxNode` |  |  | 아직 |
-| 19 | 코드 | 대화 줄 턴은 채팅 공용 부품이 그린다(확대 단계, 도구 카드). | `turnNode` |  |  | 아직 |
-| 20 | 코드 | 마지막 턴은 과정이 펼쳐져 있고 그 앞의 턴은 접혀 있다(확대 단계 시안의 결정). | `levels` |  |  | 아직 |
-| 21 | 코드 | 새로 생기는 줄은 높이로 열린다(채팅의 접기와 같은 움직임). | `unfold` |  |  | 아직 |
-| 22 | 코드 | 턴을 고르면 화면이 그 턴의 자리로 옮겨 간다. | `show` |  |  | 아직 |
-| 23 | 코드 | 날아다니는 마크: 캔버스의 어떤 것에 붙어 있으면 캔버스를 움직여도 따라가고, 화면 밖으로 나가면 캔버스 가장자리에 걸린다. | `at` |  |  | 아직 |
-| 24 | 코드 | how: "fly"는 날아가고, "glide"는 캔버스와 같은 박자로 따라가고, 그 밖에는 바로 옮긴다. | `go` |  |  | 아직 |
-| 25 | 코드 | 갈라져 나오기와 합쳐지기: 작은 마크가 레일 마크 자리에서 커지며 나오고(.35초), 돌아오면 작아지며 스며든다. | `split` | - | - | 아직(작업대 6단계: 갈라져 나가는 작은 마크) |
-| 26 | 코드 | 물음: 마크가 묻는 자리에 가서 멈추고, 물음이 마크에서 나온다. | `ask` |  |  | 아직 |
-| 27 | 코드 | 같은 물음을 선 끝의 받침에서도 묻는다(사용자 결정 2026-11-30: 캔버스에서도, 받침에서도 답한다). | `settle` |  |  | 아직 |
-| 28 | 코드 | 새 턴: 마크가 함께 전해진 것부터 읽고, 본 것과 고친 것을 캔버스에 올리고, 물을 것은 그 자리에서 묻는다. | `run` |  |  | 아직 |
-| 29 | 코드 | 걸음 하나를 대화 줄에 더한다. | `put` |  |  | 아직 |
-| 30 | 코드 | 방금의 턴을 지우고 보내기 전으로 되감는다. | `stop` |  |  | 아직 |
-| 31 | 코드 | 손으로 다루기: 빈 곳을 끌면 캔버스가 움직이고, 것을 끌면 그것이 움직인다. | `TOOLS` |  |  | 아직 |
-| 32 | 코드 | 글자가 아니라 자판의 자리로 본다. | `keys` |  |  | 아직 |
+| 1 | 코드 | ---- 작업대: 무한 캔버스 ---- 세계 좌표 위에 마크가 올린 것(코드, 웹페이지, 터미널)과 사람이 더한 것(댓글, 화살표, 글, 도형)이 놓인다. | `byId` | BenchModel, BenchState, Bench | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 2 | 코드 | 입력 영역: 선 끝의 마크가 묻는 자리(채팅 공용 부품, 입력 영역 시안의 것). | `dock` | Talk의 DockView(재생 중 묻기) | b-ask | 옮김 |
+| 3 | 코드 | 카메라 | `apply` | Bench.camera, DotGrid | -benchcheck | 옮김 |
+| 4 | 코드 | 한 턴의 자리: 그 턴에 놓인 것을 모두 감싸는 네모. | `frameBox` | Bench.frameBox, look, reveal | b-work·ask·pin·back-1440 ↔ -bench <장면>·-livefilm 0.2~16초 | 옮김 |
+| 5 | 코드 | 한 자리로 옮겨 간다. | `lookAt` | Bench.frameBox, look, reveal | b-work·ask·pin·back-1440 ↔ -bench <장면>·-livefilm 0.2~16초 | 옮김 |
+| 6 | 코드 | 새로 올라온 것이 화면 아래로 벗어나면 그만큼 올려 보인다. | `reveal` | Bench.frameBox, look, reveal | b-work·ask·pin·back-1440 ↔ -bench <장면>·-livefilm 0.2~16초 | 옮김 |
+| 7 | 코드 | 캔버스에 놓이는 것 | `place` | BenchState.add, benchRemove, BenchItem.spot·rowRect, Bench.clearSpot, Bench.sheet | b-work·ask·pin·back-1440 ↔ -bench <장면>·-benchcheck | 옮김 |
+| 8 | 코드 | 지운 것은 되돌릴 수 있다. | `remove` | BenchState.add, benchRemove, BenchItem.spot·rowRect, Bench.clearSpot, Bench.sheet | b-work·ask·pin·back-1440 ↔ -bench <장면>·-benchcheck | 옮김 |
+| 9 | 코드 | 어떤 것 안에서 한 부분이 놓인 자리(세계 좌표의 차이). | `offsetIn` | BenchState.add, benchRemove, BenchItem.spot·rowRect, Bench.clearSpot, Bench.sheet | b-work·ask·pin·back-1440 ↔ -bench <장면>·-benchcheck | 옮김 |
+| 10 | 코드 | 놓을 자리가 이미 있는 것과 겹치면 아래로 비킨다. | `clearSpot` | BenchState.add, benchRemove, BenchItem.spot·rowRect, Bench.clearSpot, Bench.sheet | b-work·ask·pin·back-1440 ↔ -bench <장면>·-benchcheck | 옮김 |
+| 11 | 코드 | 마크가 올린 것: 그 턴의 자리에 위에서 아래로 쌓인다. | `sheetOf` | BenchState.add, benchRemove, BenchItem.spot·rowRect, Bench.clearSpot, Bench.sheet | b-work·ask·pin·back-1440 ↔ -bench <장면>·-benchcheck | 옮김 |
+| 12 | 코드 | 글이 있는 것(댓글, 글, 도형의 이름). | `wordsOf` | EditField, benchDouble, benchCommit, CommentView | -benchcheck | 옮김 |
+| 13 | 코드 | 댓글은 주고받는 말이 한 묶음으로 쌓인다. | `comment` | EditField, benchDouble, benchCommit, CommentView | -benchcheck | 옮김 |
+| 14 | 코드 | 마크가 사람의 글에 남기는 표시: 끝낸 일에 금속 색 체크가 붙는다. | `check` | BenchRun 끝의 체크, BenchModel.undo(uncheck) | -livefilm 0.2~16초 | 옮김 |
+| 15 | 코드 | 연결과 가리키기: 화살표는 것과 것을 잇거나, 코드의 한 줄이나 화면의 한 요소를 가리킨다. | `connect` | Links, benchTogglePin, Bench.addr·pending, CtxRowView | -benchcheck | 옮김 |
+| 16 | 코드 | 고정: 캔버스에서 떠올라 화면의 그 자리에 붙는다. | `togglePin` | Links, benchTogglePin, Bench.addr·pending, CtxRowView | -benchcheck | 옮김 |
+| 17 | 코드 | 마크가 읽는 구조: 사람이 캔버스에 남긴 표시를 주소와 관계로 푼다. | `addrOf` | Links, benchTogglePin, Bench.addr·pending, CtxRowView | -benchcheck | 옮김 |
+| 18 | 코드 | 전해질 줄들. | `ctxNode` | Links, benchTogglePin, Bench.addr·pending, CtxRowView | -benchcheck | 옮김 |
+| 19 | 코드 | 대화 줄 턴은 채팅 공용 부품이 그린다(확대 단계, 도구 카드). | `turnNode` | ChatColumn(전해진 줄, 누르면 benchShow) | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 20 | 코드 | 마지막 턴은 과정이 펼쳐져 있고 그 앞의 턴은 접혀 있다(확대 단계 시안의 결정). | `levels` | 마지막 턴 펼침(startLive의 pins), ChatMotion | -livefilm 0.2~16초 | 옮김 |
+| 21 | 코드 | 새로 생기는 줄은 높이로 열린다(채팅의 접기와 같은 움직임). | `unfold` | 마지막 턴 펼침(startLive의 pins), ChatMotion | -livefilm 0.2~16초 | 옮김 |
+| 22 | 코드 | 턴을 고르면 화면이 그 턴의 자리로 옮겨 간다. | `show` | benchShow, 고른 턴의 고리 | b-back | 옮김 |
+| 23 | 코드 | 날아다니는 마크: 캔버스의 어떤 것에 붙어 있으면 캔버스를 움직여도 따라가고, 화면 밖으로 나가면 캔버스 가장자리에 걸린다. | `at` | Flyer.spot·position(fly .72초, 따라가기, 가장자리), 나오고 스며들기(.35초) | -livefilm 0.2~16초 | 옮김 |
+| 24 | 코드 | how: "fly"는 날아가고, "glide"는 캔버스와 같은 박자로 따라가고, 그 밖에는 바로 옮긴다. | `go` | Flyer.spot·position(fly .72초, 따라가기, 가장자리), 나오고 스며들기(.35초) | -livefilm 0.2~16초 | 옮김 |
+| 25 | 코드 | 갈라져 나오기와 합쳐지기: 작은 마크가 레일 마크 자리에서 커지며 나오고(.35초), 돌아오면 작아지며 스며든다. | `split` | Flyer.spot·position(fly .72초, 따라가기, 가장자리), 나오고 스며들기(.35초) | -livefilm 0.2~16초 | 옮김 |
+| 26 | 코드 | 물음: 마크가 묻는 자리에 가서 멈추고, 물음이 마크에서 나온다. | `ask` | AskBubble, answerLive(fromCanvas), 받침의 물음 거두기 | b-ask·-livefilm 0.2~16초 | 옮김 |
+| 27 | 코드 | 같은 물음을 선 끝의 받침에서도 묻는다(사용자 결정 2026-11-30: 캔버스에서도, 받침에서도 답한다). | `settle` | AskBubble, answerLive(fromCanvas), 받침의 물음 거두기 | b-ask·-livefilm 0.2~16초 | 옮김 |
+| 28 | 코드 | 새 턴: 마크가 함께 전해진 것부터 읽고, 본 것과 고친 것을 캔버스에 올리고, 물을 것은 그 자리에서 묻는다. | `run` | BenchRun.apply, LiveScript | -livefilm 0.2~16초 | 옮김 |
+| 29 | 코드 | 걸음 하나를 대화 줄에 더한다. | `put` | BenchRun.apply, LiveScript | -livefilm 0.2~16초 | 옮김 |
+| 30 | 코드 | 방금의 턴을 지우고 보내기 전으로 되감는다. | `stop` | startLive(seed부터 다시 밟음) | -livefilm 0.2~16초 | 옮김 |
+| 31 | 코드 | 손으로 다루기: 빈 곳을 끌면 캔버스가 움직이고, 것을 끌면 그것이 움직인다. | `TOOLS` | ToolBar, BenchInput(benchDown·Moved·Up, benchKey: 자판 자리와 한글 자모) | -benchcheck | 옮김 |
+| 32 | 코드 | 글자가 아니라 자판의 자리로 본다. | `keys` | ToolBar, BenchInput(benchDown·Moved·Up, benchKey: 자판 자리와 한글 자모) | -benchcheck | 옮김 |
 
 ## 칸반 (`src/board.css`)
 
@@ -330,7 +330,7 @@
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
 | 1 | 스타일 | 몸통: 대화 줄과 작업대 | `.body, .talk, .scroll` | Talk | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
-| 2 | 스타일 | 접힌 대화 줄의 노드(.hexn)와 새 탭 목록의 최근 항목(.prow.rec)이 함께 쓰는 규칙 | `.rec, .rec b, .rec small, .rec code 외 6` |  |  | 아직 |
+| 2 | 스타일 | 접힌 대화 줄의 노드(.hexn)와 새 탭 목록의 최근 항목(.prow.rec)이 함께 쓰는 규칙 | `.rec, .rec b, .rec small, .rec code 외 6` | PickPane(최근), MiniHex | t-pick·b-work-mini | 옮김 |
 | 3 | 스타일 | 입력 영역의 자리: 대화 줄의 좌우 여백과 같다. | `.askw, .askw .ch-obj i, .ch-obj .slot, .askw.tight .ch-long 외 1` | Talk(받침 자리·레일 마크 칸, tight이면 captionRest 비움) | t-1180-chat ↔ -width 1180 | 옮김(.ch-obj i 빈 자리 고리는 마크가 늘 받침에 있게 바뀌어 그리는 곳이 없어 뺌) |
 | 4 | 스타일 | 웹페이지 판: 사용자의 앱 화면(예시) | `.web, .wnav, .wnav b, .wmain 외 4` | WebPage | t-browser | 옮김 |
 | 5 | 스타일 | 코드: 줄 번호 두 칸(전, 후), 표시 한 칸, 글. | `.dl, .dl.one, .dl > span, .dl .no 외 12` | DiffBox, FilesPane 줄 | t-changes·t-files | 옮김(.dl.one 한 칸 꼴은 fileNode가 부르는 곳이 없어 뺌) |
@@ -340,13 +340,13 @@
 | 9 | 스타일 | 변경: 바뀐 파일의 목록, 고른 파일의 바뀐 줄, 아래에 커밋 | `.chg, .clist, .clist h5, .cf 외 14` | ChangesPane | t-changes | 옮김(.dhead는 그리는 곳이 없어 뺌) |
 | 10 | 스타일 | 터미널 | `.term, .term div, .term .pr, .term .pr i 외 2` | TermPane | t-term | 옮김 |
 | 11 | 스타일 | 사이드 채팅: 본 작업을 멈추지 않고 묻는 곳 | `.sc, .scm, .scm .u, .scm .a 외 3` | SideChatPane | t-chat | 옮김 |
-| 12 | 스타일 | 날아간 마크의 자리 | `.flyer, .flyer::after` |  |  | 아직 |
-| 13 | 스타일 | 작업대 넓게: 대화 줄이 선과 노드만 남기고 접힌다 | `.mini, .mini .line, .mini .line::before, .mini .nd 외 4` |  |  | 아직 |
+| 12 | 스타일 | 날아간 마크의 자리 | `.flyer, .flyer::after` | Flyer(그림자) | -livefilm 0.2~16초 | 옮김 |
+| 13 | 스타일 | 작업대 넓게: 대화 줄이 선과 노드만 남기고 접힌다 | `.mini, .mini .line, .mini .line::before, .mini .nd 외 4` | MiniRail | b-work-mini ↔ -rail mini | 옮김 |
 | 14 | 스타일 | 새 탭: 열 수 있는 것의 목록 | `.pickp, .picklist, .pfind, .pfind svg 외 10` | PickPane | t-pick | 옮김 |
-| 15 | 스타일 | 작업대: 끝없는 캔버스. | `.cv-canvas` |  |  | 아직 |
+| 15 | 스타일 | 작업대: 끝없는 캔버스. | `.cv-canvas` | BenchPane | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
 | 16 | 스타일 | 대화 줄에 놓이는 것: 요청과 함께 전해진 줄, 그리고 기다리는 마크 위의 전해질 줄 | `.scroll .cv-cxs, .scroll .cv-ctx, .scroll .ch-turn, .scroll .cv-ctx::before 외 1` | CtxRowView, PendingNode, TurnBox.under | t-none 맨 위(전해진 줄)·t-chat(전해질 줄) | 옮김 |
 | 17 | 스타일 | 칸반을 합친 화면 구성: 전환 중의 판은 창 위에 겹쳐 놓이고 대화와 사이드바 뒤에 있다. | `.kb-morph, .sbtn.go, .sbtn.go:hover, .zoom span.go 외 3` |  |  | 아직 |
-| 18 | 스타일 | 답을 기다림 장면의 캔버스 물음: 그림이므로 나타나는 움직임 없이 끝 모습으로 둔다 | `.flyer .cv-ask` |  |  | 아직 |
+| 18 | 스타일 | 답을 기다림 장면의 캔버스 물음: 그림이므로 나타나는 움직임 없이 끝 모습으로 둔다 | `.flyer .cv-ask` | AskBubble | b-ask | 옮김 |
 | 19 | 코드 | 코드의 글자에 옅은 색을 입힌다: 예약어, 문자열, 주석. | `paint` | Paint.code, CodeText | t-files·t-changes | 옮김 |
 | 20 | 코드 | 바뀐 줄: [표시, 전 줄 번호, 후 줄 번호, 글, 낱말 단위로 바뀐 부분] | `diffNode` | DiffBox | t-changes | 옮김 |
 | 21 | 코드 | 오른쪽 칸에 열어 둔 탭: [종류, 이름, 그림, 이름의 모양] | `TABS` | TitleBar.tabs | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
@@ -358,17 +358,17 @@
 | 27 | 코드 | 들어가기: 그 카드의 자리에서 대화가 커져 나오고, 판은 왼쪽 사이드바의 폭으로 접히며 사이드바가 된다 | `enter` |  |  | 아직 |
 | 28 | 코드 | 나오기: 대화가 그 티켓이 지금 있는 칸의 카드로 줄어들고, 사이드바가 넓어지며 판이 된다 | `leave` |  |  | 아직 |
 | 29 | 코드 | 확대 단계를 바꾼다. | `zoomTo` | TitleBar.zoomControl → ZoomModel.step | - | 옮김 |
-| 30 | 코드 | 접힌 대화 줄의 노드: 예시 대화에서 센다. | `nodes` |  |  | 아직 |
+| 30 | 코드 | 접힌 대화 줄의 노드: 예시 대화에서 센다. | `nodes` | MiniRail.nodes | b-work-mini | 옮김 |
 | 31 | 코드 | 오른쪽 칸 | `bar` | PaneBar(탭마다) | t-pick·browser·files·changes·term·chat ↔ -right <탭> | 옮김 |
 
 ## 화면 구성: 작업대 칸 (`src/layout_bench.js`)
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 코드 | 캔버스의 표시가 주소로 풀린 줄들. | `ctxRows` |  |  | 아직 |
-| 2 | 코드 | 다음 요청에 함께 전해질 것: 기다리는 마크 바로 위에 줄로 놓인다. | `ctxNode` |  |  | 아직 |
-| 3 | 코드 | 오른쪽 칸에 놓을 캔버스. | `benchPane` |  |  | 아직 |
-| 4 | 코드 | 칸의 크기에 맞춰 보는 턴의 자리로 카메라를 옮긴다. | `benchFit` |  |  | 아직 |
+| 1 | 코드 | 캔버스의 표시가 주소로 풀린 줄들. | `ctxRows` | CtxRowView, PendingNode | b-pin | 옮김 |
+| 2 | 코드 | 다음 요청에 함께 전해질 것: 기다리는 마크 바로 위에 줄로 놓인다. | `ctxNode` | CtxRowView, PendingNode | b-pin | 옮김 |
+| 3 | 코드 | 오른쪽 칸에 놓을 캔버스. | `benchPane` | BenchPane, Bench.look(.85~1) | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
+| 4 | 코드 | 칸의 크기에 맞춰 보는 턴의 자리로 카메라를 옮긴다. | `benchFit` | BenchPane, Bench.look(.85~1) | b-work·ask·pin·back-1440 ↔ -bench <장면> | 옮김 |
 
 ## 예시 대화와 티켓 (`src/scenario.js`)
 

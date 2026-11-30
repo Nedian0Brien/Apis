@@ -64,6 +64,14 @@ final class ZoomModel {
     var rightShown = true
     var rightTab = "bench"
     var groupByState = false
+    /// 대화 줄을 접어 작업대를 넓게 쓴다
+    var railMini = false
+    /// 작업대(무한 캔버스)
+    let bench = BenchModel()
+    /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
+    var liveAnswerFromCanvas = false
+    /// 확인용으로 고정한 받침(`-bench work`)
+    var dockPin: DockState?
 
     let tickets = SampleData.tickets
     @ObservationIgnored private var pinchBase: Double?
@@ -99,7 +107,31 @@ final class ZoomModel {
             if right == "none" { rightShown = false } else { rightTab = right }
         }
         if defaults.string(forKey: "group") == "state" { groupByState = true }
+        if defaults.string(forKey: "rail") == "mini" { railMini = true }
         if defaults.string(forKey: "sidebar") == "off" { sidebarShown = false }
+        // 실행 인자 `-bench work|ask|pin|back`: 작업대를 시안 화면 구성의 장면(일하는 중, 답을 기다림, 고정한 것, 이전 턴)으로 연다.
+        // 일하는 중과 답을 기다림은 새 턴 재생을 그 시각(8.5초, 13초)에 멈춘 모습이다. 일하는 중에는 사람이 받침을 꺼내 덧붙일 말 하나를 쌓아 둔 모습이다.
+        if let scene = defaults.string(forKey: "bench") {
+            rightTab = "bench"
+            switch scene {
+            case "work", "ask":
+                liveStart = 0; liveTicket = ticketID
+                frozenTime = Date(timeIntervalSinceReferenceDate: scene == "work" ? 8.5 : 13.0)
+                pins = first.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
+                if scene == "work" {
+                    var d = DockState(); d.working = true; d.trayShown = true; d.question = "덧붙일 말이 있나요?"; d.soft = true
+                    d.queue = [.init(id: 1, text: "단추 옆 안내 문구도 같은 말로 맞춰 줘.", born: -100)]
+                    dockPin = d
+                }
+            case "pin":
+                // 작업대 시안의 #pin: 둘째 턴까지 있을 때 보고 있던 턴(둘째)의 첫 종이(server/summary.py)를 고정했다
+                bench.edit { s in if let id = s.order.first(where: { s.items[$0]?.turn == 1 && s.items[$0]?.made == "mark" }) { s.items[id]?.pinned = true } }
+            case "back":
+                bench.shownOverride = 0; bench.shownAt = 1e9
+                bench.camMove = nil
+            default: break
+            }
+        }
         goal = zoom
         level = zoom.rounded()
         resetFolding()
@@ -139,7 +171,9 @@ final class ZoomModel {
 
     /// 화면을 그릴 시각. 움직이지 않을 때는 먼 미래를 주어 모든 값이 끝난 자리에 있게 한다.
     /// 멈춘 `TimelineView`가 건네는 시각은 움직임이 끝나기 직전의 것일 수 있다.
-    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying || dockBusy ? date : .distantFuture) }
+    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying || dockBusy || benchBusy ? date : .distantFuture) }
+    /// 작업대에 움직임(카메라가 미끄러짐, 끌기)이 남아 있는지
+    var benchBusy: Bool { bench.busyUntil > 0 }
 
     // MARK: 새 턴 재생
 
@@ -166,6 +200,10 @@ final class ZoomModel {
         liveStart = start ?? clock.timeIntervalSinceReferenceDate
         liveTicket = ticketID
         liveAnswer = nil
+        liveAnswerFromCanvas = false
+        bench.shownOverride = nil
+        bench.camMove = nil
+        bench.uncheck = false
         sent[ticketID] = nil
         // 받침에서 하던 일은 거둔다(재생은 받침을 시각표대로 쓴다)
         dockRun += 1
@@ -189,11 +227,12 @@ final class ZoomModel {
     }
 
     /// 재생 중 받침에서 물음에 답한다: 받침이 싣고 감기고, 고른 갈래로 이어진다.
-    func answerLive(choice: Int, label: String) {
+    func answerLive(choice: Int, label: String, fromCanvas: Bool = false) {
         guard let start = liveStart else { return }
         let tau = clock.timeIntervalSinceReferenceDate - start
         guard tau >= LiveScript.askAt, tau < LiveScript.autoAnswerAt, liveAnswer == nil else { return }
         liveAnswer = (tau, choice, label)
+        liveAnswerFromCanvas = fromCanvas
         playLive()
     }
 
@@ -224,8 +263,9 @@ final class ZoomModel {
 
     /// 그 시각의 받침: 재생 중이면 시각표의 받침, 아니면 사람이 다루는 받침.
     func dockState(at now: Date) -> DockState {
+        if let dockPin { return dockPin }
         if let script = liveScript, let start = liveStart, let tau = tau(now), tau < script.endAt {
-            return script.dock(start: start, tau: tau, answeredInDock: liveAnswer != nil)
+            return script.dock(start: start, tau: tau, answeredInDock: liveAnswer != nil && !liveAnswerFromCanvas)
         }
         return dock
     }
@@ -266,10 +306,13 @@ final class ZoomModel {
     var now: Double { clock.timeIntervalSinceReferenceDate }
 
     /// 다음 요청에 함께 전해질 것: 오른쪽 칸의 탭에서 짚은 것(작업대는 고정한 판, 6단계).
-    var pendingLines: [CtxLine] { rightShown ? PanePicks.lines[rightTab] ?? [] : [] }
+    func pendingLines(_ size: CGSize, at now: Date) -> [CtxLine] {
+        guard rightShown else { return [] }
+        return rightTab == "bench" ? benchPending(size, at: now) : PanePicks.lines[rightTab] ?? []
+    }
 
     /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
-    func metrics(_ size: CGSize) -> WindowMetrics { WindowMetrics(size: size, sidebar: sidebarShown, right: rightShown) }
+    func metrics(_ size: CGSize) -> WindowMetrics { WindowMetrics(size: size, sidebar: sidebarShown, right: rightShown, mini: railMini) }
 
     /// 사이드바의 티켓: 지금 보는 티켓은 받침의 상태(묻는 중, 일하는 중, 쉬는 중)와 그 장면의 한 줄을 따른다.
     var ticketRows: [TicketRow] {
@@ -319,7 +362,7 @@ final class ZoomModel {
         return ChatLayout.make(
             turns: turns, folds: turns.map { fold(of: $0, at: now) },
             width: metrics(size).columnWidth, full: fullCards, expanded: turns.map { expanded($0) },
-            motion: motion(at: now), tight: metrics(size).tight, pending: pendingLines
+            motion: motion(at: now), tight: metrics(size).tight, pending: pendingLines(size, at: now)
         )
     }
 
@@ -395,7 +438,36 @@ final class ZoomModel {
         switch target(at: point, in: size) {
         case .work(let id), .bracket(let id): toggle(turn: id, in: size)
         case .more(let id): toggleCard(id, at: point, in: size)
-        case nil: break
+        case nil:
+            // 대화 줄 끝의 전해질 줄(작업대에서 짚은 것)
+            let layout = layout(in: size, at: clock)
+            if !layout.pending.isEmpty, let lp = listPoint(point, in: size, layout: layout), rightTab == "bench" {
+                let top = layout.pendingTop + 4 + 4 + 18.4 + 3
+                let i = Int(floor((lp.y - top) / 27))
+                if lp.y >= top, i < layout.pending.count, lp.x >= ChatMetrics.rail {
+                    benchPendingTap(i, onIcon: lp.x < ChatMetrics.rail + 22, size: size)
+                    return
+                }
+            }
+            // 마크가 사람의 글에 체크한 흔적(표시 도구 줄)을 누르면 작업대의 그 글로 간다(.ch-tool.jump)
+            if let pane = benchRect(size), let lp = listPoint(point, in: size, layout: layout),
+               let box = layout.turns.first(where: { lp.y >= $0.top && lp.y < $0.top + $0.height }), box.open > 0.99 {
+                for row in box.rows {
+                    guard case .run(let run) = row.content else { continue }
+                    for card in run.cards where card.step.key == "check" {
+                        let top = box.top + box.processTop + row.top + card.top + ChatMetrics.toolTop
+                        if lp.y >= top, lp.y < top + card.cardHeight {
+                            let s = bench.state(run: benchRun, now: now, size: pane.size)
+                            if let note = s.checkNote, let it = s.items[note] { benchShow(it.turn, size: pane.size); bench.selected = note }
+                            return
+                        }
+                    }
+                }
+            }
+            // 턴을 누르면 작업대가 그 턴의 자리로 옮겨 간다(작업대 시안의 show)
+            if let pane = benchRect(size), let t = turn(at: point, in: size), let i = turns(at: clock).firstIndex(where: { $0.id == t.id }) {
+                benchShow(i, size: pane.size)
+            }
         }
     }
 
