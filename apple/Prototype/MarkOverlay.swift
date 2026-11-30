@@ -1,0 +1,372 @@
+import SwiftUI
+
+/// 마크를 누르면: 큰 마크가 레일 마크 자리에서 커지며 나오고 뒤쪽만 흐려지며, 여섯 면이 역할을 하나씩 맡는다.
+/// 기준: design `chat-input.html`의 .over, .haze, .stage, .big, .role, ROLES, heat, slider, toggle, options, place, aim.
+/// 면에 포인터를 올리면 그 면이 빛나고 가운데 셀이 그쪽으로 다가가며, 고를 것이 면의 바깥쪽으로 펼쳐진다.
+struct MarkRole: Identifiable {
+    enum Kind { case list, slider, toggle, scroll }
+    let face: Int
+    let key: String
+    let name: String
+    let icon: String
+    let pick: Bool
+    var kind: Kind = .list
+    var hint = ""
+    let items: [(String, String)]
+    var id: String { key }
+
+    /// 여섯 면의 역할. face는 면의 번호(0 오른쪽 위에서 시계 방향).
+    static let all: [MarkRole] = [
+        MarkRole(face: 5, key: "model", name: "모델", icon: "cube", pick: true, items: [("Fable 5.2", ""), ("Opus 5.5", ""), ("Sonnet 5.5", ""), ("Haiku 5.5", "")]),
+        MarkRole(face: 0, key: "effort", name: "생각 깊이", icon: "gauge", pick: true, kind: .slider, items: [("낮음", ""), ("보통", ""), ("높음", ""), ("아주 높음", ""), ("최대", "")]),
+        MarkRole(face: 1, key: "speed", name: "속도", icon: "bolt", pick: true, kind: .toggle, items: [("표준", ""), ("빠름", "")]),
+        MarkRole(face: 2, key: "perm", name: "권한", icon: "shield", pick: true, items: [("매번 묻기", ""), ("고칠 때 묻지 않음", ""), ("계획만", ""), ("묻지 않음", "")]),
+        MarkRole(face: 3, key: "cmd", name: "명령", icon: "slash", pick: false, kind: .scroll, hint: "고르기", items: [("/review", "바뀐 코드를 검토"), ("/test", "테스트 실행"), ("/commit", "커밋 만들기"), ("/compact", "대화 줄이기"), ("/plan", "계획부터 세우기"), ("/explain", "코드 설명"), ("/fix", "실패한 검사 고치기"), ("/docs", "문서 맞추기"), ("/clear", "대화 비우기")]),
+        MarkRole(face: 4, key: "provider", name: "모델 프로바이더", icon: "terminal", pick: true, items: [("Claude Code", ""), ("Codex", ""), ("OpenCode", "")]),
+    ]
+    /// 프로바이더마다 고를 수 있는 모델(예시)
+    static let models: [String: [String]] = ["Claude Code": ["Fable 5.2", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"], "Codex": ["기본 모델"], "OpenCode": ["기본 모델"]]
+
+    static let icons: [String: String] = [
+        "cube": "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
+        "gauge": "M4.5 17.5a8.5 8.5 0 1 1 15 0M12 14l3.8-5",
+        "bolt": "M13 3L5.5 13.5H11L10 21l8.5-10.5H13z",
+        "shield": "M12 3.5l7 2.5v5.5c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V6zM9 11.8l2.2 2.2 3.8-4",
+        "slash": "M15.5 4L8.5 20",
+        "terminal": "M5 7.5l5 4.5l-5 4.5M12.5 17h7",
+        "ok": "M5 12.5l4.5 4.5L19 7.5",
+    ]
+
+    /// 면의 바깥 방향(시안의 cx, cy)
+    var out: CGSize { let a = (-60 + 60 * Double(face)) * Double.pi / 180; return CGSize(width: cos(a), height: sin(a)) }
+}
+
+struct MarkOverlay: View {
+    let model: ZoomModel
+    let size: CGSize
+    /// 레일 마크의 가운데(창 좌표)
+    let origin: CGPoint
+    @State private var hot: Int?
+    @State private var shown = ApisPrototypeApp.offscreen
+
+    init(model: ZoomModel, size: CGSize, origin: CGPoint) {
+        self.model = model; self.size = size; self.origin = origin
+        // 화면 밖에서 찍을 때는 열린 모습(처음 고를 면이 빛나는 채)으로 그린다
+        if ApisPrototypeApp.offscreen, let key = model.overlayKey { _hot = State(initialValue: MarkRole.all.first { $0.key == key }?.face) }
+    }
+    @Environment(\.colorScheme) private var scheme
+
+    private let d = 220.0
+
+    var body: some View {
+        let k = min(1, (size.height - 24) / 580, (size.width - 24) / 594)
+        let reach = d * 154 / 452 + 20
+        // 큰 마크의 가운데는 레일 마크의 가운데다. 면 둘레의 글이 화면 밖으로 나갈 때만 비켜난다
+        let side = (reach + 190) * k, up = (reach + 150) * k, down = (reach + 215) * k
+        let cx = max(12 + side, min(size.width - 12 - side, origin.x))
+        let cy = max(12 + up, min(size.height - 12 - down, origin.y))
+        let open = model.overlayOpen && shown
+
+        ZStack(alignment: .topLeading) {
+            // 바깥을 누르면 닫는다
+            Color.black.opacity(0.001).onTapGesture { close() }
+
+            ZStack {
+                // 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다(800 원, 가운데 66%까지 짙고 가장자리는 풀린다)
+                Circle().fill(.ultraThinMaterial)
+                    .overlay(Circle().fill(Tok.panel.color(scheme).opacity(0.5)))
+                    .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 400).scaleEffect(1))
+                    .frame(width: 800, height: 800)
+                    .scaleEffect(open ? 1 : 0.25)
+                    .opacity(open ? 1 : 0)
+                    .animation(open ? .timingCurve(0.22, 1, 0.36, 1, duration: 0.46) : .timingCurve(0.4, 0, 0.6, 1, duration: 0.3), value: open)
+                    .allowsHitTesting(false)
+
+                // 큰 마크: 레일 마크의 자리와 크기에서 출발한다
+                bigMark
+                    .frame(width: d, height: d)
+                    .scaleEffect(open ? 1 : ChatMetrics.mark / d)
+                    .offset(x: open ? 0 : (origin.x - cx) / k, y: open ? 0 : (origin.y - cy) / k)
+                    .animation(open ? .timingCurve(0.22, 1, 0.36, 1, duration: 0.46) : .timingCurve(0.4, 0, 0.6, 1, duration: 0.3), value: open)
+
+                ForEach(Array(MarkRole.all.enumerated()), id: \.element.id) { order, role in
+                    roleView(role, order: order, open: open)
+                        .offset(x: reach * role.out.width, y: reach * role.out.height)
+                }
+            }
+            .frame(width: 0, height: 0)
+            .scaleEffect(k)
+            .position(x: cx, y: cy)
+        }
+        .frame(width: size.width, height: size.height)
+        .onAppear {
+            guard !ApisPrototypeApp.offscreen else { return }
+            shown = false
+            DispatchQueue.main.async { shown = true; if let key = model.overlayKey { hot = MarkRole.all.first { $0.key == key }?.face } }
+        }
+        .onExitCommand { close() }
+    }
+
+    private func close() {
+        hot = nil
+        shown = false
+        model.overlayKey = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { model.overlayOpen = false }
+    }
+
+    // MARK: 큰 마크와 면
+
+    private var bigMark: some View {
+        ZStack {
+            CreatureView(mood: .awake, seed: 11, back: ThemeColor(light: .clear, dark: .clear), hotFace: hot,
+                         gaze: hot.map { h in let o = MarkRole.all.first { $0.face == h }!.out; return CGSize(width: o.width * 28, height: o.height * 28) })
+            // 면을 누르는 자리(면의 사각형)와 가운데(닫기)
+            Canvas { _, _ in }.allowsHitTesting(false)
+            ForEach(MarkRole.all) { role in
+                FaceShape(face: role.face)
+                    .fill(Color.black.opacity(0.001))
+                    .onHover { if $0 { hot = role.face } }
+                    .onTapGesture { hot = role.face }
+                    .accessibilityLabel(role.name).accessibilityAddTraits(.isButton)
+            }
+            FaceShape(face: -1).fill(Color.black.opacity(0.001)).onTapGesture { close() }
+                .accessibilityLabel("닫기").accessibilityAddTraits(.isButton)
+        }
+    }
+
+    // MARK: 역할
+
+    @ViewBuilder
+    private func roleView(_ role: MarkRole, order: Int, open: Bool) -> some View {
+        let isHot = hot == role.face
+        let right = role.out.width > 0
+        let upward = role.out.height < -0.5, downward = role.out.height > 0.5
+        let anchor: Alignment = upward ? (right ? .bottomLeading : .bottomTrailing) : downward ? (right ? .topLeading : .topTrailing) : (right ? .leading : .trailing)
+        VStack(alignment: right ? .leading : .trailing, spacing: 2) {
+            if upward { body(role, hot: isHot, right: right); title(role, hot: isHot, right: right) }
+            else { title(role, hot: isHot, right: right); body(role, hot: isHot, right: right) }
+        }
+        .fixedSize()
+        .frame(width: 0, height: 0, alignment: anchor.opposite)
+        .opacity(open ? (hot != nil && !isHot ? 0.36 : 1) : 0)
+        .animation(open ? .easeOut(duration: 0.28).delay(0.2 + Double(order) * 0.034) : .easeOut(duration: 0.16), value: open)
+        .animation(.easeOut(duration: 0.18), value: hot)
+        .onHover { if $0 { hot = role.face } }
+    }
+
+    private func title(_ role: MarkRole, hot: Bool, right: Bool) -> some View {
+        HStack(spacing: 6) {
+            if right { roleIcon(role) }
+            Text(role.name).font(.system(size: 12.5))
+            if !right { roleIcon(role) }
+        }
+        .foregroundStyle(hot ? Tok.accentText : Tok.muted)
+        .frame(height: 18)
+        .padding(.horizontal, 10)
+    }
+
+    private func roleIcon(_ role: MarkRole) -> some View {
+        SVGIcon(d: MarkRole.icons[role.icon] ?? "").frame(width: 13, height: 13)
+    }
+
+    @ViewBuilder
+    private func body(_ role: MarkRole, hot: Bool, right: Bool) -> some View {
+        if !hot {
+            HStack(spacing: 8) {
+                Text(role.pick ? model.setting(role.key) : role.hint)
+                if role.key == "effort" { Pips(role: role, value: model.setting("effort")) }
+            }
+            .font(.system(size: 16.5, weight: .semibold)).tracking(-0.165)
+            .foregroundStyle(Tok.fg)
+            .frame(height: 26).padding(.horizontal, 10).padding(.vertical, 1)
+            .contentShape(Rectangle())
+            .onTapGesture { self.hot = role.face }
+        } else {
+            switch role.kind {
+            case .slider: EffortSlider(model: model, role: role)
+            case .toggle: SpeedToggle(model: model, role: role)
+            default: OptionList(model: model, role: role, right: right, close: close)
+            }
+        }
+    }
+}
+
+private extension Alignment {
+    /// 역할 글을 면 바깥쪽 점에 거는 자리: 위로 가는 면은 아래쪽을, 왼쪽 면은 오른쪽을 그 점에 둔다.
+    var opposite: Alignment {
+        switch self {
+        case .bottomLeading: .bottomLeading
+        case .bottomTrailing: .bottomTrailing
+        case .topLeading: .topLeading
+        case .topTrailing: .topTrailing
+        case .leading: .leading
+        default: .trailing
+        }
+    }
+}
+
+/// 마크의 면 하나(-1이면 가운데 70 육각형): 452 상자(30~482)를 그 크기로 줄인다.
+struct FaceShape: Shape {
+    let face: Int
+    func path(in rect: CGRect) -> Path {
+        let k = min(rect.width, rect.height) / 452
+        func map(_ p: CGPoint) -> CGPoint { CGPoint(x: rect.minX + (p.x - 30) * k, y: rect.minY + (p.y - 30) * k) }
+        var p = Path()
+        if face < 0 {
+            p.addLines((0..<6).map { map(MarkRenderer.vertex(70, $0)) })
+        } else {
+            let j = (face + 1) % 6
+            p.addLines([MarkRenderer.vertex(178, face), MarkRenderer.vertex(178, j), MarkRenderer.vertex(104, j), MarkRenderer.vertex(104, face)].map(map))
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// 생각 깊이의 단계(막대 다섯, 높이 5부터 2씩)
+struct Pips: View {
+    let role: MarkRole
+    let value: String
+    var body: some View {
+        let level = role.items.firstIndex { $0.0 == value } ?? 0
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(role.items.indices, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(i <= level ? AnyShapeStyle(.foreground) : AnyShapeStyle(Tok.bracket.opacity(0.45)))
+                    .frame(width: 3, height: 5 + Double(i) * 2)
+            }
+        }
+    }
+}
+
+/// 고를 것의 목록(모델, 권한, 프로바이더는 하나를 골라 둔다, 명령은 고르면 채우는 자리에 들어간다). 들어올 때 면의 바깥쪽에서 26ms씩 차례로.
+struct OptionList: View {
+    let model: ZoomModel
+    let role: MarkRole
+    let right: Bool
+    let close: () -> Void
+    @State private var appeared = ApisPrototypeApp.offscreen
+
+    var body: some View {
+        let items: [(String, String)] = role.key == "model" ? (MarkRole.models[model.setting("provider")] ?? []).map { ($0, "") } : role.items
+        let list = VStack(alignment: right ? .leading : .trailing, spacing: 1) {
+            ForEach(Array(items.enumerated()), id: \.offset) { j, item in
+                let on = role.pick && model.setting(role.key) == item.0
+                Button {
+                    if role.pick { model.choose(role.key, item.0) }
+                    else { model.useCommand(item.0); close() }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 9) {
+                        if !right && role.pick { tick(on) }
+                        if role.key == "cmd" { Text(item.0).font(.system(size: 14, design: .monospaced)) }
+                        else { Text(item.0).font(.system(size: 15.5, weight: on ? .semibold : .regular)) }
+                        if !item.1.isEmpty { Text(item.1).font(.system(size: 12.5)).foregroundStyle(Tok.muted) }
+                        if right && role.pick { tick(on) }
+                    }
+                    .foregroundStyle(on ? Tok.fg : Tok.sub)
+                    .padding(.horizontal, 10).padding(.vertical, 3)
+                    .frame(height: 30)
+                    .contentShape(RoundedRectangle(cornerRadius: 9))
+                }
+                .buttonStyle(HoverRowStyle())
+                .opacity(appeared ? 1 : 0)
+                .offset(x: appeared ? 0 : -10 * role.out.width, y: appeared ? 0 : -10 * role.out.height)
+                .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.26).delay(Double(min(j, 6)) * 0.026), value: appeared)
+            }
+        }
+        Group {
+            if role.kind == .scroll {
+                // 길어질 수 있는 목록은 정해진 높이 안에서 스크롤된다(가운데 높이의 면은 128, 아래쪽 끝이 풀린다)
+                ScrollView(.vertical) { list.padding(.bottom, 14) }
+                    .frame(height: abs(role.out.height) < 0.5 ? 128 : 176)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            } else { list }
+        }
+        .onAppear { appeared = true }
+    }
+
+    private func tick(_ on: Bool) -> some View {
+        SVGIcon(d: MarkRole.icons["ok"]!).frame(width: 14, height: 14).foregroundStyle(Tok.accentText).opacity(on ? 1 : 0)
+    }
+}
+
+/// 목록 한 줄: 포인터를 올리면 옅은 바탕.
+struct HoverRowStyle: ButtonStyle {
+    @State private var over = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Tok.hover.opacity(over ? 1 : 0), in: RoundedRectangle(cornerRadius: 9))
+            .onHover { over = $0 }
+    }
+}
+
+/// 생각 깊이: 슬라이더(184 폭, 막대 4, 손잡이 16). 위에 지금 값과 단계, 아래에 양 끝 이름.
+struct EffortSlider: View {
+    let model: ZoomModel
+    let role: MarkRole
+
+    var body: some View {
+        let names = role.items.map(\.0)
+        let index = names.firstIndex(of: model.setting("effort")) ?? 0
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Text(names[index]).font(.system(size: 16.5, weight: .semibold)).tracking(-0.165)
+                Pips(role: role, value: names[index])
+            }
+            .frame(height: 26)
+            GeometryReader { geo in
+                let w = geo.size.width, fill = Double(index) / Double(names.count - 1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Tok.fg.opacity(0.18)).frame(height: 4)
+                    Capsule().fill(Tok.accent).frame(width: w * fill, height: 4)
+                    Circle().fill(.white).overlay(Circle().strokeBorder(Tok.accent, lineWidth: 1.5)).frame(width: 16, height: 16)
+                        .shadow(color: .black.opacity(0.28), radius: 1.5, y: 1)
+                        .offset(x: (w - 16) * fill)
+                }
+                .frame(height: 20)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                    let i = Int((clamp01(v.location.x / w) * Double(names.count - 1)).rounded())
+                    model.choose("effort", names[i])
+                })
+            }
+            .frame(height: 20)
+            HStack { Text(names.first!); Spacer(); Text(names.last!) }
+                .font(.system(size: 12)).foregroundStyle(Tok.muted).frame(height: 16)
+        }
+        .frame(width: 184 - 20)
+        .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(role.name).accessibilityValue(names[index])
+        .accessibilityAdjustableAction { dir in
+            let i = max(0, min(names.count - 1, index + (dir == .increment ? 1 : -1)))
+            model.choose("effort", names[i])
+        }
+    }
+}
+
+/// 속도: 토글(36×20, 켜면 포인트 색, 손잡이가 16 움직인다).
+struct SpeedToggle: View {
+    let model: ZoomModel
+    let role: MarkRole
+
+    var body: some View {
+        let off = role.items[0].0, on = role.items[1].0, fast = model.setting("speed") == on
+        Button { model.choose("speed", fast ? off : on) } label: {
+            HStack(spacing: 10) {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(fast ? AnyShapeStyle(Tok.accent) : AnyShapeStyle(Tok.fg.opacity(0.2))).frame(width: 36, height: 20)
+                    Circle().fill(.white).frame(width: 16, height: 16).shadow(color: .black.opacity(0.3), radius: 1, y: 1)
+                        .offset(x: fast ? 18 : 2)
+                        .animation(.timingCurve(0.34, 1.36, 0.64, 1, duration: 0.24), value: fast)
+                }
+                Text(fast ? on : off).font(.system(size: 16.5, weight: .semibold)).tracking(-0.165).foregroundStyle(Tok.fg)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(role.name): \(on)")
+        .accessibilityAddTraits(.isToggle)
+    }
+}

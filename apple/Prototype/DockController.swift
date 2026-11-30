@@ -277,4 +277,23 @@ extension ZoomModel {
         AskSpec(kind: "pick", question: "설치 명령은 어느 방식으로 쓸까요?", options: [("Homebrew", "brew install summary-cli 한 줄"), ("직접 내려받기", "릴리스 페이지에서 받아 PATH에 넣는 세 단계")], recommend: true),
         AskSpec(kind: "pick", question: "함께 고칠 문서를 고르세요.", options: [("README.md", "설치 절"), ("docs/install.md", "자세한 설치 안내"), ("CHANGELOG.md", "이번 변경 기록")], multi: true),
     ]
+
+    // MARK: 커진 마크에서 고른 값
+
+    func setting(_ key: String) -> String { settings[key] ?? "" }
+
+    /// 하나를 골라 둔다. 프로바이더를 바꾸면 그 프로바이더의 첫 모델이 된다. 받침 위의 꼬리표가 따라 바뀐다.
+    func choose(_ key: String, _ value: String) {
+        settings[key] = value
+        if key == "provider" { settings["model"] = MarkRole.models[value]?.first ?? "" }
+        dock.model = setting("model")
+        dock.captionRest = " · " + setting("provider") + " · " + setting("perm") + (setting("speed") == "표준" ? "" : " · " + setting("speed"))
+    }
+
+    /// 명령을 고르면 채우는 자리의 맨 앞에 들어간다(이미 있던 명령은 바뀐다).
+    func useCommand(_ cmd: String) {
+        var rest = dock.text
+        if rest.hasPrefix("/") { rest = String(rest.drop { $0 != " " }).trimmingCharacters(in: .whitespaces) }
+        dock.text = cmd + " " + rest
+    }
 }

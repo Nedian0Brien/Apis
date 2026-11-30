@@ -227,6 +227,8 @@ final class ZoomModel {
     var railPointer: CGSize?
     var asleep = false
     var hops = 0
+    /// 커진 마크에서 고른 값: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한
+    var settings: [String: String] = ["provider": "Claude Code", "model": "Fable 5.2", "effort": "높음", "speed": "표준", "perm": "고칠 때 묻지 않음"]
     /// 마크를 눌러 커진 마크(여섯 면)가 열려 있는지와 처음 고를 면
     var overlayOpen = false
     var overlayKey: String?

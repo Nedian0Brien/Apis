@@ -151,6 +151,8 @@ final class CreatureModel {
     var isClosing: Bool { vertex.first?.goals.last?.1 == 0 }
     /// 대화 줄에 줄이 놓였다: 한 번 움츠렸다 편다.
     func settle(at t: Double) { settleAt = t }
+    /// 한 곳을 본다(커진 마크에서 고른 면 쪽).
+    func gazeAt(_ p: CGSize, at t: Double) { look(p.width, p.height, t) }
     /// 받은 것을 삼킨다: 한 번 부푼다.
     func gulp(at t: Double) { gulpAt = t }
     /// 폴짝 뛴다(잠에서 깰 때).
@@ -398,12 +400,15 @@ struct CreatureView: View {
     var backCorner: ThemeColor? = nil
     /// 시각(절대 초)을 밖에서 줄 때. 재생을 멈춰 찍을 때 대화 줄과 같은 시각으로 그린다.
     var clock: Double? = nil
+    /// 커진 마크에서 고른 면(그 면이 빛난다)과 가운데 셀이 다가가는 자리
+    var hotFace: Int? = nil
+    var gaze: CGSize? = nil
     /// 시각표로 그리는 마크: 처음 시각부터 그 시각까지의 일을 매번 다시 밟는다(재생 중의 레일 마크).
     var drive: ((CreatureModel, Double) -> Void)? = nil
     var driveStart = 0.0
     @State private var holder = Holder()
     /// 몸짓 상태를 담는 상자. 그리는 중에 바꿔도 화면을 다시 그리게 하지 않으려고 참조로 둔다.
-    @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var pointer: CGSize?; var pointerSet = false }
+    @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var pointer: CGSize?; var pointerSet = false; var gaze: CGSize?; var gazeSet = false }
     @Environment(\.colorScheme) private var scheme
 
     /// 실행 인자 `-marktime <초>`: 몸짓을 바꾼 때부터 그 시각에 멈춘 모습으로 그린다.
@@ -416,7 +421,8 @@ struct CreatureView: View {
                 let now = clock ?? tl.date.timeIntervalSinceReferenceDate
                 let m = drive.map { d in let c = CreatureModel(mood: .awake, seed: seed, at: driveStart); d(c, now); return c } ?? current(now)
                 let t = Self.frozen.map { m.moodAt + $0 } ?? now
-                let p = m.pose(at: t, mk: mk)
+                var p = m.pose(at: t, mk: mk)
+                let _ = { if let h = hotFace, h >= 0, h < 6 { p.frame.glow[h] = 0.92 } }()
                 body(p, mk: mk)
             }
             .frame(width: mk, height: mk)
@@ -438,6 +444,7 @@ struct CreatureView: View {
             if holder.gulps != gulps { holder.gulps = gulps; m.gulp(at: start) }
             if holder.hops != hops { holder.hops = hops; m.hop(at: start) }
             if holder.pointer != pointer || !holder.pointerSet { if holder.pointerSet { m.notice(pointer, at: start) }; holder.pointer = pointer; holder.pointerSet = true }
+            if holder.gaze != gaze || !holder.gazeSet { if holder.gazeSet { m.gazeAt(gaze ?? .zero, at: start) }; holder.gaze = gaze; holder.gazeSet = true }
             return m
         }
         let m = CreatureModel(mood: mood, seed: seed, desync: desync, announce: announce, at: start)

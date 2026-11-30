@@ -33,6 +33,13 @@ struct ZoomScreen: View {
                     ChatLayer(model: model, zoom: zoom, size: size, now: model.frame(context.date))
                 }
 
+                // 마크를 누르면 커지는 마크(여섯 면). 레일 마크의 가운데에서 나온다
+                if model.overlayOpen {
+                    MarkOverlay(model: model, size: size, origin: CGPoint(
+                        x: ChatMetrics.columnX(size) + ChatMetrics.rail / 2,
+                        y: ChatMetrics.headerBottom + model.viewport(size) + 8 + ChatMetrics.mark / 2))
+                }
+
                 // 단계 표시: 이 프로토타입에만 있는 장치(화면 구성 단계에서 창 틀의 확대 단추로 바뀐다)
                 LevelBar(model: model, zoom: zoom)
                     .frame(width: size.width)

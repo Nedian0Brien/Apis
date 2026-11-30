@@ -124,6 +124,8 @@ struct ApisPrototypeApp: App {
 
         guard let path = defaults.string(forKey: "snapshot") else { return }
         let shot = ZoomModel()
+        // `-overlay <면>`: 마크를 눌러 커진 모습(그 면을 고른 채: model, effort, speed, perm, cmd, provider)
+        if let key = defaults.string(forKey: "overlay") { shot.overlayKey = key; shot.overlayOpen = true }
         // `-liveago <초>`: 그 초 전에 새 턴 재생을 시작해 이미 끝난 상태(⌘R 뒤 재생이 끝난 앱과 같은 길)
         if defaults.object(forKey: "liveago") != nil {
             shot.startLive(at: Date().timeIntervalSinceReferenceDate - defaults.double(forKey: "liveago"))
