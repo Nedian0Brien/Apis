@@ -1,3 +1,8 @@
 ApisPrototype.xcodeproj/
 build/
 Prototype/Info.plist
+.build/
+.swiftpm/
+Tools/protocol-gen/schema.json
+build/
+*.xcodeproj/
