@@ -84,7 +84,16 @@ final class ZoomModel {
         if t.id != "summary-api" { b.labels = t.turns.map(\.request) }
         return (t.id, b)
     })
-    var bench: BenchModel { benches[ticketID] ?? benches["summary-api"]! }
+    var bench: BenchModel {
+        if let b = benches[ticketID] { return b }
+        let b = BenchModel()
+        benches[ticketID] = b
+        return b
+    }
+    /// 실제 데몬에 붙은 다리. 없으면 예시 데이터로 움직인다.
+    @ObservationIgnored var live: LiveLink?
+    /// 데몬이 돌려준 오류(잠시 보인다)
+    var liveMessage: String?
     /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
     var liveAnswerFromCanvas = false
     /// 확인용으로 고정한 받침(`-bench work`)
@@ -104,8 +113,20 @@ final class ZoomModel {
     @ObservationIgnored private var wheelEased = false
     @ObservationIgnored private var wheelIdle: Task<Void, Never>?
 
-    init() {
+    init(live: LiveLink? = nil) {
         let defaults = UserDefaults.standard
+        if let live {
+            self.live = live
+            tickets = []
+            boardTickets = []
+            benches = [:]
+            ticketID = ""
+            goal = zoom
+            level = zoom.rounded()
+            if defaults.string(forKey: "right") == "none" { rightShown = false }
+            Task { @MainActor [weak self] in self.map { live.attach($0) } }
+            return
+        }
         let first = defaults.string(forKey: "ticket").flatMap { id in SampleData.tickets.first { $0.id == id } }
             ?? SampleData.tickets.first { $0.id == "summary-api" }
             ?? SampleData.tickets[0]
@@ -173,7 +194,7 @@ final class ZoomModel {
         }
     }
 
-    var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets[0] }
+    var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets.first ?? .empty }
 
 
     /// 티켓이 놓인 열과 줄.
@@ -432,6 +453,12 @@ final class ZoomModel {
         guard tickets.contains(where: { $0.id == id }) else { return }
         ticketID = id
         resetFolding()
+        if let live {
+            dockRun += 1
+            dock = DockState()
+            live.open(id)
+            return
+        }
         // 재생과 받침에서 하던 일은 그 티켓에만 있다
         if liveTicket != id { liveStart = nil; liveTicket = nil; livePlaying = false }
         dockRun += 1

@@ -52,6 +52,7 @@ extension ZoomModel {
     /// 끝내기: 결과를 봤거나 쉬는 티켓을 끝남으로 보낸다.
     func boardFinish(_ name: String) {
         guard let i = boardTickets.firstIndex(where: { $0.name == name }) else { return }
+        if let live, let t = tickets.first(where: { $0.title == name }) { live.finish(t.id) }
         boardRemember()
         boardTickets[i].state = .done; boardTickets[i].when = "방금"
     }
@@ -82,7 +83,7 @@ extension ZoomModel {
         boardBusy(1.2)
         boardLater(0.54) { m in
             m.boardDock.text = ""; m.boardDock.reelAt = nil; m.boardDock.drawAt = m.now
-            m.boardSpawn(text)
+            if let live = m.live { live.create(text) } else { m.boardSpawn(text) }
         }
     }
     private func boardSpawn(_ text: String) {

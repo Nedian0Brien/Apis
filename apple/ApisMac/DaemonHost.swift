@@ -1,0 +1,204 @@
+import Foundation
+
+/// 앱이 싣고 다니는 데몬을 띄우고 감시한다.
+/// - 이미 그 포트에 데몬이 떠 있으면 붙기만 한다. 앱을 닫아도 데몬은 남아 에이전트가 하던 일을 이어 간다.
+/// - Node는 번들의 `Resources/runtime/node`, 데몬은 `Resources/daemon`을 쓴다. 개발 빌드는 `APIS_DAEMON_DIR`(레포 루트)를 쓴다.
+/// - 로그인 셸의 환경(PATH 등)을 읽어 데몬에 넘긴다. Finder에서 연 앱에는 셸의 PATH가 없어 claude, codex, git을 못 찾는다.
+@MainActor
+final class DaemonHost {
+    struct Config {
+        var port: Int
+        var home: URL
+        var logFile: URL
+    }
+
+    enum Status: Equatable {
+        case idle, starting, running(pid: Int32), external, failed(String)
+    }
+
+    private(set) var status: Status = .idle
+    let config: Config
+    private var process: Process?
+    private var restarts = 0
+    private var stopping = false
+
+    var url: URL { URL(string: "ws://127.0.0.1:\(config.port)/ws")! }
+
+    static let shared = DaemonHost()
+
+    init() {
+        let defaults = UserDefaults.standard
+        let port = defaults.integer(forKey: "daemonPort")
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Apis", isDirectory: true)
+        let logs = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Logs/Apis", isDirectory: true)
+        config = Config(
+            port: port > 0 ? port : 6780,
+            home: support.appendingPathComponent("daemon", isDirectory: true),
+            logFile: logs.appendingPathComponent("daemon.log")
+        )
+    }
+
+    /// 데몬이 떠 있게 한다. 이미 떠 있으면 그대로 쓴다.
+    func ensureRunning() async {
+        if await Self.listening(port: config.port) {
+            status = .external
+            return
+        }
+        launch()
+        // 처음 뜨는 데 몇 초 걸린다(플러그인 준비)
+        for _ in 0..<60 {
+            if await Self.listening(port: config.port) { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            if case .failed = status { return }
+        }
+    }
+
+    private func launch() {
+        guard let node = Self.nodeBinary() else { status = .failed("Node를 찾지 못했다"); return }
+        guard let entry = Self.daemonEntry() else { status = .failed("데몬 파일을 찾지 못했다"); return }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: config.home, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: config.logFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !fm.fileExists(atPath: config.logFile.path) { fm.createFile(atPath: config.logFile.path, contents: nil) }
+
+        var env = Self.loginEnvironment
+        env["PASEO_HOME"] = config.home.path
+        env["PASEO_LISTEN"] = "127.0.0.1:\(config.port)"
+        env["PASEO_DICTATION_ENABLED"] = "false"
+        env["PASEO_NODE_ENV"] = "production"
+        env["APIS_APP"] = "1"
+        // 데몬이 띄우는 에이전트가 쓸 node도 같은 것으로
+        env["PATH"] = node.deletingLastPathComponent().path + ":" + (env["PATH"] ?? "/usr/bin:/bin")
+
+        let p = Process()
+        p.executableURL = node
+        p.arguments = [entry.path]
+        p.environment = env
+        p.currentDirectoryURL = config.home
+        if let log = try? FileHandle(forWritingTo: config.logFile) {
+            log.seekToEndOfFile()
+            p.standardOutput = log
+            p.standardError = log
+        }
+        p.terminationHandler = { [weak self] proc in
+            Task { @MainActor in self?.exited(proc.terminationStatus) }
+        }
+        do {
+            try p.run()
+            process = p
+            status = .running(pid: p.processIdentifier)
+        } catch {
+            status = .failed(error.localizedDescription)
+        }
+    }
+
+    private func exited(_ code: Int32) {
+        process = nil
+        guard !stopping else { return }
+        // 다른 데몬이 같은 폴더를 잡고 있으면(pid 잠금) 그쪽에 붙는다
+        Task {
+            if await Self.listening(port: config.port) { status = .external; return }
+            restarts += 1
+            guard restarts <= 5 else { status = .failed("데몬이 계속 멈춘다(종료 코드 \(code)). 로그: \(config.logFile.path)"); return }
+            try? await Task.sleep(for: .seconds(Double(restarts)))
+            launch()
+        }
+    }
+
+    /// 앱이 띄운 데몬을 멈춘다(메뉴의 「데몬 다시 시작」).
+    func restart() async {
+        stopping = true
+        process?.terminate()
+        process = nil
+        try? await Task.sleep(for: .seconds(1))
+        stopping = false
+        restarts = 0
+        await ensureRunning()
+    }
+
+    // MARK: 찾기
+
+    static func nodeBinary() -> URL? {
+        let fm = FileManager.default
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("runtime/node"), fm.isExecutableFile(atPath: bundled.path) {
+            return bundled
+        }
+        if let dir = ProcessInfo.processInfo.environment["APIS_NODE"], fm.isExecutableFile(atPath: dir) { return URL(fileURLWithPath: dir) }
+        for dir in (loginEnvironment["PATH"] ?? "").split(separator: ":") {
+            let path = "\(dir)/node"
+            if fm.isExecutableFile(atPath: path) { return URL(fileURLWithPath: path) }
+        }
+        return nil
+    }
+
+    static func daemonEntry() -> URL? {
+        let fm = FileManager.default
+        let rel = "packages/server/dist/scripts/supervisor-entrypoint.js"
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("daemon/" + rel), fm.fileExists(atPath: bundled.path) {
+            return bundled
+        }
+        if let dir = ProcessInfo.processInfo.environment["APIS_DAEMON_DIR"] ?? UserDefaults.standard.string(forKey: "daemonDir") {
+            let url = URL(fileURLWithPath: dir).appendingPathComponent(rel)
+            if fm.fileExists(atPath: url.path) { return url }
+        }
+        return nil
+    }
+
+    /// 그 포트에 HTTP로 답하는 것이 있는지.
+    static func listening(port: Int) async -> Bool {
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/")!)
+        req.timeoutInterval = 1.0
+        do {
+            let (_, res) = try await URLSession.shared.data(for: req)
+            return (res as? HTTPURLResponse) != nil
+        } catch {
+            return false
+        }
+    }
+
+    /// 로그인 셸에서 읽은 환경. 한 번 읽고 둔다.
+    static let loginEnvironment: [String: String] = {
+        var env = ProcessInfo.processInfo.environment
+        let shell = env["SHELL"] ?? "/bin/zsh"
+        let marker = "__APIS_ENV_\(UUID().uuidString.prefix(8))__"
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: shell)
+        p.arguments = ["-ilc", "printf '\(marker)'; /usr/bin/env -0"]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do {
+            try p.run()
+            let box = DataBox()
+            let done = DispatchSemaphore(value: 0)
+            let handle = out.fileHandleForReading
+            DispatchQueue.global().async { box.data = handle.readDataToEndOfFile(); done.signal() }
+            if done.wait(timeout: .now() + 8) == .timedOut {
+                p.terminate()
+                _ = done.wait(timeout: .now() + 1)
+            }
+            let data = box.data
+            if let text = String(data: data, encoding: .utf8), let r = text.range(of: marker) {
+                for entry in text[r.upperBound...].split(separator: "\0") {
+                    guard let eq = entry.firstIndex(of: "=") else { continue }
+                    let key = String(entry[..<eq]), value = String(entry[entry.index(after: eq)...])
+                    if ["PWD", "SHLVL", "_", "OLDPWD"].contains(key) { continue }
+                    env[key] = value
+                }
+            }
+        } catch {}
+        let home = NSHomeDirectory()
+        let extra = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin"]
+        var path = (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(separator: ":").map(String.init)
+        for dir in extra where !path.contains(dir) { path.append(dir) }
+        env["PATH"] = path.joined(separator: ":")
+        return env
+    }()
+}
+
+private final class DataBox: @unchecked Sendable {
+    var data = Data()
+}

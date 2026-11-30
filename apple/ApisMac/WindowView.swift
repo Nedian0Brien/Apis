@@ -168,7 +168,7 @@ struct Talk: View {
                 state: dockState, width: metrics.columnWidth, now: now.timeIntervalSinceReferenceDate,
                 mark: { RailMark(model: model, now: now, trayShown: dockState.trayShown, action: { model.tapMark() }) },
                 field: {
-                    if ApisPrototypeApp.offscreen { DockFieldStill(state: dockState) } else { DockField(model: model, state: dockState) }
+                    if ApisApp.offscreen { DockFieldStill(state: dockState) } else { DockField(model: model, state: dockState) }
                 },
                 onCaption: { model.overlayKey = "model"; model.overlayOpen = true },
                 onSend: { model.give() },
@@ -251,7 +251,7 @@ struct Sidebar: View {
                         }
                     }
                 } else {
-                    ForEach(Tickets.projects, id: \.self) { project in
+                    ForEach(model.projects, id: \.self) { project in
                         Text(project).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(Tok.muted)
                             .tracking(TextMeasure.monoTracking(12))
                             .frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
@@ -315,7 +315,7 @@ struct Lights: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(ApisPrototypeApp.offscreen ? Tok.chipLine : ThemeColor(light: .clear, dark: .clear)).frame(width: 12, height: 12)
+                Circle().fill(ApisApp.offscreen ? Tok.chipLine : ThemeColor(light: .clear, dark: .clear)).frame(width: 12, height: 12)
             }
         }
     }
@@ -427,10 +427,10 @@ struct TitleBar: View {
                 BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
                 Text(model.currentName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
                 // 브랜치: 예시 대화 티켓과 TicketChats의 티켓. 막 생긴 티켓은 아직 워크트리가 없다
-                if !metrics.mini && (!metrics.narrow || !metrics.right) && (model.ticketID == "summary-api" || TicketChats.chat(model.currentName) != nil) {
+                if !metrics.mini && (!metrics.narrow || !metrics.right), let branch = model.branchName {
                     HStack(spacing: 6) {
                         SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
-                        Text(TicketChats.chat(model.currentName)?.branch ?? "fix/empty-summary").font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
+                        Text(branch).font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
                     }
                     .padding(.horizontal, 9).frame(height: 26)
                     .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))

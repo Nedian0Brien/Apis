@@ -31,7 +31,10 @@ struct KanbanLayout {
         colX = xs; colW = ws
         var y = 4 + Self.header
         let seeking = tickets.contains { $0.project.isEmpty }
-        let names: [String?] = (seeking ? [nil] : []) + Tickets.projects.map { Optional($0) }
+        // 프로젝트 줄: 예시의 순서를 먼저, 그 밖의 프로젝트는 티켓이 놓인 순서대로
+        var projects = Tickets.projects.filter { p in tickets.contains { $0.project == p } }
+        for t in tickets where !t.project.isEmpty && !projects.contains(t.project) { projects.append(t.project) }
+        let names: [String?] = (seeking ? [nil] : []) + projects.map { Optional($0) }
         for name in names {
             var cellH: [Double] = []
             for (ci, col) in Tickets.columns.enumerated() {
@@ -241,7 +244,7 @@ struct KanbanDock: View {
                     .frame(width: 54, height: 54)
             },
             field: {
-                if ApisPrototypeApp.offscreen { DockFieldStill(state: model.boardDock) } else { BoardField(model: model) }
+                if ApisApp.offscreen { DockFieldStill(state: model.boardDock) } else { BoardField(model: model) }
             },
             onSend: { model.boardGive() },
             onMic: { model.focusTick += 1 },
@@ -304,7 +307,7 @@ struct Spark: View {
 struct BoardScroll<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        if ApisPrototypeApp.offscreen {
+        if ApisApp.offscreen {
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
         } else {
             ScrollView(.vertical) { content }.scrollIndicators(.never)

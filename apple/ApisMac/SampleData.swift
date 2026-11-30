@@ -16,6 +16,9 @@ struct Ticket: Identifiable, Sendable {
     let column: BoardColumn
     let lastLine: String
     let turns: [Turn]
+
+    /// 티켓이 하나도 없을 때(데몬에 아직 에이전트가 없다)
+    static let empty = Ticket(id: "", title: "", repo: "", state: .idle, column: .working, lastLine: "", turns: [])
 }
 
 /// 전부 예시 데이터다. 실제 데몬이나 채팅과 이어져 있지 않다.

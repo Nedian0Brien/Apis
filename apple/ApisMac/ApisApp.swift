@@ -1,9 +1,18 @@
 import AppKit
+import ApisSync
 import SwiftUI
 
 @main
-struct ApisPrototypeApp: App {
-    @State private var model = ZoomModel()
+struct ApisApp: App {
+    @State private var model: ZoomModel
+
+    /// 예시 데이터로 움직이는 실행인지(`-sample`, 또는 화면을 찍는 확인용 실행 인자).
+    /// 아니면 앱이 데몬을 띄우고 거기에 붙는다. `-daemon ws://…`로 다른 데몬에 붙을 수 있다.
+    static let sampleMode: Bool = {
+        let d = UserDefaults.standard
+        return d.bool(forKey: "sample") || ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet", "docktest",
+                                            "boardtest", "benchcheck", "eventcheck", "bench", "ticket"].contains { d.string(forKey: $0) != nil }
+    }()
 
     /// 실행 인자 `-theme light`나 `-theme dark`로 테마를 고정한다. 없으면 시스템을 따른다.
     private static let scheme: ColorScheme? = {
@@ -22,6 +31,15 @@ struct ApisPrototypeApp: App {
 
     init() {
         let defaults = UserDefaults.standard
+        if Self.sampleMode {
+            model = ZoomModel()
+        } else {
+            let external = defaults.string(forKey: "daemon").flatMap(URL.init(string:))
+            let store = AgentStore(url: external ?? DaemonHost.shared.url)
+            let link = LiveLink(store: store)
+            model = ZoomModel(live: link)
+            if external == nil { Task { @MainActor in await DaemonHost.shared.ensureRunning() } }
+        }
         Self.offscreen = ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet", "docktest", "boardtest", "benchcheck"].contains { defaults.string(forKey: $0) != nil }
         if defaults.string(forKey: "eventcheck") != nil { let m = model; Task { @MainActor in EventCheck.run(m) } }
         let width = defaults.object(forKey: "width") == nil ? 1240.0 : defaults.double(forKey: "width")
@@ -370,12 +388,12 @@ struct ApisPrototypeApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Apis 프로토타입") {
+        WindowGroup("Apis") {
             ZoomScreen(model: model)
                 .frame(minWidth: 1000, minHeight: 660)
                 .preferredColorScheme(Self.scheme)
                 .background(WindowTuner())
-                .onAppear { WheelInput.shared.attach(model) }
+                .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model) }
         }
         .defaultSize(width: 1240, height: 800)
         .windowStyle(.hiddenTitleBar)

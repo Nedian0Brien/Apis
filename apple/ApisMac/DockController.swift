@@ -8,7 +8,7 @@ extension ZoomModel {
     static let workSeconds = 3.2
 
     /// 하던 일의 차례. 멈추면 걸어 둔 일을 거둔다(시안의 run).
-    private func later(_ seconds: Double, _ fn: @escaping @MainActor (ZoomModel) -> Void) {
+    func later(_ seconds: Double, _ fn: @escaping @MainActor (ZoomModel) -> Void) {
         let mine = dockRun
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
@@ -72,6 +72,14 @@ extension ZoomModel {
 
     /// 한 턴: 채운 것이 요청으로 올라가고, 마크가 일하고, 답한 뒤 다시 묻는다. plan이 있으면 일하다 그 물음들을 묻는다.
     func start(_ text: String, plan: [AskSpec]? = nil) {
+        if let live {
+            gulps += 1
+            dock.working = true
+            if dock.trayShown { dock.question = DockState.more; dock.soft = true } else { dock.question = ""; dock.soft = false }
+            busy(0.4)
+            live.send(text, to: ticketID)
+            return
+        }
         gulps += 1
         sentCount += 1
         let id = "s\(sentCount)"
@@ -136,6 +144,11 @@ extension ZoomModel {
     /// 지금 끼워 넣기: 하던 턴 안에 사람이 한 말로 들어간다.
     func steer(_ id: Int) {
         guard dock.working, let item = dock.queue.first(where: { $0.id == id }) else { return }
+        if let live {
+            let ticket = ticketID
+            hand(id) { m in m.landings += 1; m.busy(0.8); live.send(item.text, to: ticket, steer: true) }
+            return
+        }
         hand(id) { m in
             guard var list = m.sent[m.ticketID], let k = list.lastIndex(where: { !$0.done && !$0.stopped }) else { return }
             let stepID = "\(list[k].id)-\(list[k].steps.count)"
@@ -149,6 +162,7 @@ extension ZoomModel {
 
     /// 멈춤: 하던 일을 그치고 다시 묻는다. 쌓여 있던 글은 버리지 않고 채우는 자리로 내려온다.
     func halt() {
+        live?.cancel(ticketID)
         dockRun += 1
         unask()
         dock.working = false
@@ -172,7 +186,7 @@ extension ZoomModel {
         if dock.asking == nil { nextAsk() }
     }
 
-    private func nextAsk() {
+    func nextAsk() {
         guard !asks.isEmpty else { return }
         let spec = asks.removeFirst()
         askedOne += 1
@@ -207,6 +221,20 @@ extension ZoomModel {
         let typed = dock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = label == "거절" && !typed.isEmpty ? "거절 · " + typed : label.isEmpty ? typed : label
         guard !text.isEmpty else { return }
+        if let live {
+            live.answer(label.isEmpty ? typed : label, typed: typed)
+            withdraw { m in
+                m.gulps += 1
+                m.dock.asking = nil
+                m.dock.chosen = []
+                m.dock.note = ""
+                m.dock.text = ""
+                m.landings += 1
+                m.busy(1.5)
+                if !m.asks.isEmpty { m.later(0.38) { $0.nextAsk() } } else { m.askedOne = 0; m.askedAll = 0 }
+            }
+            return
+        }
         withdraw { m in
             m.gulps += 1
             m.dock.asking = nil

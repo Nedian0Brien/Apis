@@ -47,12 +47,12 @@ struct MarkOverlay: View {
     /// 레일 마크의 가운데(창 좌표)
     let origin: CGPoint
     @State private var hot: Int?
-    @State private var shown = ApisPrototypeApp.offscreen
+    @State private var shown = ApisApp.offscreen
 
     init(model: ZoomModel, size: CGSize, origin: CGPoint) {
         self.model = model; self.size = size; self.origin = origin
         // 화면 밖에서 찍을 때는 열린 모습(처음 고를 면이 빛나는 채)으로 그린다
-        if ApisPrototypeApp.offscreen, let key = model.overlayKey { _hot = State(initialValue: MarkRole.all.first { $0.key == key }?.face) }
+        if ApisApp.offscreen, let key = model.overlayKey { _hot = State(initialValue: MarkRole.all.first { $0.key == key }?.face) }
     }
     @Environment(\.colorScheme) private var scheme
 
@@ -100,7 +100,7 @@ struct MarkOverlay: View {
         }
         .frame(width: size.width, height: size.height)
         .onAppear {
-            guard !ApisPrototypeApp.offscreen else { return }
+            guard !ApisApp.offscreen else { return }
             shown = false
             DispatchQueue.main.async { shown = true; if let key = model.overlayKey { hot = MarkRole.all.first { $0.key == key }?.face } }
         }
@@ -245,7 +245,7 @@ struct OptionList: View {
     let role: MarkRole
     let right: Bool
     let close: () -> Void
-    @State private var appeared = ApisPrototypeApp.offscreen
+    @State private var appeared = ApisApp.offscreen
 
     var body: some View {
         let items: [(String, String)] = role.key == "model" ? (MarkRole.models[model.setting("provider")] ?? []).map { ($0, "") } : role.items
