@@ -77,6 +77,16 @@ enum Draft: Sendable {
     case tool(ToolStep)
 }
 
+/// 다음 요청에 함께 전해지는(또는 전해진) 줄 하나: 그림, 글, 주소, 없을 때의 말, 늘 전해지는 것인지.
+/// 시안 작업대의 `pendingLines`가 캔버스의 표시를 주소로 풀어 낸 것과, 오른쪽 칸에서 짚은 것(`PANE_PICKS`)이 같은 꼴이다.
+struct CtxLine: Hashable, Sendable {
+    let icon: String
+    let text: String
+    var addr = ""
+    var none = ""
+    var fixed = false
+}
+
 struct Turn: Identifiable, Sendable {
     let id: String
     let request: String
@@ -88,6 +98,8 @@ struct Turn: Identifiable, Sendable {
     var done: Bool
     /// 멈춤으로 그친 턴(작업 줄에 「멈춤」)
     var stopped = false
+    /// 요청과 함께 전해진 줄(작업대의 표시, 탭에서 짚은 것). 요청 말풍선 아래에 오른쪽으로 붙는다(시안 `.cv-cxs.cv-sent`).
+    var att: [CtxLine] = []
 
     init(id: String, request: String, time: String, tokens: String, done: Bool = true, _ drafts: [Draft]) {
         self.id = id
@@ -140,7 +152,8 @@ enum Scenario {
     static let look = "미리보기에서 단추가 어디에 있는지 먼저 보겠습니다."
     static let ask = "기록 화면에도 같은 '요약' 단추가 있습니다. 같이 바꿀까요?"
 
-    static let turns: [Turn] = [
+    static let turns: [Turn] = attach(plainTurns)
+    private static let plainTurns: [Turn] = [
         Turn(id: "t1", request: "서버에서 요약 API가 500 오류를 내. 고쳐 줘.", time: "1분 42초", tokens: "18.2k 토큰", [
             .say("요약 API의 코드를 살펴보겠습니다."),
             .tool(ToolStep(kind: .read, name: "읽기", target: "server/summary.py", summary: "1–40줄", time: "0.1초")),
@@ -216,6 +229,16 @@ enum Scenario {
     ])
 
     /// 걸음을 이름으로 찾는다(`scenarioStep`).
+    /// 둘째와 셋째 턴의 요청과 함께 전해진 줄(시안 작업대 「끝난 뒤」 상태의 `att`).
+    private static func attach(_ turns: [Turn]) -> [Turn] {
+        let att: [[CtxLine]] = [
+            [],
+            [CtxLine(icon: "comment", text: "빈 문자열만 걸러도 될까? 공백만 있는 글도 들어올 텐데", addr: "server/summary.py:22+")],
+            [CtxLine(icon: "shape", text: "서버 쪽은 여기까지", addr: "summary.py, 터미널"), CtxLine(icon: "text", text: "다음은 화면의 단추 글자")],
+        ]
+        return turns.enumerated().map { i, t in var t = t; if i < att.count { t.att = att[i] }; return t }
+    }
+
     static func step(_ turn: Turn, _ key: String) -> ToolStep? {
         turn.steps.lazy.compactMap(\.tool).first { $0.key == key }
     }

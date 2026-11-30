@@ -297,24 +297,24 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 마크가 거기 있었다는 작은 표시 | `.pn-hx, .pn-hx polygon, .pn-hx.fill polygon` |  |  | 아직 |
-| 2 | 스타일 | 짚음: 사람이 골라 다음 요청에 함께 보내는 것 | `.pn-pick, .pn-pick svg` |  |  | 아직 |
-| 3 | 스타일 | 브라우저: 마크가 살핀 요소, 사람이 짚은 요소 | `.pn-seen, .pn-seen > .pn-hx, .pn-picked, .pn-picked > .pn-pick` |  |  | 아직 |
-| 4 | 스타일 | 파일: 나무의 점(빈 점 읽음, 찬 점 고침), 편집기 여백의 띠(읽은 범위), 고친 줄, 짚은 줄 | `.tr0 .pn-dot, .tr0 .pn-dot.ed, .pn-code, .pn-ln 외 8` |  |  | 아직 |
-| 5 | 스타일 | 변경: 파일 목록의 찬 점(마크가 고친 파일), 고른 파일의 바뀐 덩어리 | `.cf .nm2 .pn-dot, .pn-dv, .pn-hunk, .pn-hunk.pk 외 5` |  |  | 아직 |
-| 6 | 스타일 | 터미널: 마크가 실행한 명령, 짚은 출력 줄 | `.term .pn-mc, .term .pn-out, .term .warn, .term .pk 외 2` |  |  | 아직 |
-| 7 | 스타일 | 사이드 채팅: 곁의 마크(작은 마크), 짚은 답, 본 작업에 전하기, 곁의 마크가 고친 기록(대화 줄의 수정 도구 줄과 같은 꼴과 색) | `.pn-tool, .pn-tk, .pn-tk svg, .pn-tool code 외 9` |  |  | 아직 |
+| 1 | 스타일 | 마크가 거기 있었다는 작은 표시 | `.pn-hx, .pn-hx polygon, .pn-hx.fill polygon` | HandHex | t-pick·browser·files·changes·term·chat ↔ -right <탭> | 옮김 |
+| 2 | 스타일 | 짚음: 사람이 골라 다음 요청에 함께 보내는 것 | `.pn-pick, .pn-pick svg` | PickTag | t-pick·browser·files·changes·term·chat ↔ -right <탭> | 옮김 |
+| 3 | 스타일 | 브라우저: 마크가 살핀 요소, 사람이 짚은 요소 | `.pn-seen, .pn-seen > .pn-hx, .pn-picked, .pn-picked > .pn-pick` | WebPage(marks), Seen | t-browser | 옮김 |
+| 4 | 스타일 | 파일: 나무의 점(빈 점 읽음, 찬 점 고침), 편집기 여백의 띠(읽은 범위), 고친 줄, 짚은 줄 | `.tr0 .pn-dot, .tr0 .pn-dot.ed, .pn-code, .pn-ln 외 8` | FilesPane | t-files | 옮김 |
+| 5 | 스타일 | 변경: 파일 목록의 찬 점(마크가 고친 파일), 고른 파일의 바뀐 덩어리 | `.cf .nm2 .pn-dot, .pn-dv, .pn-hunk, .pn-hunk.pk 외 5` | ChangesPane, DiffBox | t-changes | 옮김 |
+| 6 | 스타일 | 터미널: 마크가 실행한 명령, 짚은 출력 줄 | `.term .pn-mc, .term .pn-out, .term .warn, .term .pk 외 2` | TermPane | t-term | 옮김 |
+| 7 | 스타일 | 사이드 채팅: 곁의 마크(작은 마크), 짚은 답, 본 작업에 전하기, 곁의 마크가 고친 기록(대화 줄의 수정 도구 줄과 같은 꼴과 색) | `.pn-tool, .pn-tk, .pn-tk svg, .pn-tool code 외 9` | SideChatPane | t-chat | 옮김 |
 
 ## 오른쪽 칸의 탭: 그리기 (`src/panes.js`)
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 코드 | ---- 오른쪽 칸의 탭: 모두 작업대의 다른 창이다 | `PANE_PICKS` |  |  | 아직 |
-| 2 | 코드 | 브라우저: 마크가 살핀 요소(제목, 단추)에 마크의 자국, 사람이 짚은 요소(입력 상자)에 펜 표시 | `browserPane` |  |  | 아직 |
-| 3 | 코드 | 파일: 나무에서 마크가 읽은 파일(빈 점)과 고친 파일(찬 점). | `filesPane` |  |  | 아직 |
-| 4 | 코드 | 변경: 바뀐 파일의 목록(마크가 고친 파일에는 찬 점)과 고른 파일의 바뀐 줄. | `changesPane` |  |  | 아직 |
-| 5 | 코드 | 터미널: 마크가 실행한 명령은 프롬프트 자리에 작은 마크가 붙고, 사람이 실행한 명령은 프롬프트 그대로. | `termPane` |  |  | 아직 |
-| 6 | 코드 | 사이드 채팅: 본 작업을 멈추지 않고 곁에서 묻고 시킨다. | `chatPane` |  |  | 아직 |
+| 1 | 코드 | ---- 오른쪽 칸의 탭: 모두 작업대의 다른 창이다 | `PANE_PICKS` | PanePicks.lines → ZoomModel.pendingLines | t-pick·browser·files·changes·term·chat ↔ -right <탭>(대화 줄 끝) | 옮김 |
+| 2 | 코드 | 브라우저: 마크가 살핀 요소(제목, 단추)에 마크의 자국, 사람이 짚은 요소(입력 상자)에 펜 표시 | `browserPane` | BrowserPane | t-browser | 옮김 |
+| 3 | 코드 | 파일: 나무에서 마크가 읽은 파일(빈 점)과 고친 파일(찬 점). | `filesPane` | FilesPane | t-files | 옮김 |
+| 4 | 코드 | 변경: 바뀐 파일의 목록(마크가 고친 파일에는 찬 점)과 고른 파일의 바뀐 줄. | `changesPane` | ChangesPane | t-changes | 옮김 |
+| 5 | 코드 | 터미널: 마크가 실행한 명령은 프롬프트 자리에 작은 마크가 붙고, 사람이 실행한 명령은 프롬프트 그대로. | `termPane` | TermPane | t-term | 옮김 |
+| 6 | 코드 | 사이드 채팅: 본 작업을 멈추지 않고 곁에서 묻고 시킨다. | `chatPane` | SideChatPane | t-chat | 옮김 |
 
 ## 창 틀과 사이드바 (`src/window.css`)
 
@@ -332,25 +332,25 @@
 | 1 | 스타일 | 몸통: 대화 줄과 작업대 | `.body, .talk, .scroll` | Talk | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
 | 2 | 스타일 | 접힌 대화 줄의 노드(.hexn)와 새 탭 목록의 최근 항목(.prow.rec)이 함께 쓰는 규칙 | `.rec, .rec b, .rec small, .rec code 외 6` |  |  | 아직 |
 | 3 | 스타일 | 입력 영역의 자리: 대화 줄의 좌우 여백과 같다. | `.askw, .askw .ch-obj i, .ch-obj .slot, .askw.tight .ch-long 외 1` | Talk(받침 자리·레일 마크 칸, tight이면 captionRest 비움) | t-1180-chat ↔ -width 1180 | 옮김(.ch-obj i 빈 자리 고리는 마크가 늘 받침에 있게 바뀌어 그리는 곳이 없어 뺌) |
-| 4 | 스타일 | 웹페이지 판: 사용자의 앱 화면(예시) | `.web, .wnav, .wnav b, .wmain 외 4` |  |  | 아직 |
-| 5 | 스타일 | 코드: 줄 번호 두 칸(전, 후), 표시 한 칸, 글. | `.dl, .dl.one, .dl > span, .dl .no 외 12` |  |  | 아직 |
-| 6 | 스타일 | 오른쪽 칸의 다른 용도들. | `.pane, .pbar, .pb, .pb svg 외 9` |  |  | 아직 |
-| 7 | 스타일 | 브라우저: 가리키기로 고른 요소와, 그것을 마크에게 넘기는 꼬리표 | `.bview, .bview .web, .picked, .ptag 외 2` |  |  | 아직 |
-| 8 | 스타일 | 파일: 왼쪽에 나무, 오른쪽에 연 파일 | `.split, .tree, .tr0, .tr0 svg 외 8` |  |  | 아직 |
-| 9 | 스타일 | 변경: 바뀐 파일의 목록, 고른 파일의 바뀐 줄, 아래에 커밋 | `.chg, .clist, .clist h5, .cf 외 14` |  |  | 아직 |
-| 10 | 스타일 | 터미널 | `.term, .term div, .term .pr, .term .pr i 외 2` |  |  | 아직 |
-| 11 | 스타일 | 사이드 채팅: 본 작업을 멈추지 않고 묻는 곳 | `.sc, .scm, .scm .u, .scm .a 외 3` |  |  | 아직 |
+| 4 | 스타일 | 웹페이지 판: 사용자의 앱 화면(예시) | `.web, .wnav, .wnav b, .wmain 외 4` | WebPage | t-browser | 옮김 |
+| 5 | 스타일 | 코드: 줄 번호 두 칸(전, 후), 표시 한 칸, 글. | `.dl, .dl.one, .dl > span, .dl .no 외 12` | DiffBox, FilesPane 줄 | t-changes·t-files | 옮김(.dl.one 한 칸 꼴은 fileNode가 부르는 곳이 없어 뺌) |
+| 6 | 스타일 | 오른쪽 칸의 다른 용도들. | `.pane, .pbar, .pb, .pb svg 외 9` | PaneBar, PaneButton, PaneNote, ChipButton, FileTab | t-pick·browser·files·changes·term·chat ↔ -right <탭> | 옮김 |
+| 7 | 스타일 | 브라우저: 가리키기로 고른 요소와, 그것을 마크에게 넘기는 꼬리표 | `.bview, .bview .web, .picked, .ptag 외 2` | BrowserPane | t-browser | 옮김(.picked·.ptag는 그리는 곳이 없어 뺌, 지금은 .pn-picked) |
+| 8 | 스타일 | 파일: 왼쪽에 나무, 오른쪽에 연 파일 | `.split, .tree, .tr0, .tr0 svg 외 8` | FilesPane | t-files | 옮김 |
+| 9 | 스타일 | 변경: 바뀐 파일의 목록, 고른 파일의 바뀐 줄, 아래에 커밋 | `.chg, .clist, .clist h5, .cf 외 14` | ChangesPane | t-changes | 옮김(.dhead는 그리는 곳이 없어 뺌) |
+| 10 | 스타일 | 터미널 | `.term, .term div, .term .pr, .term .pr i 외 2` | TermPane | t-term | 옮김 |
+| 11 | 스타일 | 사이드 채팅: 본 작업을 멈추지 않고 묻는 곳 | `.sc, .scm, .scm .u, .scm .a 외 3` | SideChatPane | t-chat | 옮김 |
 | 12 | 스타일 | 날아간 마크의 자리 | `.flyer, .flyer::after` |  |  | 아직 |
 | 13 | 스타일 | 작업대 넓게: 대화 줄이 선과 노드만 남기고 접힌다 | `.mini, .mini .line, .mini .line::before, .mini .nd 외 4` |  |  | 아직 |
-| 14 | 스타일 | 새 탭: 열 수 있는 것의 목록 | `.pickp, .picklist, .pfind, .pfind svg 외 10` |  |  | 아직 |
+| 14 | 스타일 | 새 탭: 열 수 있는 것의 목록 | `.pickp, .picklist, .pfind, .pfind svg 외 10` | PickPane | t-pick | 옮김 |
 | 15 | 스타일 | 작업대: 끝없는 캔버스. | `.cv-canvas` |  |  | 아직 |
-| 16 | 스타일 | 대화 줄에 놓이는 것: 요청과 함께 전해진 줄, 그리고 기다리는 마크 위의 전해질 줄 | `.scroll .cv-cxs, .scroll .cv-ctx, .scroll .ch-turn, .scroll .cv-ctx::before 외 1` |  |  | 아직 |
+| 16 | 스타일 | 대화 줄에 놓이는 것: 요청과 함께 전해진 줄, 그리고 기다리는 마크 위의 전해질 줄 | `.scroll .cv-cxs, .scroll .cv-ctx, .scroll .ch-turn, .scroll .cv-ctx::before 외 1` | CtxRowView, PendingNode, TurnBox.under | t-none 맨 위(전해진 줄)·t-chat(전해질 줄) | 옮김 |
 | 17 | 스타일 | 칸반을 합친 화면 구성: 전환 중의 판은 창 위에 겹쳐 놓이고 대화와 사이드바 뒤에 있다. | `.kb-morph, .sbtn.go, .sbtn.go:hover, .zoom span.go 외 3` |  |  | 아직 |
 | 18 | 스타일 | 답을 기다림 장면의 캔버스 물음: 그림이므로 나타나는 움직임 없이 끝 모습으로 둔다 | `.flyer .cv-ask` |  |  | 아직 |
-| 19 | 코드 | 코드의 글자에 옅은 색을 입힌다: 예약어, 문자열, 주석. | `paint` |  |  | 아직 |
-| 20 | 코드 | 바뀐 줄: [표시, 전 줄 번호, 후 줄 번호, 글, 낱말 단위로 바뀐 부분] | `diffNode` |  |  | 아직 |
+| 19 | 코드 | 코드의 글자에 옅은 색을 입힌다: 예약어, 문자열, 주석. | `paint` | Paint.code, CodeText | t-files·t-changes | 옮김 |
+| 20 | 코드 | 바뀐 줄: [표시, 전 줄 번호, 후 줄 번호, 글, 낱말 단위로 바뀐 부분] | `diffNode` | DiffBox | t-changes | 옮김 |
 | 21 | 코드 | 오른쪽 칸에 열어 둔 탭: [종류, 이름, 그림, 이름의 모양] | `TABS` | TitleBar.tabs | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
-| 22 | 코드 | 새 탭에서 고를 수 있는 것: [그림, 이름, 설명, 단축키] | `OPEN` |  |  | 아직 |
+| 22 | 코드 | 새 탭에서 고를 수 있는 것: [그림, 이름, 설명, 단축키] | `OPEN` | PickPane.open | t-pick | 옮김 |
 | 23 | 코드 | 지금 보는 티켓의 상태는 작업대의 장면을 따른다. | `CURRENT_LINE` | Tickets.currentLine, ZoomModel.ticketRows | -livefilm -livetimes 5,13(사이드바 상태·꼬리) | 옮김(한 줄 글은 칸반 카드에서 쓰므로 7단계) |
 | 24 | 코드 | 칸반 단계: 창에는 판만 있다 | `drawBoard` |  |  | 아직 |
 | 25 | 코드 | 전환 중이던 것을 끝 모습으로 정리한다(도중에 다른 단추를 눌렀을 때) | `stopMorph` |  |  | 아직 |
@@ -359,7 +359,7 @@
 | 28 | 코드 | 나오기: 대화가 그 티켓이 지금 있는 칸의 카드로 줄어들고, 사이드바가 넓어지며 판이 된다 | `leave` |  |  | 아직 |
 | 29 | 코드 | 확대 단계를 바꾼다. | `zoomTo` | TitleBar.zoomControl → ZoomModel.step | - | 옮김 |
 | 30 | 코드 | 접힌 대화 줄의 노드: 예시 대화에서 센다. | `nodes` |  |  | 아직 |
-| 31 | 코드 | 오른쪽 칸 | `bar` |  |  | 아직 |
+| 31 | 코드 | 오른쪽 칸 | `bar` | PaneBar(탭마다) | t-pick·browser·files·changes·term·chat ↔ -right <탭> | 옮김 |
 
 ## 화면 구성: 작업대 칸 (`src/layout_bench.js`)
 

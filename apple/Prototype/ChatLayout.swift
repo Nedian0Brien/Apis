@@ -253,6 +253,8 @@ struct TurnBox: Identifiable {
     var answerGrow = 1.0
     var answerFull = 0.0
     var fullHeight = 0.0
+    /// 요청과 함께 전해진 줄(말풍선 아래 4, 오른쪽 맞춤)
+    var under: [CtxRowBox] = []
     /// 지금 일하는 턴(끝나지 않음): 선 끝이 밝다
     var live: Bool { turn.answer == nil && !turn.stopped }
 
@@ -292,9 +294,22 @@ enum ChatTarget: Equatable {
     }
 }
 
+/// 전해지는 줄 하나의 자리: 줄인 글, 글·주소·없을 때의 말의 폭, 줄 전체의 폭.
+struct CtxRowBox: Hashable {
+    let line: CtxLine
+    let text: String
+    let ct: Double
+    let ca: Double
+    let cn: Double
+    let width: Double
+}
+
 /// 채팅 목록 전체의 자리. 그리는 쪽과 누른 자리를 찾는 쪽이 같은 값을 쓴다.
 struct ChatLayout {
     let turns: [TurnBox]
+    /// 마지막 턴 아래의 「다음 요청에 함께 전해짐」(받침 바로 위)
+    var pending: [CtxRowBox] = []
+    var pendingTop = 0.0
     /// 마지막 턴 아래의 끝 자리까지 더한 높이.
     let height: Double
     let width: Double
@@ -303,7 +318,7 @@ struct ChatLayout {
     var markY: Double { height - ChatMetrics.endHeight + ChatMetrics.markDrop }
 
     @MainActor
-    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil, motion: ChatMotion? = nil, tight: Bool = false) -> ChatLayout {
+    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil, motion: ChatMotion? = nil, tight: Bool = false, pending: [CtxLine] = []) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
         for (index, turn) in turns.enumerated() {
@@ -315,7 +330,8 @@ struct ChatLayout {
             boxes.append(box)
             top += box.height
         }
-        return ChatLayout(turns: boxes, height: top + ChatMetrics.endHeight, width: width)
+        let rows = pending.map { ctxRow($0, avail: width - ChatMetrics.rail - 6, sent: false) }
+        return ChatLayout(turns: boxes, pending: rows, pendingTop: top, height: top + pendingHeight(rows.count) + ChatMetrics.endHeight, width: width)
     }
 
     /// 목록 안의 한 점 아래에 있는 턴.
@@ -407,15 +423,39 @@ struct ChatLayout {
             M.sayMin, M.answerTop + Double(answerLines) * M.lineBox + (isLast ? M.lastAnswerBottom : M.answerBottom)
         )
         let answerHeight = answerFull * answerGrow
-        let workTop = bubble.height + M.requestGap
+        let under = turn.att.map { ctxRow($0, avail: width - M.rail, sent: true) }
+        let workTop = bubble.height + ctxRowsHeight(under.count, lead: 4) + M.requestGap
         let strip = stripBox(turn, expanded: expanded, width: width, tight: tight)
         let full = workTop + max(M.workHeight, strip.size.height) + y * fold.open + answerHeight, g = grow(turn.id)
         return TurnBox(
             turn: turn, top: top, height: full * g,
             isFirst: isFirst, isLast: isLast, fold: fold, bubble: bubble, bubbleLines: bubbleLines,
             workTop: workTop, strip: strip, rows: rows, processHeight: y, answerLines: answerLines, answerHeight: answerHeight,
-            grow: g, answerGrow: answerGrow, answerFull: answerFull, fullHeight: full
+            grow: g, answerGrow: answerGrow, answerFull: answerFull, fullHeight: full, under: under
         )
+    }
+
+    /// 전해지는 줄 묶음의 높이: 줄 26, 사이 1, 앞의 여백.
+    nonisolated static func ctxRowsHeight(_ n: Int, lead: Double) -> Double { n == 0 ? 0 : lead + Double(n) * 26 + Double(n - 1) }
+    /// 「다음 요청에 함께 전해짐」 묶음(.scroll .cv-ctx): 위 4, 글귀(위 4, 18.4, 아래 3), 줄들, 아래 12.
+    nonisolated static func pendingHeight(_ n: Int) -> Double { n == 0 ? 0 : 4 + 4 + 18.4 + 3 + ctxRowsHeight(n, lead: 0) + 12 }
+
+    /// 전해지는 줄 하나의 폭(.cv-cx): 그림 22, 사이 5, 글(12.5, 앞 29자), 주소(고정폭 11.5, 안쪽 5), 없을 때의 말(11.5).
+    /// 줄이 칸보다 넓으면 글과 주소가 1:2의 비율로 줄어든다(flex-shrink 1, 2. 최소 3em, 2em).
+    @MainActor
+    static func ctxRow(_ line: CtxLine, avail: Double, sent: Bool) -> CtxRowBox {
+        let text = line.text.count > 30 ? String(line.text.prefix(29)) + "…" : line.text
+        var ct = TextMeasure.width(text, size: 12.5)
+        var ca = line.addr.isEmpty ? 0 : TextMeasure.width(line.addr, size: 11.5, mono: true) + 10
+        let cn = line.none.isEmpty ? 0 : TextMeasure.width(line.none, size: 11.5)
+        let fixed = 22 + 5 + (ca > 0 ? 5 : 0) + (cn > 0 ? 5 + cn : 0)
+        let over = fixed + ct + ca - avail
+        if over > 0 {
+            let w = ct + 2 * ca
+            ct = max(12.5 * 3, ct - over * ct / w)
+            if ca > 0 { ca = max(11.5 * 2, ca - over * 2 * ca / w) }
+        }
+        return CtxRowBox(line: line, text: text, ct: ct, ca: ca, cn: cn, width: fixed + ct + ca)
     }
 
     /// 작업 줄의 글(`WorkStrip`과 같은 것).

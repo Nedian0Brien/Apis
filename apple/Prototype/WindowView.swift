@@ -49,9 +49,8 @@ struct WindowView: View {
                     Talk(model: model, metrics: m, now: now)
                         .frame(width: m.talkW)
                     if m.right {
-                        // 오른쪽 칸: 탭의 내용은 5단계(브라우저, 파일, 변경, 터미널, 사이드 채팅, 새 탭)와 6단계(작업대)에서 채운다
-                        Rectangle().fill(Tok.panel)
-                            .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
+                        // 오른쪽 칸: 고른 탭의 내용(새 탭, 작업대, 브라우저, 파일, 변경, 터미널, 사이드 채팅)
+                        RightPane(model: model, metrics: m, now: now)
                     }
                 }
             }

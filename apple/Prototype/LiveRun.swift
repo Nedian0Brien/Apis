@@ -38,7 +38,9 @@ struct LiveScript {
             drafts += [.say(Scenario.ask), .user(label), .tool(check), .say(three.answer ?? "")]
             times += [a, a, a + 1.3, a + 1.3]
         }
-        base = Turn(id: three.id, request: three.request, time: three.time, tokens: three.tokens, drafts)
+        var b = Turn(id: three.id, request: three.request, time: three.time, tokens: three.tokens, drafts)
+        b.att = three.att
+        base = b
         stepTimes = times
         endAt = times.last ?? 0
     }

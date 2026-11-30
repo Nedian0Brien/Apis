@@ -265,6 +265,9 @@ final class ZoomModel {
 
     var now: Double { clock.timeIntervalSinceReferenceDate }
 
+    /// 다음 요청에 함께 전해질 것: 오른쪽 칸의 탭에서 짚은 것(작업대는 고정한 판, 6단계).
+    var pendingLines: [CtxLine] { rightShown ? PanePicks.lines[rightTab] ?? [] : [] }
+
     /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
     func metrics(_ size: CGSize) -> WindowMetrics { WindowMetrics(size: size, sidebar: sidebarShown, right: rightShown) }
 
@@ -316,7 +319,7 @@ final class ZoomModel {
         return ChatLayout.make(
             turns: turns, folds: turns.map { fold(of: $0, at: now) },
             width: metrics(size).columnWidth, full: fullCards, expanded: turns.map { expanded($0) },
-            motion: motion(at: now), tight: metrics(size).tight
+            motion: motion(at: now), tight: metrics(size).tight, pending: pendingLines
         )
     }
 

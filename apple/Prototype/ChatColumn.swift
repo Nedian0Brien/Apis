@@ -37,6 +37,11 @@ struct ChatColumn: View {
                 )
                 .offset(y: box.top - scroll)
             }
+            // 다음 요청에 함께 전해질 것: 받침 바로 위
+            if !layout.pending.isEmpty {
+                PendingNode(rows: layout.pending)
+                    .offset(y: layout.pendingTop - scroll)
+            }
             // 선의 끝: 입력 영역 단계 전까지 지금의 마크를 둔다(시안에서는 받침과 마크가 맡는다).
             if endMark {
                 Rectangle()
@@ -142,6 +147,15 @@ struct TurnView: View {
             let up = motion?.rise(box.id) ?? (opacity: 1, y: 0)
             Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble)
                 .opacity(up.opacity).offset(y: up.y)
+            // 요청과 함께 전해진 줄: 말풍선 아래에 오른쪽으로 붙는다
+            if !box.under.isEmpty {
+                VStack(alignment: .trailing, spacing: 1) {
+                    ForEach(box.under, id: \.self) { CtxRowView(row: $0) }
+                }
+                .frame(width: width - M.rail, alignment: .trailing)
+                .offset(x: M.rail, y: box.bubble.maxY + 4)
+                .opacity(up.opacity)
+            }
 
             WorkStrip(turn: box.turn, strip: box.strip, expanded: expanded, workHover: hovered == .work(box.id), lit: lit, toggle: toggle)
                 .offset(x: M.rail - M.stripInset, y: box.workTop + (box.workHeight - box.strip.size.height) / 2)
