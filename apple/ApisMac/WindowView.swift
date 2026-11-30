@@ -417,6 +417,12 @@ struct TitleBar: View {
     @Environment(\.colorScheme) private var scheme
 
     /// 오른쪽 칸에 열어 둔 탭: 종류, 이름, 그림, 이름의 모양(주소·파일은 고정폭)
+    /// 실제 데몬일 때의 탭 이름: 파일 탭은 연 파일의 이름, 아직 붙지 않은 탭은 종류의 이름.
+    @MainActor static func liveTabs(_ model: ZoomModel) -> [(String, String, String, Bool)] {
+        let file = model.live?.panes.filePath.map { ($0 as NSString).lastPathComponent } ?? "파일"
+        return [("bench", "작업대", "bench", false), ("browser", "브라우저", "web", false), ("files", file, "code", model.live?.panes.filePath != nil),
+                ("changes", "변경", "diff", false), ("term", "터미널", "term", false), ("chat", "사이드 채팅", "chat", false)]
+    }
     static let tabs: [(String, String, String, Bool)] = [("bench", "작업대", "bench", false), ("browser", "localhost:3000", "web", true), ("files", "hero.tsx", "code", true), ("changes", "변경", "diff", false), ("term", "zsh", "term", true), ("chat", "사이드 채팅", "chat", false)]
     static let levels = ["칸반", "대화", "사이에 한 말", "과정 전부"]
 
@@ -450,7 +456,7 @@ struct TitleBar: View {
                 HStack(spacing: 0) {
                     // 탭이 칸보다 넓으면 탭 줄이 오른쪽에서 잘리고, 칸 단추는 늘 보인다
                     HStack(spacing: 2) {
-                        ForEach(Self.tabs, id: \.0) { tab in
+                        ForEach(model.isLive ? Self.liveTabs(model) : Self.tabs, id: \.0) { tab in
                             TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
                         }
                         // 새 탭: 고르는 동안에는 그림 없는 「새 탭」이 고른 탭으로 붙는다

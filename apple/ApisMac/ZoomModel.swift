@@ -125,7 +125,7 @@ final class ZoomModel {
             boardDock.captionRest = ""
             goal = zoom
             level = zoom.rounded()
-            if defaults.string(forKey: "right") == "none" { rightShown = false }
+            if let right = defaults.string(forKey: "right") { if right == "none" { rightShown = false } else { rightTab = right } }
             Task { @MainActor [weak self] in self.map { live.attach($0) } }
             return
         }

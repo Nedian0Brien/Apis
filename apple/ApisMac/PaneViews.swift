@@ -208,8 +208,10 @@ struct RightPane: View {
             switch model.rightTab {
             case "pick": PickPane()
             case "browser": BrowserPane()
-            case "files": FilesPane(narrow: metrics.narrow)
-            case "changes": ChangesPane(narrow: metrics.narrow)
+            case "files":
+                if let live = model.live { LiveFilesPane(data: live.panes, narrow: metrics.narrow) } else { FilesPane(narrow: metrics.narrow) }
+            case "changes":
+                if let live = model.live { LiveChangesPane(data: live.panes, narrow: metrics.narrow, branch: model.branchName) } else { ChangesPane(narrow: metrics.narrow) }
             case "term": TermPane()
             case "chat": SideChatPane()
             default: BenchPane(model: model, metrics: metrics, now: now)
@@ -220,7 +222,7 @@ struct RightPane: View {
         .clipped()
         .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
         // 탭의 내용은 그림이라 눌리지 않는다(시안도 inert). 작업대는 손으로 다룬다
-        .allowsHitTesting(model.rightTab == "bench")
+        .allowsHitTesting(model.rightTab == "bench" || (model.isLive && ["files", "changes"].contains(model.rightTab)))
     }
 }
 

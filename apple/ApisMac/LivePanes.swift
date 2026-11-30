@@ -1,0 +1,361 @@
+import SwiftUI
+import ApisProtocol
+import ApisSync
+
+/// 오른쪽 칸의 「변경」과 「파일」이 데몬에서 받아 오는 것. 티켓(에이전트)의 작업 폴더를 본다.
+@MainActor
+@Observable
+final class PaneData {
+    struct DiffFile: Identifiable, Equatable {
+        var id: String { path }
+        let path: String
+        let added: Int
+        let removed: Int
+        let isNew: Bool
+        let isDeleted: Bool
+        /// [표시(@, 공백, +, -), 전 번호, 후 번호, 글]
+        let lines: [DiffRow]
+    }
+    struct DiffRow: Equatable { let mark: String; let old: String; let new: String; let text: String }
+    struct Entry: Identifiable, Equatable { var id: String { path }; let name: String; let path: String; let dir: Bool }
+
+    var cwd = ""
+    var files: [DiffFile] = []
+    var selected: String?
+    var diffError: String?
+    var loadingDiff = false
+    var message = ""
+    var busy: String?
+    var note: String?
+    var dirs: [String: [Entry]] = [:]
+    var open: Set<String> = [""]
+    var filePath: String?
+    var fileText: String?
+    var fileNote: String?
+
+    @ObservationIgnored let store: AgentStore
+    init(store: AgentStore) { self.store = store }
+
+    func use(cwd: String) {
+        guard cwd != self.cwd else { return }
+        self.cwd = cwd
+        files = []; selected = nil; dirs = [:]; open = [""]; filePath = nil; fileText = nil
+    }
+
+    // MARK: 변경
+
+    func loadDiff() async {
+        guard !cwd.isEmpty else { return }
+        loadingDiff = true
+        defer { loadingDiff = false }
+        let cwd = self.cwd
+        do {
+            let raw = try await store.raw { id in
+                ["type": "checkout.diff.get.request", "cwd": .string(cwd), "compare": ["mode": "uncommitted"], "requestId": .string(id)]
+            }
+            let p = raw["payload"]
+            diffError = p?["error"]?["message"]?.stringValue
+            files = (p?["files"]?.arrayValue ?? []).map(Self.parseFile)
+            if selected == nil || !files.contains(where: { $0.path == selected }) { selected = files.first?.path }
+        } catch {
+            diffError = error.localizedDescription
+        }
+    }
+
+    static func parseFile(_ f: JSONValue) -> DiffFile {
+        var rows: [DiffRow] = []
+        for h in f["hunks"]?.arrayValue ?? [] {
+            var o = Int(h["oldStart"]?.numberValue ?? 0), n = Int(h["newStart"]?.numberValue ?? 0)
+            rows.append(DiffRow(mark: "@", old: "", new: "", text: "@@ -\(o),\(Int(h["oldCount"]?.numberValue ?? 0)) +\(n),\(Int(h["newCount"]?.numberValue ?? 0)) @@"))
+            for l in h["lines"]?.arrayValue ?? [] {
+                let text = l["content"]?.stringValue ?? ""
+                switch l["type"]?.stringValue {
+                case "add": rows.append(DiffRow(mark: "+", old: "", new: String(n), text: text)); n += 1
+                case "remove": rows.append(DiffRow(mark: "-", old: String(o), new: "", text: text)); o += 1
+                case "header": continue
+                default: rows.append(DiffRow(mark: " ", old: String(o), new: String(n), text: text)); o += 1; n += 1
+                }
+            }
+        }
+        return DiffFile(path: f["path"]?.stringValue ?? "", added: Int(f["additions"]?.numberValue ?? 0),
+                        removed: Int(f["deletions"]?.numberValue ?? 0), isNew: f["isNew"]?.boolValue ?? false,
+                        isDeleted: f["isDeleted"]?.boolValue ?? false, lines: rows)
+    }
+
+    func commit() async {
+        let msg = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !msg.isEmpty, !cwd.isEmpty else { note = "커밋 메시지를 적으세요"; return }
+        await run("커밋") { cwd in
+            ["type": "checkout_commit_request", "cwd": .string(cwd), "message": .string(msg), "addAll": true]
+        }
+        if note == nil { message = "" }
+        await loadDiff()
+    }
+
+    func push() async {
+        await run("푸시") { cwd in ["type": "checkout_push_request", "cwd": .string(cwd)] }
+    }
+
+    func createPR() async {
+        await run("푸시") { cwd in ["type": "checkout_push_request", "cwd": .string(cwd)] }
+        guard note == nil else { return }
+        await run("PR 만들기") { cwd in ["type": "checkout_pr_create_request", "cwd": .string(cwd)] }
+    }
+
+    private func run(_ what: String, _ body: @escaping @Sendable (String) -> JSONValue) async {
+        busy = what
+        note = nil
+        defer { busy = nil }
+        let cwd = self.cwd
+        do {
+            let raw = try await store.raw({ id in
+                var m = body(cwd)
+                if case .object(var o) = m { o["requestId"] = .string(id); m = .object(o) }
+                return m
+            }, timeout: 120)
+            if let err = raw["payload"]?["error"], err != .null {
+                note = "\(what) 실패: " + (err["message"]?.stringValue ?? err.stringValue ?? "\(err)")
+            } else if let url = raw["payload"]?["url"]?.stringValue ?? raw["payload"]?["pr"]?["url"]?.stringValue {
+                note = "\(what): \(url)"
+            } else {
+                note = "\(what) 완료"
+            }
+        } catch {
+            note = "\(what) 실패: " + error.localizedDescription
+        }
+    }
+
+    // MARK: 파일
+
+    func list(_ path: String) async {
+        guard !cwd.isEmpty else { return }
+        let cwd = self.cwd
+        do {
+            let raw = try await store.raw { id in
+                ["type": "file_explorer_request", "cwd": .string(cwd), "path": .string(path), "mode": "list", "requestId": .string(id)]
+            }
+            let entries = (raw["payload"]?["directory"]?["entries"]?.arrayValue ?? []).map {
+                Entry(name: $0["name"]?.stringValue ?? "", path: $0["path"]?.stringValue ?? "", dir: $0["kind"]?.stringValue == "directory")
+            }
+            dirs[path] = entries.filter { !$0.name.hasPrefix(".") || $0.name == ".github" }
+                .sorted { ($0.dir ? 0 : 1, $0.name.lowercased()) < ($1.dir ? 0 : 1, $1.name.lowercased()) }
+        } catch {
+            fileNote = error.localizedDescription
+        }
+    }
+
+    func toggle(_ e: Entry) async {
+        if e.dir {
+            if open.contains(e.path) { open.remove(e.path) } else { open.insert(e.path); if dirs[e.path] == nil { await list(e.path) } }
+            return
+        }
+        filePath = e.path
+        fileText = nil
+        fileNote = nil
+        let cwd = self.cwd
+        do {
+            let raw = try await store.raw { id in
+                ["type": "file_explorer_request", "cwd": .string(cwd), "path": .string(e.path), "mode": "file", "maxBytes": 400_000, "requestId": .string(id)]
+            }
+            let f = raw["payload"]?["file"]
+            if f?["kind"]?.stringValue == "text" { fileText = f?["content"]?.stringValue ?? "" }
+            else { fileNote = f == nil || f == .null ? (raw["payload"]?["error"]?.stringValue ?? "열 수 없는 파일") : "글이 아닌 파일" }
+        } catch {
+            fileNote = error.localizedDescription
+        }
+    }
+
+    /// 펼친 폴더를 따라 그릴 줄들
+    var rows: [(entry: Entry, depth: Int)] {
+        var out: [(Entry, Int)] = []
+        func walk(_ path: String, _ depth: Int) {
+            for e in dirs[path] ?? [] {
+                out.append((e, depth))
+                if e.dir, open.contains(e.path) { walk(e.path, depth + 1) }
+            }
+        }
+        walk("", 0)
+        return out
+    }
+}
+
+// MARK: 화면
+
+/// 변경: 바뀐 파일 목록, 고른 파일의 바뀐 덩어리, 아래에 커밋·PR.
+struct LiveChangesPane: View {
+    @Bindable var data: PaneData
+    let narrow: Bool
+    let branch: String?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let total = (data.files.reduce(0) { $0 + $1.added }, data.files.reduce(0) { $0 + $1.removed })
+        VStack(spacing: 0) {
+            PaneBar {
+                PaneNote(text: data.files.isEmpty ? (data.loadingDiff ? "불러오는 중" : "바뀐 파일 없음") : "커밋하지 않은 변경 · 파일 \(data.files.count)개 · +\(total.0) −\(total.1)")
+                Spacer(minLength: 0)
+                if let branch { ChipButton(text: branch, icon: "branch") }
+                Button { Task { await data.loadDiff() } } label: { SVGIcon(d: WinIcon.d("reload")).frame(width: 13, height: 13).foregroundStyle(Tok.muted) }
+                    .buttonStyle(.plain).padding(.leading, 6)
+            }
+            HStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(data.files) { f in
+                            let on = f.path == data.selected
+                            Button { data.selected = f.path } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 10) {
+                                        let dir = (f.path as NSString).deletingLastPathComponent
+                                        HStack(spacing: 0) {
+                                            if !dir.isEmpty { Text(dir + "/").foregroundStyle(Tok.muted) }
+                                            Text((f.path as NSString).lastPathComponent)
+                                        }
+                                        .font(.mono(12.5)).monoTrack(12.5).lineLimit(1).truncationMode(.head)
+                                        Spacer(minLength: 0)
+                                        HStack(spacing: 0) {
+                                            Text("+\(f.added)").foregroundStyle(Tok.plus)
+                                            if f.removed > 0 { Text(" "); Text("−\(f.removed)").foregroundStyle(Tok.minus) }
+                                        }
+                                        .font(.mono(12, weight: .medium)).monoTrack(12)
+                                    }
+                                    .frame(height: 20)
+                                    HStack(spacing: 2) {
+                                        let t = max(1, Double(f.added + f.removed))
+                                        Capsule().fill(Tok.plus).frame(width: Double(f.added) / t * 56, height: 3)
+                                        Capsule().fill(Tok.minus).frame(width: Double(f.removed) / t * 56, height: 3)
+                                    }
+                                    .padding(.top, 3)
+                                }
+                                .foregroundStyle(on ? Tok.fg : Tok.sub)
+                                .padding(.vertical, 7).padding(.horizontal, 8)
+                                .background(on ? Tok.chip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 8))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 10).padding(.horizontal, 8)
+                }
+                .frame(width: narrow ? 200 : 250)
+                .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
+
+                ScrollView([.vertical, .horizontal]) {
+                    if let f = data.files.first(where: { $0.path == data.selected }) {
+                        VStack(spacing: 0) {
+                            HStack(spacing: 6) {
+                                Text(f.path).font(.mono(12, weight: .semibold)).monoTrack(12).foregroundStyle(Tok.fg)
+                                if f.isNew { Text("새 파일").font(.system(size: 11)).foregroundStyle(Tok.plus) }
+                                if f.isDeleted { Text("지운 파일").font(.system(size: 11)).foregroundStyle(Tok.minus) }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 12).frame(height: 36)
+                            .background(Tok.panelTop)
+                            .overlay(alignment: .bottom) { Rectangle().fill(Tok.chipLine).frame(height: 1) }
+                            DiffBox(lines: f.lines.prefix(1500).map { ($0.mark, $0.old, $0.new, $0.text, "") })
+                        }
+                        .background(Tok.panel)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tok.chipLine, lineWidth: 1))
+                        .padding(14)
+                    } else if let err = data.diffError {
+                        Text(err).font(.system(size: 13)).foregroundStyle(Tok.muted).padding(20)
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                TextField("커밋 메시지", text: $data.message)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13.5)).foregroundStyle(Tok.fg)
+                    .padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
+                    .background(Tok.card, in: RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: 1))
+                    .onSubmit { Task { await data.commit() } }
+                Button { Task { await data.createPR() } } label: { ChipButton(text: data.busy == "PR 만들기" ? "PR 만드는 중" : "PR 만들기") }
+                    .buttonStyle(.plain).disabled(data.busy != nil)
+                Button { Task { await data.push() } } label: { ChipButton(text: data.busy == "푸시" ? "푸시하는 중" : "푸시") }
+                    .buttonStyle(.plain).disabled(data.busy != nil)
+                Button { Task { await data.commit() } } label: { ChipButton(text: data.busy == "커밋" ? "커밋하는 중" : "커밋", pri: true) }
+                    .buttonStyle(.plain).disabled(data.busy != nil || data.files.isEmpty)
+            }
+            .padding(.vertical, 10).padding(.horizontal, 12)
+            .background(Tok.panelTop)
+            .overlay(alignment: .top) {
+                VStack(spacing: 0) {
+                    if let note = data.note {
+                        Text(note).font(.system(size: 12)).foregroundStyle(Tok.sub).lineLimit(2).textSelection(.enabled)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Tok.panelTop)
+                            .offset(y: -28)
+                    }
+                    Rectangle().fill(Tok.line).frame(height: 1)
+                }
+            }
+        }
+        .task(id: data.cwd) { await data.loadDiff() }
+    }
+}
+
+/// 파일: 작업 폴더의 나무와 고른 파일(읽기 전용, 편집은 외부 편집기).
+struct LiveFilesPane: View {
+    @Bindable var data: PaneData
+    let narrow: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PaneBar {
+                PaneNote(text: (data.cwd as NSString).lastPathComponent)
+                Spacer(minLength: 0)
+                if let path = data.filePath {
+                    Button { NSWorkspace.shared.open(URL(fileURLWithPath: data.cwd).appendingPathComponent(path)) } label: { ChipButton(text: "편집기에서 열기", icon: "code") }
+                        .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(data.rows, id: \.entry.path) { row in
+                            let e = row.entry, on = e.path == data.filePath
+                            Button { Task { await data.toggle(e) } } label: {
+                                HStack(spacing: 7) {
+                                    SVGIcon(d: WinIcon.d(e.dir ? "folder" : "code")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
+                                    Text(e.name).font(.system(size: 13)).foregroundStyle(e.dir || on ? Tok.fg : Tok.sub).lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.leading, 8 + Double(row.depth) * 14).padding(.trailing, 8).frame(height: 28)
+                                .background(on ? Tok.chip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 10).padding(.horizontal, 8)
+                }
+                .frame(width: narrow ? 190 : 220)
+                .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
+
+                ScrollView([.vertical, .horizontal]) {
+                    if let text = data.fileText {
+                        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).prefix(4000)
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
+                                HStack(spacing: 0) {
+                                    Text(String(i + 1)).font(.mono(12.5)).monoTrack(12.5).foregroundStyle(Tok.dim)
+                                        .frame(width: 40, alignment: .trailing).padding(.trailing, 14)
+                                    CodeText(text: String(l)).foregroundStyle(Tok.sub).fixedSize()
+                                }
+                                .frame(height: 21)
+                            }
+                        }
+                        .padding(.vertical, 10)
+                        .textSelection(.enabled)
+                    } else if let note = data.fileNote {
+                        Text(note).font(.system(size: 13)).foregroundStyle(Tok.muted).padding(20)
+                    }
+                }
+            }
+        }
+        .task(id: data.cwd) { if data.dirs[""] == nil { await data.list("") } }
+    }
+}

@@ -28,6 +28,21 @@ struct ZoomScreen: View {
                         x: m.columnX + ChatMetrics.rail / 2,
                         y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2))
                 }
+
+                // 데몬이 돌려준 오류: 제목 줄 아래 가운데에 잠시 선다
+                if let message = model.liveMessage {
+                    Text(message)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Tok.fg)
+                        .lineLimit(2)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Tok.panel, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tok.sand, lineWidth: 1))
+                        .frame(maxWidth: 520)
+                        .frame(width: size.width)
+                        .offset(y: 54)
+                        .transition(.opacity)
+                }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .clipped()

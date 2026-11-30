@@ -22,8 +22,12 @@ final class LiveLink {
 
     struct Question { let header: String; let spec: AskSpec }
 
+    /// 오른쪽 칸의 변경·파일(지금 보는 티켓의 폴더)
+    let panes: PaneData
+
     init(store: AgentStore) {
         self.store = store
+        panes = PaneData(store: store)
     }
 
     func attach(_ model: ZoomModel) {
@@ -76,6 +80,7 @@ final class LiveLink {
             store.watchTimeline(first.id)
         }
         syncDock(model)
+        if let cwd = store.agents[model.ticketID]?.snapshot.cwd { panes.use(cwd: cwd) }
         if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first ?? agents.first?.snapshot.cwd }
         model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
     }
@@ -427,6 +432,32 @@ final class LiveLink {
         }
     }
 
+    // MARK: 커진 마크에서 고른 값
+
+    static func modelId(_ label: String) -> String? {
+        let parts = label.split(separator: " ")
+        guard parts.count == 2, ["Fable", "Opus", "Sonnet", "Haiku"].contains(String(parts[0])) else { return nil }
+        return "claude-" + parts[0].lowercased() + "-" + parts[1].replacingOccurrences(of: ".", with: "-")
+    }
+    static let effortIds = ["낮음": "low", "보통": "medium", "높음": "high", "아주 높음": "xhigh", "최대": "max"]
+    static let modeIds = ["매번 묻기": "default", "고칠 때 묻지 않음": "acceptEdits", "계획만": "plan", "묻지 않음": "bypassPermissions"]
+
+    /// 지금 보는 티켓에 바로 적용한다(다음 턴부터).
+    func apply(_ key: String, _ value: String, to agentId: String) {
+        Task {
+            do {
+                switch key {
+                case "model": if let id = Self.modelId(value) { try await store.setModel(agentId, model: id) }
+                case "effort": if let id = Self.effortIds[value] { try await store.setThinking(agentId, option: id) }
+                case "perm": if let id = Self.modeIds[value] { try await store.setMode(agentId, mode: id) }
+                default: break
+                }
+            } catch {
+                model?.liveError(error.localizedDescription)
+            }
+        }
+    }
+
     /// 판 아래의 마크에게 시킨 새 일: 고른 프로젝트 폴더에서 새 에이전트를 만든다.
     /// 글 앞에 `@이름`을 붙이면 그 이름의 프로젝트(아는 에이전트들의 폴더)에서 만든다.
     func create(_ text: String) {
@@ -443,7 +474,14 @@ final class LiveLink {
         let provider = settings["provider"] == "Codex" ? "codex" : "claude"
         Task {
             do {
-                let id = try await store.create(cwd: cwd, prompt: prompt, provider: provider, title: ZoomModel.titleOf(prompt))
+                let claude = provider == "claude"
+                let id = try await store.create(
+                    cwd: cwd, prompt: prompt, provider: provider,
+                    model: claude ? settings["model"].flatMap(Self.modelId) : nil,
+                    modeId: claude ? settings["perm"].flatMap { Self.modeIds[$0] } : nil,
+                    thinking: claude ? settings["effort"].flatMap { Self.effortIds[$0] } : nil,
+                    title: ZoomModel.titleOf(prompt)
+                )
                 targetProject = cwd
                 if !id.isEmpty { model?.liveCreated(id) }
             } catch {

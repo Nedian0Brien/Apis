@@ -316,6 +316,7 @@ extension ZoomModel {
     /// 하나를 골라 둔다. 프로바이더를 바꾸면 그 프로바이더의 첫 모델이 된다. 받침 위의 꼬리표가 따라 바뀐다.
     func choose(_ key: String, _ value: String) {
         settings[key] = value
+        if let live, !ticketID.isEmpty { live.apply(key, value, to: ticketID) }
         if key == "provider" { settings["model"] = MarkRole.models[value]?.first ?? "" }
         dock.model = setting("model")
         dock.captionRest = " · " + setting("provider") + " · " + setting("perm") + (setting("speed") == "표준" ? "" : " · " + setting("speed"))
