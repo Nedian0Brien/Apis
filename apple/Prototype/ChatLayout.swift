@@ -4,12 +4,23 @@ import SwiftUI
 /// 글의 크기를 화면에 그리기 전에 잰다. 재는 것과 그리는 것이 서로를 다시 부르지 않게 하려는 것이다.
 @MainActor
 enum TextMeasure {
-    static func font(_ size: Double, mono: Bool = false, weight: NSFont.Weight = .regular) -> NSFont {
-        mono ? .monospacedSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
+    static func font(_ size: Double, mono: Bool = false, weight: NSFont.Weight = .regular, digits: Bool = false) -> NSFont {
+        if mono { return .monospacedSystemFont(ofSize: size, weight: weight) }
+        return digits ? .monospacedDigitSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
     }
 
-    /// 고정폭 글꼴의 자간. 브라우저는 SF Mono에 작은 크기의 자간 보정을 하지 않아 그 폭에 맞춘다.
-    nonisolated static func monoTracking(_ size: Double) -> Double { -0.27 * size / 13 }
+    /// 숫자를 같은 폭으로 쓰는 글(`font-variant-numeric:tabular-nums`)의 너비.
+    static func digitsWidth(_ text: String, size: Double) -> Double {
+        let key = "d|\(size)|\(text)"
+        if let known = widths[key] { return known }
+        let w = (text as NSString).size(withAttributes: [.font: font(size, digits: true)]).width
+        widths[key] = w
+        return w
+    }
+
+    /// 고정폭 글꼴의 자간. Chrome의 SF Mono는 글자 폭이 CoreText보다 크기의 1.61%만큼 좁다(12.5에서 7.526 대 7.727).
+    /// 그 폭에 맞춰야 긴 출력 줄이 시안과 같은 자리에서 꺾인다.
+    nonisolated static func monoTracking(_ size: Double) -> Double { -0.0161 * size }
 
     private static func attributes(_ size: Double, mono: Bool, weight: NSFont.Weight) -> [NSAttributedString.Key: Any] {
         var a: [NSAttributedString.Key: Any] = [.font: font(size, mono: mono, weight: weight)]
@@ -153,6 +164,15 @@ struct Fold: Equatable, Sendable {
     }
 }
 
+/// 작업 줄의 띠(`.strip`): 종류 그림, 수치, 끝의 글자가 넘치면 다음 줄로 넘어간다(flex-wrap, 사이 12/6).
+/// 자리는 띠의 안쪽(여백 10/5 안) 왼쪽 위가 원점이다.
+struct StripBox {
+    let kinds: CGRect
+    let stats: CGRect
+    let act: CGRect
+    let size: CGSize
+}
+
 /// 도구 카드 머리 줄에 놓이는 것 하나. 자리는 머리 줄의 왼쪽 위가 원점이다.
 struct HeadItem {
     enum Kind { case name, target, result, meta }
@@ -208,6 +228,7 @@ struct TurnBox: Identifiable {
     let bubble: CGRect
     let bubbleLines: Int
     let workTop: Double
+    let strip: StripBox
     let rows: [RowBox]
     /// 지금의 `spread`에서 다 보였을 때의 과정 높이.
     let processHeight: Double
@@ -217,7 +238,9 @@ struct TurnBox: Identifiable {
     var id: String { turn.id }
     /// 과정이 보이는 정도. 0 접힘, 1 보임.
     var open: Double { fold.open }
-    var processTop: Double { workTop + ChatMetrics.workHeight }
+    /// 작업 줄의 높이: 38, 띠가 꺾여 두 줄이 되면 그만큼.
+    var workHeight: Double { max(ChatMetrics.workHeight, strip.size.height) }
+    var processTop: Double { workTop + workHeight }
     var answerTop: Double { processTop + processHeight * open }
     /// 접을 과정이 있는지.
     var foldable: Bool { !rows.isEmpty && turn.answer != nil }
@@ -258,14 +281,15 @@ struct ChatLayout {
     var markY: Double { height - ChatMetrics.endHeight + ChatMetrics.markDrop }
 
     @MainActor
-    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = []) -> ChatLayout {
+    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
         for (index, turn) in turns.enumerated() {
             var fold = Fold(open: clamp01(folds[index].open), spread: clamp01(folds[index].spread))
             // 끝나지 않은 턴은 과정이 다 펼쳐져 있다.
             if turn.answer == nil { fold = .full }
-            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full)
+            let open = expanded?[index] ?? fold.near(.full)
+            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open)
             boxes.append(box)
             top += box.height
         }
@@ -311,7 +335,7 @@ struct ChatLayout {
     /// 답은 잘린 높이만큼 통째로 오르내린다. 이어서 쓴 도구는 묶은 줄(42)과 카드들이 `spread`에 따라 함께 접히고 열린다.
     @MainActor
     private static func turnBox(
-        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>
+        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>, expanded: Bool
     ) -> TurnBox {
         typealias M = ChatMetrics
 
@@ -353,11 +377,56 @@ struct ChatLayout {
             M.sayMin, M.answerTop + Double(answerLines) * M.lineBox + (isLast ? M.lastAnswerBottom : M.answerBottom)
         )
         let workTop = bubble.height + M.requestGap
+        let strip = stripBox(turn, expanded: expanded, width: width)
         return TurnBox(
-            turn: turn, top: top, height: workTop + M.workHeight + y * fold.open + answerHeight,
+            turn: turn, top: top, height: workTop + max(M.workHeight, strip.size.height) + y * fold.open + answerHeight,
             isFirst: isFirst, isLast: isLast, fold: fold, bubble: bubble, bubbleLines: bubbleLines,
-            workTop: workTop, rows: rows, processHeight: y, answerLines: answerLines, answerHeight: answerHeight
+            workTop: workTop, strip: strip, rows: rows, processHeight: y, answerLines: answerLines, answerHeight: answerHeight
         )
+    }
+
+    /// 작업 줄의 글(`WorkStrip`과 같은 것).
+    static func stripStats(_ turn: Turn) -> [String] {
+        var parts = ["도구 \(turn.tools.count)회", turn.done ? turn.time : "일하는 중"]
+        if turn.done { parts.append(turn.tokens) }
+        if turn.added + turn.removed > 0 { parts.append("+\(turn.added) −\(turn.removed)") }
+        return parts
+    }
+
+    static func stripAct(_ turn: Turn, expanded: Bool) -> String { expanded || !turn.done ? "접기" : "펼치기" }
+
+    /// 작업 줄의 띠: 종류 그림(15, 사이 8), 수치(가운뎃점 둘레 6), 끝의 글자를 사이 12로 늘어놓고, 띠의 너비(줄 너비 − 58 − 여백 20)를 넘으면 꺾는다.
+    @MainActor
+    static func stripBox(_ turn: Turn, expanded: Bool, width: Double) -> StripBox {
+        let n = Double(turn.kinds.count)
+        let kindsW = n > 0 ? n * 15 + (n - 1) * 8 : 0
+        let parts = stripStats(turn)
+        let dot = TextMeasure.width("·", size: 13) + 12
+        let statsW = parts.map { TextMeasure.digitsWidth($0, size: 13) }.reduce(0, +) + Double(parts.count - 1) * dot
+        let actW = TextMeasure.width(stripAct(turn, expanded: expanded), size: 13)
+        let limit = width - (ChatMetrics.rail - ChatMetrics.stripInset) - 20
+        let items: [(Double, Double)] = [(kindsW, n > 0 ? 15 : 0), (statsW, ChatMetrics.smallBox), (actW, ChatMetrics.smallBox)]
+        var frames: [CGRect] = []
+        var lines: [[Int]] = [[]]
+        var used = 0.0
+        for (i, item) in items.enumerated() {
+            let need = (lines[lines.count - 1].isEmpty ? 0 : 12) + item.0
+            if !lines[lines.count - 1].isEmpty, used + need > limit + 0.5 { lines.append([i]); used = item.0 }
+            else { lines[lines.count - 1].append(i); used += need }
+        }
+        frames = Array(repeating: .zero, count: 3)
+        var y = 0.0, maxW = 0.0
+        for line in lines {
+            let h = line.map { items[$0].1 }.max() ?? 0
+            var x = 0.0
+            for i in line {
+                frames[i] = CGRect(x: x, y: y + (h - items[i].1) / 2, width: items[i].0, height: items[i].1)
+                x += items[i].0 + 12
+            }
+            maxW = max(maxW, x - 12)
+            y += h + 6
+        }
+        return StripBox(kinds: frames[0], stats: frames[1], act: frames[2], size: CGSize(width: maxW + 20, height: y - 6 + 10))
     }
 
     /// 말풍선: 오른쪽에 붙고, 글이 짧으면 글 너비만큼만 차지한다(최대 너비는 줄 너비의 78%).
@@ -414,7 +483,8 @@ struct ChatLayout {
         var items: [(HeadItem.Kind, Double, Double)] = [(.name, w.name, 12 * 1.62), (.target, min(w.target, inner), 13 * 1.62 + 4)]
         // 결과 칸은 비어 있어도 자리를 차지한다(빈 span에도 사이 10이 붙는다).
         items.append((.result, w.result, 13 * 1.62))
-        items.append((.meta, w.meta, 12 * 1.62))
+        // 시간 글자가 없으면 이 칸의 높이는 표시(15)다.
+        items.append((.meta, w.meta, ToolCard.metaText(step).isEmpty ? 15 : 12 * 1.62))
         var lines: [[(HeadItem.Kind, Double, Double)]] = [[]]
         var used = 0.0
         for item in items {

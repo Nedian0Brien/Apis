@@ -74,7 +74,8 @@ struct ChatLayer: View {
 
             ChatColumn(
                 layout: layout, scroll: scroll, viewport: viewport, state: ticket.state,
-                hovered: model.hovered, expanded: { model.expanded($0) }
+                hovered: model.hovered, expanded: { model.expanded($0) },
+                toggle: { model.toggle(turn: $0, in: size) }
             )
                 .frame(width: columnWidth, height: viewport, alignment: .topLeading)
                 .offset(x: pad, y: headerBottom)

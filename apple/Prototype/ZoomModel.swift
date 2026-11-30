@@ -146,7 +146,7 @@ final class ZoomModel {
     func layout(in size: CGSize, at now: Date) -> ChatLayout {
         ChatLayout.make(
             turns: ticket.turns, folds: ticket.turns.map { fold(of: $0, at: now) },
-            width: ChatMetrics.columnWidth(size), full: fullCards
+            width: ChatMetrics.columnWidth(size), full: fullCards, expanded: ticket.turns.map { expanded($0) }
         )
     }
 

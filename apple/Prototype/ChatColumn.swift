@@ -12,6 +12,8 @@ struct ChatColumn: View {
     /// 캔버스에서 보고 있는 턴(`.sel`). 요청의 고리만 포인트 색이 된다.
     var selected: String?
     var expanded: (Turn) -> Bool = { _ in false }
+    /// 손쉬운 사용에서 작업 줄을 눌렀을 때. 포인터의 누르기는 `ZoomModel`이 창 전체에서 받는다.
+    var toggle: (String) -> Void = { _ in }
     var fades = true
     /// 선 끝의 마크를 그릴지. 대조 그림에서는 시안의 부품처럼 빼 둔다.
     var endMark = true
@@ -23,7 +25,8 @@ struct ChatColumn: View {
         ZStack(alignment: .topLeading) {
             ForEach(layout.turns) { box in
                 TurnView(
-                    box: box, width: layout.width, expanded: expanded(box.turn), hovered: hovered, selected: box.id == selected
+                    box: box, width: layout.width, expanded: expanded(box.turn), hovered: hovered, selected: box.id == selected,
+                    toggle: { toggle(box.id) }
                 )
                 .offset(y: box.top - scroll)
             }
@@ -102,6 +105,7 @@ struct TurnView: View {
     let expanded: Bool
     let hovered: ChatTarget?
     let selected: Bool
+    var toggle: () -> Void = {}
 
     private typealias M = ChatMetrics
     private var railX: Double { M.rail / 2 }
@@ -118,8 +122,8 @@ struct TurnView: View {
             RingNode(edge: selected ? Tok.accentText : Tok.dim).position(x: railX, y: M.ringDrop)
             Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble)
 
-            WorkStrip(turn: box.turn, expanded: expanded, workHover: hovered == .work(box.id), lit: lit)
-                .offset(x: M.rail - M.stripInset, y: box.workTop + (M.workHeight - M.stripHeight) / 2)
+            WorkStrip(turn: box.turn, strip: box.strip, expanded: expanded, workHover: hovered == .work(box.id), lit: lit, toggle: toggle)
+                .offset(x: M.rail - M.stripInset, y: box.workTop + (box.workHeight - box.strip.size.height) / 2)
 
             if box.open > 0 { process }
 
@@ -274,51 +278,57 @@ struct ToolRun: View {
 /// 누른 자리는 `ZoomModel`이 창 전체에서 받아 찾는다. 여기서는 손쉬운 사용의 누르기만 받는다.
 struct WorkStrip: View {
     let turn: Turn
+    /// 띠 안의 자리. 좁으면 끝의 글자나 수치가 다음 줄로 넘어간다.
+    let strip: StripBox
     let expanded: Bool
     /// 작업 줄 위에 포인터가 있다(끝의 글자가 진해진다).
     let workHover: Bool
     /// 작업 줄이나 꺾쇠 위에 포인터가 있다(바탕이 깔리고 글자가 밝아진다).
     let lit: Bool
+    var toggle: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 12) {
-            if !turn.kinds.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(turn.kinds, id: \.self) { kind in
-                        ChatGlyph(name: kind.rawValue, size: 15).foregroundStyle(Tok.dim)
-                    }
+        let parts = ChatLayout.stripStats(turn)
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: 8) {
+                ForEach(turn.kinds, id: \.self) { kind in
+                    ChatGlyph(name: kind.rawValue, size: 15).foregroundStyle(Tok.dim)
                 }
             }
+            .offset(x: strip.kinds.minX, y: strip.kinds.minY)
             HStack(spacing: 0) {
-                Text("도구 \(turn.tools.count)회")
-                separator
-                Text(turn.done ? turn.time : "일하는 중")
-                if turn.done {
-                    separator
-                    Text(turn.tokens)
-                }
-                if turn.added + turn.removed > 0 {
-                    separator
-                    Text("\(Text("+\(turn.added)").foregroundStyle(Tok.plus)) \(Text("−\(turn.removed)").foregroundStyle(Tok.minus))")
+                ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
+                    if i > 0 { separator }
+                    if part.hasPrefix("+"), turn.added + turn.removed > 0, i == parts.count - 1 {
+                        Text("\(Text("+\(turn.added)").foregroundStyle(Tok.plus)) \(Text("−\(turn.removed)").foregroundStyle(Tok.minus))")
+                    } else {
+                        Text(part)
+                    }
                 }
             }
             .font(.system(size: ChatMetrics.smallSize).monospacedDigit())
             .foregroundStyle(lit ? Tok.sub : Tok.muted)
-            Text(expanded || !turn.done ? "접기" : "펼치기")
+            .frame(height: ChatMetrics.smallBox)
+            .fixedSize()
+            .offset(x: strip.stats.minX, y: strip.stats.minY)
+            Text(ChatLayout.stripAct(turn, expanded: expanded))
                 .foregroundStyle(Tok.accentText)
                 .opacity(workHover ? 1 : 0.85)
+                .frame(height: ChatMetrics.smallBox)
+                .fixedSize()
+                .offset(x: strip.act.minX, y: strip.act.minY)
         }
         .font(.system(size: ChatMetrics.smallSize))
-        .frame(height: ChatMetrics.smallBox)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
+        .frame(width: strip.size.width, height: strip.size.height, alignment: .topLeading)
         .background(Tok.hover.opacity(lit ? 1 : 0), in: RoundedRectangle(cornerRadius: 8))
-        .fixedSize()
         // 포인터를 올리면 바로 밝아지고, 떠나면 0.15초에 걸쳐 돌아간다.
         .animation(lit ? nil : .easeOut(duration: 0.15), value: lit)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(expanded ? "과정 펼쳐짐" : "과정 접힘")
+        .accessibilityAction { toggle() }
     }
 
     private var separator: some View {

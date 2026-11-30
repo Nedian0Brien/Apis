@@ -76,7 +76,7 @@ struct ApisPrototypeApp: App {
         // `-chatsheet <경로>`: 대화 기둥 하나를 시안의 대조 페이지(apple/parity/capture/chatref.py)와 같은 자리(왼쪽 40, 위 30)에 그려 쓰고 끝낸다.
         // `-chatfixture scenario|tools`(예시 대화, 도구 기록 시안의 한 턴), `-chatlevel 1|2|3`, `-chatwidth <너비>`, `-full <카드 순번,...>`.
         // `-chatdump <경로>`: 같은 조건에서 줄마다의 위치를 JSON으로 쓴다(시안 쪽 식과 같은 꼴).
-        if defaults.string(forKey: "chatsheet") != nil || defaults.string(forKey: "chatdump") != nil {
+        if defaults.string(forKey: "chatsheet") != nil || defaults.string(forKey: "chatdump") != nil || defaults.bool(forKey: "chatcheck") {
             Self.chatSheet(defaults)
             exit(0)
         }
@@ -87,7 +87,13 @@ struct ApisPrototypeApp: App {
     }
 
     private static func chatSheet(_ defaults: UserDefaults) {
-        let turns = defaults.string(forKey: "chatfixture") == "tools" ? [Scenario.toolsTurn] : Scenario.turns
+        var turns = defaults.string(forKey: "chatfixture") == "tools" ? [Scenario.toolsTurn] : Scenario.turns
+        // `live`: 셋째 턴이 여섯째 걸음까지 와서 일하는 중인 모습(시안의 `turnOf(turn, { upto: 6 })`).
+        if defaults.string(forKey: "chatfixture") == "live", var last = turns.popLast() {
+            last.steps = Array(last.steps.prefix(6))
+            last.done = false
+            turns.append(last)
+        }
         let level = defaults.object(forKey: "chatlevel") == nil ? 3 : defaults.integer(forKey: "chatlevel")
         let width = defaults.object(forKey: "chatwidth") == nil ? 738.0 : defaults.double(forKey: "chatwidth")
         // 시안의 단계: 1 요청과 답(과정 접힘, 카드 쪽이 켜짐), 2 사이에 한 말과 묶은 줄, 3 전부. 마지막 턴은 늘 전부.
@@ -97,15 +103,59 @@ struct ApisPrototypeApp: App {
         let cards = turns.flatMap { $0.steps.compactMap(\.tool) }.filter { $0.out != nil || $0.diff != nil || $0.hits != nil || $0.note != nil }
         let picks = (defaults.string(forKey: "full") ?? "").split(separator: ",").compactMap { Int($0) }
         let full = Set(picks.compactMap { $0 < cards.count ? cards[$0].id : nil })
-        let layout = ChatLayout.make(turns: turns, folds: folds, width: width, full: full)
+        let layout = ChatLayout.make(turns: turns, folds: folds, width: width, full: full, expanded: turns.map { level >= 3 || $0.id == turns.last?.id })
         let height = layout.height - ChatMetrics.endHeight
+
+        // `-chatcheck`: 잰 줄 수와 SwiftUI가 실제로 그린 줄 수를 글마다 견주고, 「더 보기」의 가운데를 누르면 그 카드가 잡히는지 본다.
+        if defaults.bool(forKey: "chatcheck") {
+            var bad = 0
+            func drawn(_ text: Text, width: Double, box: Double) -> Int {
+                let r = ImageRenderer(content: text.lineHeight(.exact(points: box)).frame(width: width, alignment: .leading).fixedSize(horizontal: false, vertical: true))
+                return Int(((r.nsImage?.size.height ?? 0) / box).rounded())
+            }
+            func check(_ what: String, _ measured: Int, _ text: Text, _ width: Double, _ box: Double) {
+                let n = drawn(text, width: width, box: box)
+                if n != measured { bad += 1; print("줄 수 다름 \(what): 잼 \(measured), 그림 \(n)") }
+            }
+            let prose = { (s: String) in Text(s).font(.system(size: ChatMetrics.textSize)) }
+            let messageWidth = min(ChatMetrics.messageMax, width - ChatMetrics.rail)
+            for box in layout.turns {
+                check("\(box.id) 요청", box.bubbleLines, prose(box.turn.request), box.bubble.width - 34, ChatMetrics.lineBox)
+                if let a = box.turn.answer { check("\(box.id) 답", box.answerLines, prose(a), messageWidth, ChatMetrics.lineBox) }
+                for row in box.rows {
+                    switch row.content {
+                    case .say(let t, let n): check(row.id, n, prose(t), messageWidth, ChatMetrics.lineBox)
+                    case .user(let t, let b, let n): check(row.id, n, prose(t), b.width - 34, ChatMetrics.lineBox)
+                    case .run(let run):
+                        for card in run.cards {
+                            let w = width - ChatMetrics.rail - 2 - 24
+                            for line in card.lines {
+                                let s = card.step
+                                let t = s.hits.map { ToolCard.hitText($0[line.index]) } ?? (s.out ?? s.diff)?[line.index].text ?? ""
+                                guard s.note == nil || s.out != nil || s.diff != nil || s.hits != nil else { continue }
+                                check("\(card.id) 줄 \(line.index)", line.rows,
+                                      Text(t.isEmpty ? " " : t).font(.system(size: ChatMetrics.codeSize, design: .monospaced)).tracking(TextMeasure.monoTracking(ChatMetrics.codeSize)),
+                                      w, ChatMetrics.codeBox)
+                            }
+                            if card.more != nil {
+                                let listTop = box.processTop + row.top + ChatMetrics.packHeight * (1 - box.fold.spread)
+                                let f = ChatLayout.moreFrame(card, listTop: listTop)
+                                let hit = layout.target(at: CGPoint(x: f.midX, y: box.top + f.midY))
+                                if hit != .more(card.id) { bad += 1; print("더 보기 자리 어긋남 \(card.id): \(String(describing: hit))") }
+                            }
+                        }
+                    }
+                }
+            }
+            print(bad == 0 ? "맞음 \(Int(width))" : "다름 \(bad)")
+        }
 
         if let path = defaults.string(forKey: "chatdump") {
             var rows: [[String: Any]] = []
             func put(_ c: String, _ y: Double, _ h: Double) { rows.append(["c": c, "y": (y * 100).rounded() / 100, "h": (h * 100).rounded() / 100]) }
             for box in layout.turns {
                 put("req", box.top, box.workTop)
-                put("work", box.top + box.workTop, ChatMetrics.workHeight)
+                put("work", box.top + box.workTop, box.workHeight)
                 if box.open > 0.5 {
                     for row in box.rows {
                         let y = box.top + box.processTop + row.top

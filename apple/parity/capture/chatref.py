@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """대화 줄 대조 페이지: 화면 구성·작업대가 쓰는 채팅 부품(src/chat_kit)으로 대화 기둥 하나를 그린다.
 
-python3 chatref.py <design 작업 폴더> <출력 html> <예시: scenario|tools> <단계: 1|2|3> <너비> <테마: light|dark> [펼친 카드: 0,3]
+python3 chatref.py <design 작업 폴더> <출력 html> <예시: scenario|tools|live> <단계: 1|2|3> <너비> <테마: light|dark> [펼친 카드: 0,3]
 
 줄마다 위치를 뜨는 식은 DUMP에 있다: node cdp2.mjs file://<출력> 800 "$(python3 chatref.py --dump)" shot.png
 """
@@ -39,7 +39,10 @@ script = chat_kit.js() + read('src/scenario.js') + steps + u'''
   var turns = fixture === "tools" ? [{ id: "tools", request: "서버에서 요약 API가 500 오류를 내. 고쳐 줘.", time: "1분 42초", tokens: "18.2k 토큰", steps: STEPS }] : SCENARIO;
   turns.forEach(function (turn, i) {
     var last = i === turns.length - 1;
-    col.appendChild(Chat.turnOf(turn, { view: last || level === 3 ? "O" : level === 2 ? "M" : "A" }));
+    var opts = { view: last || level === 3 ? "O" : level === 2 ? "M" : "A" };
+    // live: 마지막 턴이 여섯째 걸음까지 와서 일하는 중
+    if (fixture === "live" && last) opts.upto = 6;
+    col.appendChild(Chat.turnOf(turn, opts));
   });
   var cards = col.querySelectorAll(".ch-tb");
   full.forEach(function (i) { var more = cards[i] && cards[i].querySelector(".ch-more"); if (more) more.click(); });
