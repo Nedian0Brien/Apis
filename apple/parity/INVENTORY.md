@@ -331,7 +331,7 @@
 |---|---|---|---|---|---|---|
 | 1 | 스타일 | 몸통: 대화 줄과 작업대 | `.body, .talk, .scroll` | Talk | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
 | 2 | 스타일 | 접힌 대화 줄의 노드(.hexn)와 새 탭 목록의 최근 항목(.prow.rec)이 함께 쓰는 규칙 | `.rec, .rec b, .rec small, .rec code 외 6` |  |  | 아직 |
-| 3 | 스타일 | 입력 영역의 자리: 대화 줄의 좌우 여백과 같다. | `.askw, .askw .ch-obj i, .ch-obj .slot, .askw.tight .ch-long 외 1` | Talk(받침 자리, tight이면 captionRest 비움) | t-1180-chat ↔ -width 1180 | 옮김 |
+| 3 | 스타일 | 입력 영역의 자리: 대화 줄의 좌우 여백과 같다. | `.askw, .askw .ch-obj i, .ch-obj .slot, .askw.tight .ch-long 외 1` | Talk(받침 자리·레일 마크 칸, tight이면 captionRest 비움) | t-1180-chat ↔ -width 1180 | 옮김(.ch-obj i 빈 자리 고리는 마크가 늘 받침에 있게 바뀌어 그리는 곳이 없어 뺌) |
 | 4 | 스타일 | 웹페이지 판: 사용자의 앱 화면(예시) | `.web, .wnav, .wnav b, .wmain 외 4` |  |  | 아직 |
 | 5 | 스타일 | 코드: 줄 번호 두 칸(전, 후), 표시 한 칸, 글. | `.dl, .dl.one, .dl > span, .dl .no 외 12` |  |  | 아직 |
 | 6 | 스타일 | 오른쪽 칸의 다른 용도들. | `.pane, .pbar, .pb, .pb svg 외 9` |  |  | 아직 |
@@ -351,7 +351,7 @@
 | 20 | 코드 | 바뀐 줄: [표시, 전 줄 번호, 후 줄 번호, 글, 낱말 단위로 바뀐 부분] | `diffNode` |  |  | 아직 |
 | 21 | 코드 | 오른쪽 칸에 열어 둔 탭: [종류, 이름, 그림, 이름의 모양] | `TABS` | TitleBar.tabs | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
 | 22 | 코드 | 새 탭에서 고를 수 있는 것: [그림, 이름, 설명, 단축키] | `OPEN` |  |  | 아직 |
-| 23 | 코드 | 지금 보는 티켓의 상태는 작업대의 장면을 따른다. | `CURRENT_LINE` | Tickets.currentLine, ZoomModel.ticketRows | t-state | 옮김 |
+| 23 | 코드 | 지금 보는 티켓의 상태는 작업대의 장면을 따른다. | `CURRENT_LINE` | Tickets.currentLine, ZoomModel.ticketRows | -livefilm -livetimes 5,13(사이드바 상태·꼬리) | 옮김(한 줄 글은 칸반 카드에서 쓰므로 7단계) |
 | 24 | 코드 | 칸반 단계: 창에는 판만 있다 | `drawBoard` |  |  | 아직 |
 | 25 | 코드 | 전환 중이던 것을 끝 모습으로 정리한다(도중에 다른 단추를 눌렀을 때) | `stopMorph` |  |  | 아직 |
 | 26 | 코드 | 카드의 자리를 대화 칸(main) 기준의 잘라 보이기로 바꾼다 | `insetOf` |  |  | 아직 |

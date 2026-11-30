@@ -86,6 +86,8 @@ struct Talk: View {
                 layout: layout, scroll: scroll, viewport: viewport, state: model.ticket.state,
                 hovered: model.hovered, expanded: { model.expanded($0) },
                 toggle: { model.toggle(turn: $0, in: size) },
+                // 시안의 대화 줄(.scroll)은 위아래 끝을 흐리게 하지 않는다
+                fades: false,
                 endMark: false,
                 motion: model.motion(at: now)
             )
@@ -236,10 +238,15 @@ struct Wrap: Layout {
     }
 }
 
-/// 신호등 자리(창의 닫기·줄이기·키우기). 프로토타입에서는 macOS 창의 단추가 그 자리를 쓴다.
+/// 신호등 자리(창의 닫기·줄이기·키우기). 실제 창에서는 macOS의 단추가 이 자리에 놓이므로 자리만 비워 두고,
+/// 화면 밖에서 찍을 때만 시안처럼 동그라미를 그린다.
 struct Lights: View {
     var body: some View {
-        HStack(spacing: 8) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Tok.chipLine).frame(width: 12, height: 12) } }
+        HStack(spacing: 8) {
+            ForEach(0..<3, id: \.self) { _ in
+                Circle().fill(ApisPrototypeApp.offscreen ? Tok.chipLine : ThemeColor(light: .clear, dark: .clear)).frame(width: 12, height: 12)
+            }
+        }
     }
 }
 
@@ -342,17 +349,27 @@ struct TitleBar: View {
             .frame(maxWidth: metrics.right ? nil : .infinity)
 
             if metrics.right {
-                HStack(spacing: 2) {
-                    ForEach(Self.tabs, id: \.0) { tab in
-                        TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
+                HStack(spacing: 0) {
+                    // 탭이 칸보다 넓으면 탭 줄이 오른쪽에서 잘리고, 칸 단추는 늘 보인다
+                    HStack(spacing: 2) {
+                        ForEach(Self.tabs, id: \.0) { tab in
+                            TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
+                        }
+                        // 새 탭: 고르는 동안에는 그림 없는 「새 탭」이 고른 탭으로 붙는다
+                        if model.rightTab == "pick" {
+                            TabItem(tab: ("pick", "새 탭", "", false), on: true, narrow: false) {}
+                        }
+                        BarButton(icon: "plus", on: false, size: 15) { model.rightTab = "pick" }
+                            .padding(.leading, 2)
                     }
-                    BarButton(icon: "plus", on: model.rightTab == "pick", size: 15) { model.rightTab = "pick" }
-                        .padding(.leading, 2)
-                    Spacer(minLength: 0)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    .clipped()
                     BarButton(icon: "panel", on: true) { model.rightShown = false }
+                        .padding(.leading, 2)
                 }
                 .padding(.leading, 14).padding(.trailing, 10)
-                .frame(maxWidth: .infinity)
+                .frame(width: metrics.size.width - metrics.sideW - metrics.talkW)
                 .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
             }
         }
@@ -376,12 +393,26 @@ struct TitleBar: View {
     }
 
     private func zoomStep(_ icon: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        ZoomStep(icon: icon, on: on, action: action)
+    }
+}
+
+/// 확대 단추의 −와 +(.zoom span): 누를 수 있으면 포인터를 올릴 때 진해지고, 끝 단계의 +는 옅다(.off).
+struct ZoomStep: View {
+    let icon: String
+    let on: Bool
+    let action: () -> Void
+    @State private var over = false
+
+    var body: some View {
         Button(action: action) {
-            SVGIcon(d: WinIcon.d(icon)).frame(width: 13, height: 13).foregroundStyle(on ? Tok.muted : Tok.chipLine)
+            SVGIcon(d: WinIcon.d(icon)).frame(width: 13, height: 13)
+                .foregroundStyle(!on ? Tok.chipLine : over ? Tok.fg : Tok.muted)
                 .frame(width: 26, height: 26).contentShape(Rectangle())
         }
-        .buttonStyle(HoverRowStyle())
-        .disabled(!on)
+        .buttonStyle(.plain)
+        .allowsHitTesting(on)
+        .onHover { over = $0 }
     }
 }
 
@@ -413,7 +444,7 @@ struct TabItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                SVGIcon(d: WinIcon.d(tab.2)).frame(width: 15, height: 15)
+                if !tab.2.isEmpty { SVGIcon(d: WinIcon.d(tab.2)).frame(width: 15, height: 15) }
                 if !narrow || on {
                     // 글 길이만큼, 150을 넘으면 말줄임
                     let natural = TextMeasure.width(tab.1, size: tab.3 ? 12.5 : 13, mono: tab.3) + 0.5
