@@ -33,6 +33,9 @@ SOURCES = [
     ('화면 구성: 작업대 칸', 'src/layout_bench.js', 'js'),
     ('예시 대화와 티켓', 'src/scenario.js', 'js'),
     ('예시 티켓', 'src/tickets.js', 'js'),
+    ('칸반 시안 페이지', 'src/build_kanban.py', 'py'),
+    ('작업대 시안 페이지', 'src/build_workbench.py', 'py'),
+    ('칸반 시안 페이지: 동작', 'src/kanban_page.js', 'js'),
 ]
 
 
@@ -91,7 +94,9 @@ def html_parts(text):
 
 
 def py_parts(text):
-    css = ''.join(re.findall(r"u'''(/\*.*?)'''", text, flags=re.S))
+    # 빌더 안의 스타일 묶음: 마크업이나 코드가 없는 u''' 문자열 전부(주석으로 시작하지 않는 것도)
+    blocks = re.findall(r"u'''(.*?)'''", text, flags=re.S)
+    css = ''.join(b for b in blocks if '{' in b and '<' not in b and 'function' not in b and 'var ' not in b)
     js = ''.join(re.findall(r"<script>(.*?)</script>", text, flags=re.S))
     return css, js
 
