@@ -171,6 +171,8 @@ struct Fold: Equatable, Sendable {
 /// 작업 줄의 띠(`.strip`): 종류 그림, 수치, 끝의 글자가 넘치면 다음 줄로 넘어간다(flex-wrap, 사이 12/6).
 /// 자리는 띠의 안쪽(여백 10/5 안) 왼쪽 위가 원점이다.
 struct StripBox {
+    /// 수치: 도구 횟수, 걸린 시간, 토큰, 바꾼 줄 수. 좁은 창(시안 `.tight`)에서는 토큰과 줄 수를 뺀다.
+    var parts: [String] = []
     let kinds: CGRect
     let stats: CGRect
     let act: CGRect
@@ -301,7 +303,7 @@ struct ChatLayout {
     var markY: Double { height - ChatMetrics.endHeight + ChatMetrics.markDrop }
 
     @MainActor
-    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil, motion: ChatMotion? = nil) -> ChatLayout {
+    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil, motion: ChatMotion? = nil, tight: Bool = false) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
         for (index, turn) in turns.enumerated() {
@@ -309,7 +311,7 @@ struct ChatLayout {
             // 끝나지 않은 턴은 과정이 다 펼쳐져 있다.
             if turn.answer == nil { fold = .full }
             let open = expanded?[index] ?? fold.near(.full)
-            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open, motion: motion)
+            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open, motion: motion, tight: tight)
             boxes.append(box)
             top += box.height
         }
@@ -355,7 +357,7 @@ struct ChatLayout {
     /// 답은 잘린 높이만큼 통째로 오르내린다. 이어서 쓴 도구는 묶은 줄(42)과 카드들이 `spread`에 따라 함께 접히고 열린다.
     @MainActor
     private static func turnBox(
-        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>, expanded: Bool, motion: ChatMotion?
+        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>, expanded: Bool, motion: ChatMotion?, tight: Bool = false
     ) -> TurnBox {
         func grow(_ id: String) -> Double { motion?.grow(id) ?? 1 }
         // 실행 중인 도구: 끝나지 않은 턴의 마지막 걸음이 도구이면(정지 그림), 움직이는 턴에서는 다음 걸음이 아직 오지 않은 도구
@@ -406,7 +408,7 @@ struct ChatLayout {
         )
         let answerHeight = answerFull * answerGrow
         let workTop = bubble.height + M.requestGap
-        let strip = stripBox(turn, expanded: expanded, width: width)
+        let strip = stripBox(turn, expanded: expanded, width: width, tight: tight)
         let full = workTop + max(M.workHeight, strip.size.height) + y * fold.open + answerHeight, g = grow(turn.id)
         return TurnBox(
             turn: turn, top: top, height: full * g,
@@ -417,8 +419,9 @@ struct ChatLayout {
     }
 
     /// 작업 줄의 글(`WorkStrip`과 같은 것).
-    static func stripStats(_ turn: Turn) -> [String] {
+    static func stripStats(_ turn: Turn, tight: Bool = false) -> [String] {
         var parts = ["도구 \(turn.tools.count)회", turn.done ? turn.time : turn.stopped ? "멈춤" : "일하는 중"]
+        if tight { return parts }
         if turn.done { parts.append(turn.tokens) }
         if turn.added + turn.removed > 0 { parts.append("+\(turn.added) −\(turn.removed)") }
         return parts
@@ -428,10 +431,10 @@ struct ChatLayout {
 
     /// 작업 줄의 띠: 종류 그림(15, 사이 8), 수치(가운뎃점 둘레 6), 끝의 글자를 사이 12로 늘어놓고, 띠의 너비(줄 너비 − 58 − 여백 20)를 넘으면 꺾는다.
     @MainActor
-    static func stripBox(_ turn: Turn, expanded: Bool, width: Double) -> StripBox {
+    static func stripBox(_ turn: Turn, expanded: Bool, width: Double, tight: Bool = false) -> StripBox {
         let n = Double(turn.kinds.count)
         let kindsW = n > 0 ? n * 15 + (n - 1) * 8 : 0
-        let parts = stripStats(turn)
+        let parts = stripStats(turn, tight: tight)
         let dot = TextMeasure.width("·", size: 13) + 12
         let statsW = parts.map { TextMeasure.digitsWidth($0, size: 13) }.reduce(0, +) + Double(parts.count - 1) * dot
         let actW = TextMeasure.width(stripAct(turn, expanded: expanded), size: 13)
@@ -457,7 +460,7 @@ struct ChatLayout {
             maxW = max(maxW, x - 12)
             y += h + 6
         }
-        return StripBox(kinds: frames[0], stats: frames[1], act: frames[2], size: CGSize(width: maxW + 20, height: y - 6 + 10))
+        return StripBox(parts: parts, kinds: frames[0], stats: frames[1], act: frames[2], size: CGSize(width: maxW + 20, height: y - 6 + 10))
     }
 
     /// 말풍선: 오른쪽에 붙고, 글이 짧으면 글 너비만큼만 차지한다(최대 너비는 줄 너비의 78%).

@@ -37,7 +37,7 @@ enum SampleData {
                "마이그레이션의 3단계에서 멈췄습니다. 스크립트는 nickname 컬럼을 찾는데 실제 테이블에는 display_name으로 있습니다. 앞의 두 단계는 되돌렸고 데이터는 그대로입니다.",
                [(.terminal, "migrate.py --step 3", "실패: 컬럼 없음"), (.terminal, "migrate.py --rollback", "2단계 되돌림")]),
         Ticket(
-            id: "summary-api", title: "요약 API 500 오류 수정", repo: "server", state: .running, column: .working,
+            id: "summary-api", title: "요약 API의 500 오류", repo: "summary-api", state: .running, column: .working,
             lastLine: "PR 생성 후 CI 대기",
             // 대화는 시안의 예시 대화(`Scenario`)다.
             turns: Scenario.turns),

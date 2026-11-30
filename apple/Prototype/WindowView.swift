@@ -1,0 +1,443 @@
+import SwiftUI
+
+/// 창의 자리. 기준: design `src/build_layout.py`의 draw(사이드바 232·260·280, 대화 칸 420·500·580, 오른쪽 칸을 닫으면 기둥 738 가운데)와 몸통 스타일
+/// (.scroll: 위 18, 왼쪽 14, 오른쪽 22 / .askw: 아래 18). 누른 자리 찾기와 받침, 커진 마크가 같은 값을 쓴다.
+struct WindowMetrics {
+    let size: CGSize
+    let sideW: Double
+    let talkW: Double
+    let narrow: Bool
+    let right: Bool
+    static let top = 44.0
+
+    init(size: CGSize, sidebar: Bool, right: Bool) {
+        self.size = size
+        self.right = right
+        let w = size.width
+        narrow = w < 1300
+        sideW = sidebar ? (narrow ? 232 : w >= 1700 ? 280 : 260) : 0
+        talkW = right ? (narrow ? 420 : w >= 1700 ? 580 : 500) : w - sideW
+    }
+
+    /// 대화 기둥의 너비와 왼쪽 끝(창 좌표). 오른쪽 칸이 없으면 738로 가운데.
+    var columnWidth: Double { right ? talkW - 36 : min(738, talkW - 36) }
+    var columnX: Double { right ? sideW + 14 : sideW + 14 + (talkW - 36 - columnWidth) / 2 }
+    /// 기둥의 위쪽 끝(제목 줄 44 + 위 여백 18)
+    var columnTop: Double { Self.top + 18 }
+    /// 받침 아래의 여백
+    static let dockBottom = 18.0
+    /// 좁은 창에서 오른쪽 칸과 나란히 있는 대화 칸(시안 `.tight`): 작업 줄의 토큰·줄 수와 받침 설명의 뒷부분을 뺀다.
+    var tight: Bool { narrow && right }
+}
+
+/// 창: 사이드바, 제목 줄, 몸통(대화 칸과 받침, 오른쪽 칸).
+struct WindowView: View {
+    let model: ZoomModel
+    let size: CGSize
+    let now: Date
+
+    var body: some View {
+        let m = model.metrics(size)
+        HStack(spacing: 0) {
+            if m.sideW > 0 {
+                Sidebar(model: model).frame(width: m.sideW)
+            }
+            VStack(spacing: 0) {
+                TitleBar(model: model, metrics: m)
+                    .frame(height: WindowMetrics.top)
+                HStack(spacing: 0) {
+                    Talk(model: model, metrics: m, now: now)
+                        .frame(width: m.talkW)
+                    if m.right {
+                        // 오른쪽 칸: 탭의 내용은 5단계(브라우저, 파일, 변경, 터미널, 사이드 채팅, 새 탭)와 6단계(작업대)에서 채운다
+                        Rectangle().fill(Tok.panel)
+                            .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
+                    }
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Tok.panel)
+    }
+}
+
+/// 대화 칸: 대화 기둥과 받침. 위쪽 200pt가 옅게 밝다(.talk).
+struct Talk: View {
+    let model: ZoomModel
+    let metrics: WindowMetrics
+    let now: Date
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let size = metrics.size
+        let layout = model.layout(in: size, at: now)
+        let viewport = model.viewport(size)
+        let scroll = model.scroll(for: layout, viewport: viewport)
+        let dockState: DockState = {
+            var s = model.dockState(at: now)
+            if metrics.tight { s.captionRest = "" }
+            return s
+        }()
+        let x = metrics.columnX - metrics.sideW
+        ZStack(alignment: .topLeading) {
+            LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0), .init(color: Tok.panel.color(scheme), location: 1)],
+                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 200 / max(200, size.height - WindowMetrics.top)))
+            ChatColumn(
+                layout: layout, scroll: scroll, viewport: viewport, state: model.ticket.state,
+                hovered: model.hovered, expanded: { model.expanded($0) },
+                toggle: { model.toggle(turn: $0, in: size) },
+                endMark: false,
+                motion: model.motion(at: now)
+            )
+            .frame(width: metrics.columnWidth, height: viewport, alignment: .topLeading)
+            .offset(x: x, y: 18)
+
+            // 받침(입력 영역): 대화 줄의 선이 받침의 레일 마크로 들어온다
+            DockView(
+                state: dockState, width: metrics.columnWidth, now: now.timeIntervalSinceReferenceDate,
+                mark: { RailMark(model: model, now: now, trayShown: dockState.trayShown, action: { model.tapMark() }) },
+                field: {
+                    if ApisPrototypeApp.offscreen { DockFieldStill(state: dockState) } else { DockField(model: model, state: dockState) }
+                },
+                onCaption: { model.overlayKey = "model"; model.overlayOpen = true },
+                onSend: { model.give() },
+                onHalt: { model.halt() },
+                onSteer: { model.steer($0) },
+                onDrop: { model.dropItem($0) },
+                onPick: { model.pick($0) },
+                onPerm: { model.answerAsk($0) },
+                onMic: { model.focusTick += 1 }
+            )
+            .offset(x: x, y: 18 + viewport)
+        }
+        .frame(width: metrics.talkW, height: size.height - WindowMetrics.top, alignment: .topLeading)
+        .clipped()
+    }
+}
+
+// MARK: 사이드바
+
+/// 사이드바: 프로젝트별 티켓. 칸반을 옆에서 본 모습(window.css의 .side). 상태는 작은 마크의 가운데 색으로 보인다.
+/// 시안이 없는 것(새 티켓, 찾기, 예약 작업, 프로젝트 추가, 설정)은 제자리에 둔다.
+struct Sidebar: View {
+    let model: ZoomModel
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let tickets = model.ticketRows
+        VStack(alignment: .leading, spacing: 0) {
+            Lights().frame(height: 44, alignment: .center).padding(.leading, 8)
+            VStack(spacing: 2) {
+                SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true)
+                SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", action: { model.snap(to: 0) })
+                SideButton(icon: "find", text: "찾기", key: "⌘K")
+                SideButton(icon: "clock", text: "예약 작업")
+            }
+            // 프로젝트별·상태별
+            HStack(spacing: 0) {
+                ForEach([false, true], id: \.self) { byState in
+                    let on = model.groupByState == byState
+                    Text(byState ? "상태별" : "프로젝트별")
+                        .font(.system(size: 12.5)).foregroundStyle(on ? Tok.fg : Tok.muted)
+                        .frame(maxWidth: .infinity).frame(height: 28)
+                        .background(on ? Tok.panel : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.groupByState = byState }
+                }
+            }
+            .padding(2)
+            .background(Tok.fg.color(scheme).opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+            .padding(.top, 12)
+            if !model.groupByState {
+                // 개수: 기다림, 새 결과, 진행 중
+                Wrap(h: 12, v: 4) {
+                    ForEach([(TicketRow.State.ask, "기다림"), (.new, "새 결과"), (.run, "진행 중")], id: \.0) { st, name in
+                        HStack(spacing: 6) {
+                            Circle().fill(st.tint).frame(width: 7, height: 7)
+                            Text("\(name) \(tickets.filter { $0.state == st }.count)")
+                        }
+                        .frame(height: 19.2)
+                    }
+                }
+                .font(.system(size: 12)).foregroundStyle(Tok.muted)
+                .padding(.horizontal, 10).padding(.top, 10)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if model.groupByState {
+                    ForEach(Tickets.columns, id: \.0) { st, name in
+                        let mine = tickets.filter { $0.state == st }
+                        if !mine.isEmpty {
+                            HStack(spacing: 7) {
+                                Circle().fill(st.tint).frame(width: 7, height: 7)
+                                Text(name).foregroundStyle(Tok.sub)
+                                Text("\(mine.count)").foregroundStyle(Tok.muted)
+                            }
+                            .font(.system(size: 12, weight: .medium)).frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
+                            ForEach(mine) { t in TicketLine(ticket: t, tail: t.project, on: t.name == Tickets.current) }
+                        }
+                    }
+                } else {
+                    ForEach(Tickets.projects, id: \.self) { project in
+                        Text(project).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(Tok.muted)
+                            .tracking(TextMeasure.monoTracking(12))
+                            .frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
+                        ForEach(tickets.filter { $0.project == project }) { t in
+                            TicketLine(ticket: t, tail: [.ask: "답을 기다림", .run: "일하는 중", .new: "안 본 결과"][t.state] ?? t.when, on: t.name == Tickets.current)
+                        }
+                    }
+                }
+            }
+            .padding(.top, 6)
+            Spacer(minLength: 0)
+            VStack(spacing: 2) {
+                SideButton(icon: "plus", text: "프로젝트 추가")
+                SideButton(icon: "host", text: "이 Mac", small: "연결됨")
+                SideButton(icon: "gear", text: "설정")
+            }
+        }
+        .padding(.horizontal, 10).padding(.bottom, 10)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Tok.bg)
+        .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
+    }
+}
+
+/// 넘치면 다음 줄로 넘기는 줄(flex-wrap). 항목은 제 크기를 지킨다.
+struct Wrap: Layout {
+    let h: Double
+    let v: Double
+
+    private func rows(_ width: Double, _ subviews: Subviews) -> [(CGPoint, CGSize)] {
+        var out: [(CGPoint, CGSize)] = []
+        var x = 0.0, y = 0.0, line = 0.0
+        for s in subviews {
+            let size = s.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width - 0.5 { x = 0; y += line + v; line = 0 }
+            out.append((CGPoint(x: x, y: y), size))
+            x += size.width + h
+            line = max(line, size.height)
+        }
+        return out
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let r = rows(width, subviews)
+        let w = r.map { $0.0.x + $0.1.width }.max() ?? 0
+        let hgt = r.map { $0.0.y + $0.1.height }.max() ?? 0
+        return CGSize(width: proposal.width ?? w, height: hgt)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (i, (p, size)) in rows(bounds.width, subviews).enumerated() {
+            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: ProposedViewSize(size))
+        }
+    }
+}
+
+/// 신호등 자리(창의 닫기·줄이기·키우기). 프로토타입에서는 macOS 창의 단추가 그 자리를 쓴다.
+struct Lights: View {
+    var body: some View {
+        HStack(spacing: 8) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Tok.chipLine).frame(width: 12, height: 12) } }
+    }
+}
+
+struct SideButton: View {
+    let icon: String
+    let text: String
+    var key = ""
+    var small = ""
+    var isNew = false
+    var action: (() -> Void)?
+    @State private var over = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 9) {
+            SVGIcon(d: WinIcon.d(icon)).frame(width: 15, height: 15).foregroundStyle(Tok.muted)
+            Text(text).font(.system(size: 13.5)).foregroundStyle(isNew ? Tok.fg : Tok.sub)
+            Spacer(minLength: 0)
+            if !key.isEmpty { Text(key).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Tok.dim) }
+            if !small.isEmpty { Text(small).font(.system(size: 12)).foregroundStyle(Tok.muted) }
+        }
+        .padding(.horizontal, 10).frame(height: 32)
+        .background(isNew ? Tok.panel : (action != nil && over ? Tok.hover : ThemeColor(light: .clear, dark: .clear)), in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(isNew ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onHover { over = $0 }
+        .onTapGesture { action?() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(action != nil ? .isButton : [])
+    }
+}
+
+/// 사이드바의 티켓 한 줄: 작은 마크(테두리 육각형, 가운데가 상태 색), 이름, 상태나 시각. 지금 보는 티켓은 판 색 바탕.
+struct TicketLine: View {
+    let ticket: TicketRow
+    let tail: String
+    let on: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 9) {
+            SmallMark(tint: ticket.state.tint).frame(width: 16, height: 16)
+            Text(ticket.name).font(.system(size: 13.5)).foregroundStyle(on ? Tok.fg : Tok.sub).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 0)
+            Text(tail).font(.system(size: 12)).foregroundStyle(Tok.muted).lineLimit(1).fixedSize()
+        }
+        .padding(.horizontal, 10).frame(height: 34)
+        .background(on ? Tok.panel : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+    }
+}
+
+/// 작은 마크(.sm): 16 상자에 테두리 육각형(선 2.2, 노드 선 색)과 가운데 육각형(상태 색).
+struct SmallMark: View {
+    let tint: ThemeColor
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 16
+            func hex(_ pts: [(Double, Double)]) -> Path { var p = Path(); p.addLines(pts.map { CGPoint(x: $0.0 * k, y: $0.1 * k) }); p.closeSubpath(); return p }
+            let ring = hex([(8, 1.2), (13.9, 4.6), (13.9, 11.4), (8, 14.8), (2.1, 11.4), (2.1, 4.6)])
+            let eye = hex([(8, 5.4), (10.25, 6.7), (10.25, 9.3), (8, 10.6), (5.75, 9.3), (5.75, 6.7)])
+            ctx.stroke(ring, with: .style(Tok.nodeLine), style: StrokeStyle(lineWidth: 2.2 * k, lineJoin: .round))
+            ctx.fill(eye, with: .style(tint))
+        }
+    }
+}
+
+// MARK: 제목 줄
+
+/// 제목 줄: 몸통과 같은 칸으로 나뉜다. 왼쪽은 티켓(사이드바 단추, 이름, 브랜치, 확대 단추), 오른쪽은 오른쪽 칸의 용도 탭.
+struct TitleBar: View {
+    let model: ZoomModel
+    let metrics: WindowMetrics
+    @Environment(\.colorScheme) private var scheme
+
+    /// 오른쪽 칸에 열어 둔 탭: 종류, 이름, 그림, 이름의 모양(주소·파일은 고정폭)
+    static let tabs: [(String, String, String, Bool)] = [("bench", "작업대", "bench", false), ("browser", "localhost:3000", "web", true), ("files", "hero.tsx", "code", true), ("changes", "변경", "diff", false), ("term", "zsh", "term", true), ("chat", "사이드 채팅", "chat", false)]
+    static let levels = ["칸반", "대화", "사이에 한 말", "과정 전부"]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 10) {
+                if metrics.sideW == 0 { Lights().padding(.trailing, 6) }
+                BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
+                Text(Tickets.current).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
+                if !metrics.narrow || !metrics.right {
+                    HStack(spacing: 6) {
+                        SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
+                        Text("fix/empty-summary").font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
+                    }
+                    .padding(.horizontal, 9).frame(height: 26)
+                    .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))
+                }
+                Spacer(minLength: 0)
+                zoomControl
+                if !metrics.right { BarButton(icon: "panel", on: false) { model.rightShown = true } }
+            }
+            .padding(.leading, 14).padding(.trailing, 12)
+            .frame(width: metrics.right ? metrics.talkW : nil)
+            .frame(maxWidth: metrics.right ? nil : .infinity)
+
+            if metrics.right {
+                HStack(spacing: 2) {
+                    ForEach(Self.tabs, id: \.0) { tab in
+                        TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
+                    }
+                    BarButton(icon: "plus", on: model.rightTab == "pick", size: 15) { model.rightTab = "pick" }
+                        .padding(.leading, 2)
+                    Spacer(minLength: 0)
+                    BarButton(icon: "panel", on: true) { model.rightShown = false }
+                }
+                .padding(.leading, 14).padding(.trailing, 10)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
+            }
+        }
+        .frame(height: WindowMetrics.top)
+        .background(Tok.panelTop)
+        .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
+        .zIndex(3)
+    }
+
+    /// 확대 단추: − 단계 이름 +. 과정 전부에서 +는 옅다.
+    private var zoomControl: some View {
+        let level = Int(model.zoom.rounded())
+        return HStack(spacing: 0) {
+            zoomStep("minus", on: true) { model.step(-1) }
+            Text(Self.levels[max(0, min(3, level))]).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Tok.fg).padding(.horizontal, 4)
+            zoomStep("plus", on: level < 3) { model.step(1) }
+        }
+        .frame(height: 28)
+        .background(Tok.panel, in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.line, lineWidth: 1))
+    }
+
+    private func zoomStep(_ icon: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            SVGIcon(d: WinIcon.d(icon)).frame(width: 13, height: 13).foregroundStyle(on ? Tok.muted : Tok.chipLine)
+                .frame(width: 26, height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(HoverRowStyle())
+        .disabled(!on)
+    }
+}
+
+/// 제목 줄의 작은 단추(28): 켜진 것은 칩 바탕.
+struct BarButton: View {
+    let icon: String
+    let on: Bool
+    var size = 16.0
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            SVGIcon(d: WinIcon.d(icon)).frame(width: size, height: size).foregroundStyle(on ? Tok.fg : Tok.muted)
+                .frame(width: 28, height: 28)
+                .background(on ? Tok.chip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 오른쪽 칸의 탭: 그림과 이름(주소·파일은 고정폭 12.5, 최대 150), 고른 탭은 글자가 진하고 아래에 포인트 색 점(8, 둘레 3)과 닫기.
+struct TabItem: View {
+    let tab: (String, String, String, Bool)
+    let on: Bool
+    let narrow: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                SVGIcon(d: WinIcon.d(tab.2)).frame(width: 15, height: 15)
+                if !narrow || on {
+                    // 글 길이만큼, 150을 넘으면 말줄임
+                    let natural = TextMeasure.width(tab.1, size: tab.3 ? 12.5 : 13, mono: tab.3) + 0.5
+                    Text(tab.1)
+                        .font(tab.3 ? .system(size: 12.5, design: .monospaced) : .system(size: 13))
+                        .tracking(tab.3 ? TextMeasure.monoTracking(12.5) : 0)
+                        .lineLimit(1).truncationMode(.tail).frame(width: min(150, natural), alignment: .leading)
+                }
+                if on {
+                    SVGIcon(d: WinIcon.d("x")).frame(width: 10, height: 10).foregroundStyle(Tok.dim)
+                        .frame(width: 16, height: 16).padding(.leading, -1).padding(.trailing, -3)
+                }
+            }
+            .foregroundStyle(on ? Tok.fg : Tok.muted)
+            .padding(.horizontal, 9).frame(height: 44)
+            .overlay(alignment: .bottom) {
+                if on {
+                    Circle().fill(Tok.accent).frame(width: 8, height: 8)
+                        .background(Circle().fill(Tok.panel).frame(width: 14, height: 14))
+                        .offset(y: 4.5)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

@@ -359,7 +359,7 @@ struct WorkStrip: View {
     var toggle: () -> Void = {}
 
     var body: some View {
-        let parts = ChatLayout.stripStats(turn)
+        let parts = strip.parts
         ZStack(alignment: .topLeading) {
             HStack(spacing: 8) {
                 ForEach(turn.kinds, id: \.self) { kind in

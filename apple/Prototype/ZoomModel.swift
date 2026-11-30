@@ -59,6 +59,11 @@ final class ZoomModel {
     var pinned = false
     /// 실행 인자 `-depth`. 모든 턴을 이 깊이(0 접힘, 1 사이에 한 말, 2 과정 전부)로 그린다. 화면을 찍어 확인할 때 쓴다.
     var depthOverride: Double?
+    /// 창 틀: 사이드바와 오른쪽 칸을 열었는지, 오른쪽 칸에서 고른 탭, 사이드바를 상태별로 묶는지.
+    var sidebarShown = true
+    var rightShown = true
+    var rightTab = "bench"
+    var groupByState = false
 
     let tickets = SampleData.tickets
     @ObservationIgnored private var pinchBase: Double?
@@ -89,6 +94,12 @@ final class ZoomModel {
         if defaults.string(forKey: "scroll") == "top", let id = first.turns.first?.id {
             anchor = .turn(id: id, y: 0)
         }
+        // 실행 인자 `-right <탭|none>`, `-group state`, `-sidebar off`: 창 틀을 그 모습으로 연다(시안 layout.html의 같은 상태와 견줄 때).
+        if let right = defaults.string(forKey: "right") {
+            if right == "none" { rightShown = false } else { rightTab = right }
+        }
+        if defaults.string(forKey: "group") == "state" { groupByState = true }
+        if defaults.string(forKey: "sidebar") == "off" { sidebarShown = false }
         goal = zoom
         level = zoom.rounded()
         resetFolding()
@@ -254,12 +265,28 @@ final class ZoomModel {
 
     var now: Double { clock.timeIntervalSinceReferenceDate }
 
-    /// 받침의 높이와 목록 창의 높이: 머리글 아래부터 받침 위까지. 받침 아래에는 여백 18과 단계 표시가 있다.
+    /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
+    func metrics(_ size: CGSize) -> WindowMetrics { WindowMetrics(size: size, sidebar: sidebarShown, right: rightShown) }
+
+    /// 사이드바의 티켓: 지금 보는 티켓은 받침의 상태(묻는 중, 일하는 중, 쉬는 중)와 그 장면의 한 줄을 따른다.
+    var ticketRows: [TicketRow] {
+        let s = dockState(at: clock)
+        let state: TicketRow.State = s.asking != nil ? .ask : s.working ? .run : .idle
+        return Tickets.list.map { row in
+            guard row.name == Tickets.current else { return row }
+            var r = row
+            r.state = state
+            r.line = Tickets.currentLine[state] ?? row.line
+            return r
+        }
+    }
+
+    /// 받침의 높이와 목록 창의 높이: 기둥 위쪽 끝(제목 줄 44 + 18)부터 받침 위까지. 받침 아래에는 여백 18이 있다.
     func dockHeight(_ size: CGSize) -> Double {
-        DockView<EmptyView, EmptyView>.height(dockState(at: clock), width: ChatMetrics.columnWidth(size))
+        DockView<EmptyView, EmptyView>.height(dockState(at: clock), width: metrics(size).columnWidth)
     }
     func viewport(_ size: CGSize) -> Double {
-        max(0, size.height - ChatMetrics.headerBottom - dockHeight(size) - ChatMetrics.dockBottom)
+        max(0, size.height - metrics(size).columnTop - dockHeight(size) - WindowMetrics.dockBottom)
     }
 
     /// 확대 값이 정하는 기준의 모습. 1에서 접힘, 2에서 사이에 한 말, 3에서 과정 전부이고 그 사이를 잇는다.
@@ -288,8 +315,8 @@ final class ZoomModel {
         let turns = turns(at: now)
         return ChatLayout.make(
             turns: turns, folds: turns.map { fold(of: $0, at: now) },
-            width: ChatMetrics.columnWidth(size), full: fullCards, expanded: turns.map { expanded($0) },
-            motion: motion(at: now)
+            width: metrics(size).columnWidth, full: fullCards, expanded: turns.map { expanded($0) },
+            motion: motion(at: now), tight: metrics(size).tight
         )
     }
 
@@ -309,7 +336,8 @@ final class ZoomModel {
     /// 창 안의 한 점(왼쪽 위가 원점)을 목록 안의 점으로 바꾼다. 목록 창 밖이면 nil이다.
     private func listPoint(_ point: CGPoint, in size: CGSize, layout: ChatLayout) -> CGPoint? {
         let viewport = viewport(size)
-        let local = CGPoint(x: point.x - ChatMetrics.columnX(size), y: point.y - ChatMetrics.headerBottom)
+        let m = metrics(size)
+        let local = CGPoint(x: point.x - m.columnX, y: point.y - m.columnTop)
         guard local.y >= 0, local.y <= viewport else { return nil }
         return CGPoint(x: local.x, y: local.y + scroll(for: layout, viewport: viewport))
     }

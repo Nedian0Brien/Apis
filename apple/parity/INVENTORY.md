@@ -320,18 +320,18 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 창을 페이지 폭에 맞춰 줄여 보인다 | `.fit, .win, .main` |  |  | 아직 |
-| 2 | 스타일 | 사이드바: 프로젝트별 티켓. | `.side, .side .lights, .sbtn, .sbtn svg 외 28` |  |  | 아직 |
-| 3 | 스타일 | 제목 줄: 어느 거리에서 보고 있는지, 어느 티켓인지 | `.top, .lights, .top b, .lights i 외 6` |  |  | 아직 |
-| 4 | 스타일 | 제목 줄은 몸통과 같은 칸으로 나뉜다. | `.top, .tl,.tr, .tr, .zoom 외 3` |  |  | 아직 |
+| 1 | 스타일 | 창을 페이지 폭에 맞춰 줄여 보인다 | `.fit, .win, .main` | WindowView, WindowMetrics | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김(.fit 줄여 보이기는 시안 페이지 장치라 뺌) |
+| 2 | 스타일 | 사이드바: 프로젝트별 티켓. | `.side, .side .lights, .sbtn, .sbtn svg 외 28` | Sidebar, SideButton, TicketLine, SmallMark, Wrap | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
+| 3 | 스타일 | 제목 줄: 어느 거리에서 보고 있는지, 어느 티켓인지 | `.top, .lights, .top b, .lights i 외 6` | TitleBar, BarButton, TabItem | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
+| 4 | 스타일 | 제목 줄은 몸통과 같은 칸으로 나뉜다. | `.top, .tl,.tr, .tr, .zoom 외 3` | TitleBar, BarButton, TabItem | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
 
 ## 화면 구성 (`src/build_layout.py`)
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 몸통: 대화 줄과 작업대 | `.body, .talk, .scroll` |  |  | 아직 |
+| 1 | 스타일 | 몸통: 대화 줄과 작업대 | `.body, .talk, .scroll` | Talk | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
 | 2 | 스타일 | 접힌 대화 줄의 노드(.hexn)와 새 탭 목록의 최근 항목(.prow.rec)이 함께 쓰는 규칙 | `.rec, .rec b, .rec small, .rec code 외 6` |  |  | 아직 |
-| 3 | 스타일 | 입력 영역의 자리: 대화 줄의 좌우 여백과 같다. | `.askw, .askw .ch-obj i, .ch-obj .slot, .askw.tight .ch-long 외 1` |  |  | 아직 |
+| 3 | 스타일 | 입력 영역의 자리: 대화 줄의 좌우 여백과 같다. | `.askw, .askw .ch-obj i, .ch-obj .slot, .askw.tight .ch-long 외 1` | Talk(받침 자리, tight이면 captionRest 비움) | t-1180-chat ↔ -width 1180 | 옮김 |
 | 4 | 스타일 | 웹페이지 판: 사용자의 앱 화면(예시) | `.web, .wnav, .wnav b, .wmain 외 4` |  |  | 아직 |
 | 5 | 스타일 | 코드: 줄 번호 두 칸(전, 후), 표시 한 칸, 글. | `.dl, .dl.one, .dl > span, .dl .no 외 12` |  |  | 아직 |
 | 6 | 스타일 | 오른쪽 칸의 다른 용도들. | `.pane, .pbar, .pb, .pb svg 외 9` |  |  | 아직 |
@@ -349,15 +349,15 @@
 | 18 | 스타일 | 답을 기다림 장면의 캔버스 물음: 그림이므로 나타나는 움직임 없이 끝 모습으로 둔다 | `.flyer .cv-ask` |  |  | 아직 |
 | 19 | 코드 | 코드의 글자에 옅은 색을 입힌다: 예약어, 문자열, 주석. | `paint` |  |  | 아직 |
 | 20 | 코드 | 바뀐 줄: [표시, 전 줄 번호, 후 줄 번호, 글, 낱말 단위로 바뀐 부분] | `diffNode` |  |  | 아직 |
-| 21 | 코드 | 오른쪽 칸에 열어 둔 탭: [종류, 이름, 그림, 이름의 모양] | `TABS` |  |  | 아직 |
+| 21 | 코드 | 오른쪽 칸에 열어 둔 탭: [종류, 이름, 그림, 이름의 모양] | `TABS` | TitleBar.tabs | t-none·t-state·t-chat·t-1180-chat ↔ -snapshot -right | 옮김 |
 | 22 | 코드 | 새 탭에서 고를 수 있는 것: [그림, 이름, 설명, 단축키] | `OPEN` |  |  | 아직 |
-| 23 | 코드 | 지금 보는 티켓의 상태는 작업대의 장면을 따른다. | `CURRENT_LINE` |  |  | 아직 |
+| 23 | 코드 | 지금 보는 티켓의 상태는 작업대의 장면을 따른다. | `CURRENT_LINE` | Tickets.currentLine, ZoomModel.ticketRows | t-state | 옮김 |
 | 24 | 코드 | 칸반 단계: 창에는 판만 있다 | `drawBoard` |  |  | 아직 |
 | 25 | 코드 | 전환 중이던 것을 끝 모습으로 정리한다(도중에 다른 단추를 눌렀을 때) | `stopMorph` |  |  | 아직 |
 | 26 | 코드 | 카드의 자리를 대화 칸(main) 기준의 잘라 보이기로 바꾼다 | `insetOf` |  |  | 아직 |
 | 27 | 코드 | 들어가기: 그 카드의 자리에서 대화가 커져 나오고, 판은 왼쪽 사이드바의 폭으로 접히며 사이드바가 된다 | `enter` |  |  | 아직 |
 | 28 | 코드 | 나오기: 대화가 그 티켓이 지금 있는 칸의 카드로 줄어들고, 사이드바가 넓어지며 판이 된다 | `leave` |  |  | 아직 |
-| 29 | 코드 | 확대 단계를 바꾼다. | `zoomTo` |  |  | 아직 |
+| 29 | 코드 | 확대 단계를 바꾼다. | `zoomTo` | TitleBar.zoomControl → ZoomModel.step | - | 옮김 |
 | 30 | 코드 | 접힌 대화 줄의 노드: 예시 대화에서 센다. | `nodes` |  |  | 아직 |
 | 31 | 코드 | 오른쪽 칸 | `bar` |  |  | 아직 |
 
@@ -381,7 +381,7 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 코드 | 예시 티켓. | `TICKETS` |  |  | 아직 |
-| 2 | 코드 | 칸반의 열 순서: 아침에 먼저 볼 것(답을 기다림, 안 본 결과)이 왼쪽에 온다. | `COLUMNS` |  |  | 아직 |
+| 1 | 코드 | 예시 티켓. | `TICKETS` | Tickets.list | t-none·t-state | 옮김 |
+| 2 | 코드 | 칸반의 열 순서: 아침에 먼저 볼 것(답을 기다림, 안 본 결과)이 왼쪽에 온다. | `COLUMNS` | Tickets.columns | t-state | 옮김(칸반 열은 7단계) |
 
 합계 280줄.

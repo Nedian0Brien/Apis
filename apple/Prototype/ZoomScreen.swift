@@ -30,20 +30,32 @@ struct ZoomScreen: View {
 
                 // 접고 펼치는 동안만 화면 주사에 맞춰 다시 그린다.
                 TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy))) { context in
-                    ChatLayer(model: model, zoom: zoom, size: size, now: model.frame(context.date))
+                    let now = model.frame(context.date)
+                    ZStack(alignment: .topLeading) {
+                        ChatLayer(model: model, zoom: zoom, size: size, now: now)
+                        // 창: 사이드바, 제목 줄, 대화 칸과 받침, 오른쪽 칸
+                        if grow > 0.45 {
+                            WindowView(model: model, size: size, now: now)
+                                .opacity(smooth((grow - 0.45) / 0.55))
+                                .allowsHitTesting(zoom > 0.98)
+                        }
+                    }
                 }
 
                 // 마크를 누르면 커지는 마크(여섯 면). 레일 마크의 가운데에서 나온다
                 if model.overlayOpen {
+                    let m = model.metrics(size)
                     MarkOverlay(model: model, size: size, origin: CGPoint(
-                        x: ChatMetrics.columnX(size) + ChatMetrics.rail / 2,
-                        y: ChatMetrics.headerBottom + model.viewport(size) + 8 + ChatMetrics.mark / 2))
+                        x: m.columnX + ChatMetrics.rail / 2,
+                        y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2))
                 }
 
-                // 단계 표시: 이 프로토타입에만 있는 장치(화면 구성 단계에서 창 틀의 확대 단추로 바뀐다)
-                LevelBar(model: model, zoom: zoom)
-                    .frame(width: size.width)
-                    .offset(y: size.height - 50)
+                // 단계 표시: 칸반에서 대화로 들어가는 길. 창 안에서는 제목 줄의 확대 단추가 이 일을 맡는다(칸반 화면은 7단계)
+                if zoom < 0.5 {
+                    LevelBar(model: model, zoom: zoom)
+                        .frame(width: size.width)
+                        .offset(y: size.height - 50)
+                }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .clipped()
