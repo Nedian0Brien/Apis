@@ -219,7 +219,8 @@ struct RightPane: View {
         .background(Tok.panel)
         .clipped()
         .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
-        .allowsHitTesting(false)
+        // 탭의 내용은 그림이라 눌리지 않는다(시안도 inert). 작업대는 손으로 다룬다
+        .allowsHitTesting(model.rightTab == "bench")
     }
 }
 

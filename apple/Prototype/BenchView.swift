@@ -50,8 +50,9 @@ extension BenchModel {
         camMove = (from ?? cam, cam, t, animated)
         busy(until: t + (animated ? 0.6 : 0.05))
     }
-    func busy(until t: Double) {
-        busyUntil = max(busyUntil, t)
+    /// reset이면 남은 시간을 새로 정한다(누르고 있는 동안 잡아 둔 긴 시간을 뗄 때 내린다)
+    func busy(until t: Double, reset: Bool = false) {
+        busyUntil = reset ? t : max(busyUntil, t)
         busyTask?.cancel()
         let left = max(0, busyUntil - Date().timeIntervalSinceReferenceDate)
         busyTask = Task { [weak self] in
@@ -113,6 +114,12 @@ struct BenchPane: View {
                 model.benchMoved(v.location, size: size)
             }.onEnded { v in model.benchUp(v.location, size: size) })
             .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { v in model.benchDouble(v.location, size: size) })
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let p): model.benchHover(p, size: size)
+                case .ended: model.bench.hoverItem = nil
+                }
+            }
             .focusable()
             .focusEffectDisabled()
             .focused($focused)
@@ -158,7 +165,7 @@ struct World: View {
             }
             ForEach(visible.filter { $0.kind == .shape }) { it in ShapeView(item: it, selected: bench.selected == it.id).offset(x: it.x, y: it.y) }
             ForEach(visible.filter(\.isSheet)) { it in
-                SheetView(item: it, now: now, selected: bench.selected == it.id, pinned: false, conns: s.conns.filter { $0.b == it.id && s.items[$0.a]?.pinned == false })
+                SheetView(item: it, now: now, selected: bench.selected == it.id || bench.hoverItem == it.id, pinned: false, conns: s.conns.filter { $0.b == it.id && s.items[$0.a]?.pinned == false })
                     .offset(x: it.x, y: it.y)
             }
             Links(state: s, draft: bench.draftLink)
@@ -236,6 +243,7 @@ struct SheetView: View {
                     .frame(width: 24, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // 고정 단추는 포인터를 올리거나 고른 것, 고정한 것에만 보인다(.obj:hover .pin)
             .opacity(selected || item.pinned ? 1 : 0)
             .accessibilityLabel(item.name + " 고정")
         }

@@ -41,10 +41,34 @@ extension ZoomModel {
     }
     private func newID() -> String { defer { bench.nextUser += 1 }; return "u\(bench.nextUser)" }
 
+    /// 포인터가 올라간 종이(이름표 포함)
+    func benchHover(_ p: CGPoint, size: CGSize) {
+        let (s, cam) = benchNow(size)
+        let w = CGPoint(x: (p.x - cam.x) / cam.s, y: (p.y - cam.y) / cam.s)
+        let id = s.order.last { id in
+            guard let it = s.items[id], it.isSheet, !it.pinned else { return false }
+            return Bench.box(it).union(CGRect(x: it.x, y: it.y - 28, width: Bench.sheetW, height: 28)).contains(w)
+        }
+        if bench.hoverItem != id { bench.hoverItem = id }
+    }
+
     func benchDown(_ p: CGPoint, size: CGSize) {
         let (s, cam) = benchNow(size)
         bench.downAt = p
         bench.busy(until: now + 3600)
+        // 이름표 끝의 고정 단추(24): 고정한 것은 화면 자리에서, 캔버스의 것은 세계 좌표에서 판정한다
+        for id in s.order {
+            guard let it = s.items[id], it.isSheet else { continue }
+            if it.pinned, let r = trayRect(s, id, cam: cam, size: size) {
+                let k = min(1, max(0.7, cam.s))
+                if CGRect(x: r.minX + (Bench.sheetW - 26) * k, y: r.minY + 2 * k, width: 24 * k, height: 24 * k).contains(p) { benchTogglePin(id, size: size); bench.drag = nil; return }
+            } else if !it.pinned {
+                let w = CGPoint(x: (p.x - cam.x) / cam.s, y: (p.y - cam.y) / cam.s)
+                if CGRect(x: it.x + Bench.sheetW - 26, y: it.y - 26, width: 24, height: 24).contains(w), bench.hoverItem == id || bench.selected == id || bench.tool == "select" {
+                    benchTogglePin(id, size: size); bench.drag = nil; return
+                }
+            }
+        }
         if let id = s.order.last(where: { trayRect(s, $0, cam: cam, size: size)?.contains(p) == true }), let r = trayRect(s, id, cam: cam, size: size) {
             bench.selected = id
             bench.drag = .pinned(id: id, dx: p.x - r.minX, dy: p.y - r.minY)
@@ -113,7 +137,7 @@ extension ZoomModel {
     }
 
     func benchUp(_ p: CGPoint, size: CGSize) {
-        defer { bench.drag = nil; bench.downAt = nil; bench.dragPos = nil; bench.draftLink = nil; bench.busy(until: now + 0.6) }
+        defer { bench.drag = nil; bench.downAt = nil; bench.dragPos = nil; bench.draftLink = nil; bench.busy(until: now + 0.6, reset: true) }
         guard let drag = bench.drag else { return }
         let (s, cam) = benchNow(size)
         switch drag {

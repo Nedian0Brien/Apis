@@ -285,11 +285,13 @@ enum ChatTarget: Equatable {
     case bracket(String)
     /// 카드의 「더 보기」
     case more(String)
+    /// 누르면 작업대의 그것으로 가는 도구 줄(마크가 사람의 글에 체크한 흔적, .ch-tool.jump)
+    case jump(String)
 
     var turnID: String? {
         switch self {
         case .work(let id), .bracket(let id): id
-        case .more: nil
+        case .more, .jump: nil
         }
     }
 }
@@ -364,6 +366,10 @@ struct ChatLayout {
             let listTop = box.processTop + row.top + ChatMetrics.packHeight * (1 - box.fold.spread)
             for card in run.cards where card.more != nil {
                 if Self.moreFrame(card, listTop: listTop).contains(p) { return .more(card.id) }
+            }
+            for card in run.cards where card.step.key == "check" {
+                let top = listTop + card.top + ChatMetrics.toolTop
+                if p.x >= ChatMetrics.rail, p.x <= width, p.y >= top, p.y < top + card.cardHeight { return .jump(card.id) }
             }
         }
         return nil

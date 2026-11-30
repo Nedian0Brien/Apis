@@ -173,13 +173,15 @@ struct Sidebar: View {
             HStack(spacing: 0) {
                 ForEach([false, true], id: \.self) { byState in
                     let on = model.groupByState == byState
-                    Text(byState ? "상태별" : "프로젝트별")
-                        .font(.system(size: 12.5)).foregroundStyle(on ? Tok.fg : Tok.muted)
-                        .frame(maxWidth: .infinity).frame(height: 28)
-                        .background(on ? Tok.panel : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
-                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
-                        .contentShape(Rectangle())
-                        .onTapGesture { model.groupByState = byState }
+                    Button { model.groupByState = byState } label: {
+                        Text(byState ? "상태별" : "프로젝트별")
+                            .font(.system(size: 12.5)).foregroundStyle(on ? Tok.fg : Tok.muted)
+                            .frame(maxWidth: .infinity).frame(height: 28)
+                            .background(on ? Tok.panel : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(2)
@@ -285,12 +287,26 @@ struct Lights: View {
 }
 
 struct SideButton: View {
+    var body: some View {
+        Button { action?() } label: { SideButtonLabel(icon: icon, text: text, key: key, small: small, isNew: isNew, live: action != nil) }
+            .buttonStyle(.plain)
+            .allowsHitTesting(action != nil)
+    }
     let icon: String
     let text: String
     var key = ""
     var small = ""
     var isNew = false
     var action: (() -> Void)?
+}
+
+struct SideButtonLabel: View {
+    let icon: String
+    let text: String
+    var key = ""
+    var small = ""
+    var isNew = false
+    var live = false
     @State private var over = false
     @Environment(\.colorScheme) private var scheme
 
@@ -303,13 +319,10 @@ struct SideButton: View {
             if !small.isEmpty { Text(small).font(.system(size: 12)).foregroundStyle(Tok.muted) }
         }
         .padding(.horizontal, 10).frame(height: 32)
-        .background(isNew ? Tok.panel : (action != nil && over ? Tok.hover : ThemeColor(light: .clear, dark: .clear)), in: RoundedRectangle(cornerRadius: 9))
+        .background(isNew ? Tok.panel : (live && over ? Tok.hover : ThemeColor(light: .clear, dark: .clear)), in: RoundedRectangle(cornerRadius: 9))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(isNew ? Tok.line.color(scheme) : .clear, lineWidth: 1))
         .contentShape(Rectangle())
         .onHover { over = $0 }
-        .onTapGesture { action?() }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(action != nil ? .isButton : [])
     }
 }
 

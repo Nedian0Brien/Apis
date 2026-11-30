@@ -459,6 +459,8 @@ final class BenchModel {
     var editing: String?
     var uncheck = false
     var pinchBase: BenchCam?
+    /// 포인터가 올라간 종이(이름표의 고정 단추가 보인다)
+    var hoverItem: String?
     var nextUser = 1
     /// 움직임이 남아 있는 동안 화면을 프레임마다 다시 그린다
     var busyUntil = 0.0

@@ -23,6 +23,7 @@ struct ApisPrototypeApp: App {
     init() {
         let defaults = UserDefaults.standard
         Self.offscreen = ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet", "docktest", "boardtest", "benchcheck"].contains { defaults.string(forKey: $0) != nil }
+        if defaults.string(forKey: "eventcheck") != nil { let m = model; Task { @MainActor in EventCheck.run(m) } }
         let width = defaults.object(forKey: "width") == nil ? 1240.0 : defaults.double(forKey: "width")
         let height = defaults.object(forKey: "height") == nil ? 800.0 : defaults.double(forKey: "height")
         let size = CGSize(width: width, height: height)
@@ -371,6 +372,7 @@ struct ApisPrototypeApp: App {
             ZoomScreen(model: model)
                 .frame(minWidth: 1000, minHeight: 660)
                 .preferredColorScheme(Self.scheme)
+                .background(WindowTuner())
                 .onAppear { WheelInput.shared.attach(model) }
         }
         .defaultSize(width: 1240, height: 800)

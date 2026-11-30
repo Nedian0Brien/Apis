@@ -377,7 +377,8 @@ final class ZoomModel {
     func scroll(for layout: ChatLayout, viewport: Double) -> Double {
         switch anchor {
         case .bottom:
-            return max(0, layout.height - viewport)
+            // 목록이 창보다 짧으면 받침 쪽(아래)에 붙는다(시안 .scroll{justify-content:flex-end})
+            return layout.height - viewport
         case .turn(let id, let y):
             let top = layout.turns.first { $0.id == id }?.top ?? 0
             return max(0, top - y)
@@ -438,35 +439,29 @@ final class ZoomModel {
 
     /// 채팅에서 누른 자리를 받는다. 작업 줄을 눌렀으면 그 턴의 과정을 접거나 펼친다.
     func clicked(at point: CGPoint, in size: CGSize) {
-        // 티켓을 눌러 들어오는 중의 클릭은 턴에 쓰지 않는다.
-        guard zoom > 0.98, animation == nil, depthOverride == nil else { return }
+        // 티켓을 눌러 들어오는 중의 클릭은 턴에 쓰지 않는다. 대화 줄을 접은 동안(작업대 넓게)에는 보이는 턴이 없다.
+        guard zoom > 0.98, animation == nil, depthOverride == nil, !metrics(size).mini else { return }
+        // 대화 칸 밖(오른쪽 칸, 사이드바)의 누르기는 대화 줄에 쓰지 않는다
+        let m = metrics(size)
+        guard point.x >= m.sideW, point.x < m.sideW + m.talkW, point.y > WindowMetrics.top else { return }
         switch target(at: point, in: size) {
         case .work(let id), .bracket(let id): toggle(turn: id, in: size)
         case .more(let id): toggleCard(id, at: point, in: size)
+        case .jump:
+            // 마크가 사람의 글에 체크한 흔적을 누르면 작업대의 그 글로 간다
+            if let pane = benchRect(size) {
+                let s = bench.state(run: benchRun, now: now, size: pane.size)
+                if let note = s.checkNote, let it = s.items[note] { benchShow(it.turn, size: pane.size); bench.selected = note }
+            }
         case nil:
             // 대화 줄 끝의 전해질 줄(작업대에서 짚은 것)
             let layout = layout(in: size, at: clock)
             if !layout.pending.isEmpty, let lp = listPoint(point, in: size, layout: layout), rightTab == "bench" {
                 let top = layout.pendingTop + 4 + 4 + 18.4 + 3
                 let i = Int(floor((lp.y - top) / 27))
-                if lp.y >= top, i < layout.pending.count, lp.x >= ChatMetrics.rail {
+                if lp.y >= top, i < layout.pending.count, lp.x >= ChatMetrics.rail, lp.x <= layout.width {
                     benchPendingTap(i, onIcon: lp.x < ChatMetrics.rail + 22, size: size)
                     return
-                }
-            }
-            // 마크가 사람의 글에 체크한 흔적(표시 도구 줄)을 누르면 작업대의 그 글로 간다(.ch-tool.jump)
-            if let pane = benchRect(size), let lp = listPoint(point, in: size, layout: layout),
-               let box = layout.turns.first(where: { lp.y >= $0.top && lp.y < $0.top + $0.height }), box.open > 0.99 {
-                for row in box.rows {
-                    guard case .run(let run) = row.content else { continue }
-                    for card in run.cards where card.step.key == "check" {
-                        let top = box.top + box.processTop + row.top + card.top + ChatMetrics.toolTop
-                        if lp.y >= top, lp.y < top + card.cardHeight {
-                            let s = bench.state(run: benchRun, now: now, size: pane.size)
-                            if let note = s.checkNote, let it = s.items[note] { benchShow(it.turn, size: pane.size); bench.selected = note }
-                            return
-                        }
-                    }
                 }
             }
             // 턴을 누르면 작업대가 그 턴의 자리로 옮겨 간다(작업대 시안의 show)
@@ -510,7 +505,12 @@ final class ZoomModel {
     /// 포인터가 올라간 자리를 받는다. 채팅 밖이면 nil을 준다.
     func hover(at point: CGPoint?, in size: CGSize) {
         var next: ChatTarget?
-        if let point, zoom > 0.98, depthOverride == nil { next = target(at: point, in: size) }
+        if let point, zoom > 0.98, depthOverride == nil, !metrics(size).mini,
+           point.x >= metrics(size).sideW, point.x < metrics(size).sideW + metrics(size).talkW {
+            next = target(at: point, in: size)
+            // 표시 도구 줄의 밑줄은 작업대가 열려 있을 때만(누르면 작업대로 간다)
+            if case .jump = next, benchRect(size) == nil { next = nil }
+        }
         if next != hovered { hovered = next }
     }
 
@@ -529,7 +529,7 @@ final class ZoomModel {
         let viewport = viewport(size)
         let layout = layout(in: size, at: clock)
         let limit = max(0, layout.height - viewport)
-        let current = scroll(for: layout, viewport: viewport)
+        let current = max(0, scroll(for: layout, viewport: viewport))
         // 턴을 접어 끝을 넘어 있으면 더 내려가지는 않고, 올리는 만큼만 줄어든다. 휠을 굴리는 순간 목록이 튀지 않는다.
         let next = max(0, delta > 0 ? min(current + delta, max(limit, current)) : current + delta)
         if abs(next - limit) < 0.5 {

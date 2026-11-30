@@ -7,6 +7,8 @@ struct ToolCard: View {
     let card: CardBox
     let width: Double
     var moreHover = false
+    /// 누르면 작업대로 가는 줄에 포인터가 있다: 대상에 밑줄(.ch-tool.jump:hover .ch-t)
+    var jumpHover = false
     /// 실행 중: 꼬리표 위로 빛이 지나가고 결과와 시간은 아직 없다
     var running = false
     /// 끝난 뒤 결과가 나타난 정도(0~1)
@@ -58,6 +60,7 @@ struct ToolCard: View {
                 text + Text(part.text)
                     .font(.system(size: 13, weight: part.bold ? .semibold : .regular, design: .monospaced))
                     .foregroundStyle(part.color)
+                    .underline(jumpHover)
             }
             .tracking(TextMeasure.monoTracking(13))
             .lineLimit(1)

@@ -197,14 +197,7 @@ struct KanbanCard: View {
             }
             .frame(width: r.width - 60, alignment: .leading)
             .offset(x: 4 + 36 + 8, y: 10)
-            if over && (t.state == .new || t.state == .idle) {
-                Button { model.boardFinish(t.name) } label: {
-                    Text("끝내기").font(.system(size: 12)).foregroundStyle(Tok.muted).padding(.horizontal, 7).padding(.vertical, 1)
-                        .background(Tok.panel, in: RoundedRectangle(cornerRadius: 7))
-                }
-                .buttonStyle(HoverRowStyle())
-                .frame(width: r.width - 8, alignment: .trailing).offset(y: 8)
-            }
+
         }
         .frame(width: r.width, height: r.height, alignment: .topLeading)
         .background(Tok.panel, in: RoundedRectangle(cornerRadius: 12))
@@ -213,9 +206,22 @@ struct KanbanCard: View {
         .scaleEffect(hidden ? 0.92 : 0.92 + 0.08 * bornE)
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { over = $0 }
-        .onTapGesture { if enterable { model.snap(to: 1) } }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(enterable ? .isButton : [])
+        // 들어가기: 들어갈 수 있는 카드만 눌린다
+        .overlay(alignment: .topTrailing) {
+            ZStack(alignment: .topTrailing) {
+                if enterable { Button { model.snap(to: 1) } label: { Color.clear.contentShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).accessibilityLabel(t.name + "로 들어가기") }
+                // 끝내기: 결과를 봤거나 쉬는 티켓. 포인터를 올렸을 때만 보인다
+                if over && (t.state == .new || t.state == .idle) {
+                    Button { model.boardFinish(t.name) } label: {
+                        Text("끝내기").font(.system(size: 12)).foregroundStyle(Tok.muted).padding(.horizontal, 7).padding(.vertical, 1)
+                            .background(Tok.panel, in: RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(HoverRowStyle())
+                    .padding(.top, 8).padding(.trailing, 8)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 

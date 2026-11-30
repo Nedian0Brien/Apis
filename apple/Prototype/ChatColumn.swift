@@ -128,6 +128,7 @@ struct TurnView: View {
     private var lit: Bool { hovered?.turnID == box.id }
     private var onBracket: Bool { hovered == .bracket(box.id) }
     private var moreHover: String? { if case .more(let id) = hovered { id } else { nil } }
+    private var jumpHover: String? { if case .jump(let id) = hovered { id } else { nil } }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -242,7 +243,7 @@ struct TurnView: View {
                         }
                         .frame(width: width, height: row.fullHeight, alignment: .topLeading)
                     case .run(let run):
-                        ToolRun(run: run, spread: box.fold.spread, width: width, moreHover: moreHover, motion: motion)
+                        ToolRun(run: run, spread: box.fold.spread, width: width, moreHover: moreHover, jumpHover: jumpHover, motion: motion)
                     }
                 }
                 .frame(height: row.height, alignment: .top)
@@ -284,6 +285,7 @@ struct ToolRun: View {
     let spread: Double
     let width: Double
     var moreHover: String?
+    var jumpHover: String?
     var motion: ChatMotion?
 
     private typealias M = ChatMetrics
@@ -344,7 +346,7 @@ struct ToolRun: View {
                         ripple: ChatMotion.ripple(motion?.landed[id].map { motion!.now - $0 })
                     )
                     .offset(x: M.rail / 2 - 15, y: M.hexTop)
-                    ToolCard(card: card, width: width - M.rail, moreHover: card.id == moreHover,
+                    ToolCard(card: card, width: width - M.rail, moreHover: card.id == moreHover, jumpHover: card.id == jumpHover,
                              running: card.running, shown: card.running ? 0 : (motion?.result(id) ?? 1), now: motion?.now ?? 0)
                         .opacity(k)
                         .blur(radius: 5 * (1 - k))
