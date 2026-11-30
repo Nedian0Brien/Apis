@@ -95,59 +95,59 @@
 
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
-| 1 | 스타일 | 배치: 채팅의 끝부분과, 선 끝의 마크가 묻는 영역. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"], :root 외 19` |  |  | 아직 |
-| 2 | 스타일 | 채팅의 끝부분 | `.chat, .r, .r::before, .req::before 외 9` |  |  | 아직 |
-| 3 | 스타일 | 마크: 두 테마의 그림을 겹쳐 두고 테마에 맞는 쪽만 보인다. | `.mark, .mark::before, .mark svg,.m-light, .m-metal 외 12` |  |  | 아직 |
-| 4 | 스타일 | 듣는 중(제안): 글을 쓰거나 말하는 동안 입력창을 향한 면이 밝아진다 | `.mark[data-state="listening"] .glow.f1, .mark[data-state="listening"][data-live] .glow.f1, @keyframes hear` |  |  | 아직 |
-| 5 | 스타일 | 새로 생기는 줄은 높이로 열린다(채팅의 접기와 같은 움직임) | `.grow, .grow.open, .grow > div, .still .grow` |  |  | 아직 |
-| 6 | 스타일 | 마크: 누를 수 있는 물체 | `.dock, .dock::before, .obj, .obj:active 외 4` |  |  | 아직 |
-| 7 | 스타일 | 선 위: 마크의 물음. | `.head, .q, .q.soft, .q span 외 11` |  |  | 아직 |
-| 8 | 스타일 | 선 아래: 채우는 자리 | `.blank, .blank[hidden], .inner` |  |  | 아직 |
-| 9 | 스타일 | 받침: 마크가 빛의 선으로 그려 낸 판. | `.blank::before, .blank > .inner` |  |  | 아직 |
-| 10 | 스타일 | 선: 마크(왼쪽 위 모서리)에서 나와 시계 방향으로 한 바퀴 돌아 마크로 돌아오는 선 하나다. | `.frame, .frame path, .ln, .hf 외 1` |  |  | 아직 |
-| 11 | 스타일 | 나올 때: 빛의 선이 한 획으로 윤곽을 그리고(0.6초), 선이 닫히면 그 안이 받침으로 차오른다. | `.drawing .ln, .drawing .blank::before` |  |  | 아직 |
-| 12 | 스타일 | 전달할 때: 받침의 면이 걷혀 다시 선이 되고, 빛이 채운 것을 싣고 전달 단추 쪽에서 두 갈래로 마크에 감겨 들어간다 | `.reeling .blank::before, .reeling .hf,.reeling .lt, .reeling .inner, @keyframes draw 외 4` |  |  | 아직 |
-| 13 | 스타일 | 주소 끝의 #draw, #reel은 그 움직임의 중간에서 멈추고, #still은 움직임 없이 끝 모습이다 | `.hold-draw .drawing .ln, .hold-draw .drawing .blank::before, .hold-draw .drawing .q span,.hold-draw .drawing .cap,.hold-draw .drawing .inner, .hold-reel .reeling .hf,.hold-reel .reeling .lt 외 12` |  |  | 아직 |
-| 14 | 스타일 | 전달: 채운 것을 마크에게 넘긴다 | `.send, .send:hover, .send svg, .send[disabled]` |  |  | 아직 |
-| 15 | 스타일 | 멈춤: 일하는 동안 선 위 오른쪽 끝, 늘 같은 자리에 있다. | `.halt, .halt svg, .halt:hover, .halt:focus-visible 외 1` |  |  | 아직 |
-| 16 | 스타일 | 받침 위에 쌓인 것: 일하는 동안 전달한 글. | `.queue, .queue:empty, .qi, .qi > span 외 8` |  |  | 아직 |
-| 17 | 스타일 | 답 받기: 마크가 고를 것을 받침에 올려 내민다. | `.asking .ln,.asking .lt, .asking .queue, .picks, .picks + .queue + .atts + textarea,.picks + .queue + .atts:empty + textarea` |  |  | 아직 |
-| 18 | 스타일 | 실행 허가: 실행할 것을 그대로 올린다. | `.what, .what small, .what code, .choose 외 5` |  |  | 아직 |
-| 19 | 스타일 | 결정 요청: 선택지마다 | `.choice, .choice:hover, .choice .knob, .multi .choice .knob 외 6` |  |  | 아직 |
-| 20 | 스타일 | 일하는 동안 사람이 끼워 넣은 말: 요청과 같은 고리와 말풍선. | `.req.reply, .req.reply::before, .req.reply .ring` |  |  | 아직 |
-| 21 | 스타일 | 꼬리표: 채팅의 도구 기록과 같은 모양 | `.tg, .tg svg, .tg .dir, .tg b 외 3` |  |  | 아직 |
-| 22 | 스타일 | 마크는 살아 있는 상대처럼 군다. | `.mark .core, .mark.blink .core, .obj .mark[data-state="idle"] .core,.obj .mark[data-state="listening"] .core,.big .mark .core, @keyframes breath 외 12` |  |  | 아직 |
-| 23 | 스타일 | 마크를 누르면: 마크가 제자리에서 커지고, 여섯 면이 역할을 하나씩 맡는다. | `.over, .over.open` |  |  | 아직 |
-| 24 | 스타일 | 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다. | `.haze, .over.open .haze, .stage, .big 외 7` |  |  | 아직 |
-| 25 | 스타일 | 면마다의 역할: 이름과 지금 값. | `.role, .over.open .role, .over.open .stage[data-hot] .role:not(.hot), .role.rt 외 11` |  |  | 아직 |
-| 26 | 스타일 | 생각 깊이의 단계 | `.pips, .pips i, .pips i.on, .op svg 외 15` |  |  | 아직 |
-| 27 | 스타일 | 길어질 수 있는 목록(명령)은 정해진 높이 안에서 스크롤된다 | `.ops.scroll, .role.mid .ops.scroll, .ops.scroll::-webkit-scrollbar, .ops.scroll::-webkit-scrollbar-thumb` |  |  | 아직 |
-| 28 | 스타일 | 생각 깊이: 슬라이더 | `.sl, .sl-top, .sl input, .sl input:focus-visible 외 6` |  |  | 아직 |
-| 29 | 스타일 | 속도: 토글 | `.tgl, .tgl:focus-visible, .sw, .sw::after 외 20` |  |  | 아직 |
-| 30 | 코드 | 마크. | `RANK` |  |  | 아직 |
-| 31 | 코드 | 면 하나의 묶음. | `faceGroup` |  |  | 아직 |
-| 32 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` |  |  | 아직 |
+| 1 | 스타일 | 배치: 채팅의 끝부분과, 선 끝의 마크가 묻는 영역. | `:root, .page[data-look="light"], @media (prefers-color-scheme:dark), :root[data-theme="dark"], .page[data-look="dark"], :root 외 19` | Tokens.swift, DockMetrics | dockref.py ↔ -docksheet, 앱 -snapshot | 옮김 |
+| 2 | 스타일 | 채팅의 끝부분 | `.chat, .r, .r::before, .req::before 외 9` | - | - | 뺌(시안 페이지의 대화 견본) |
+| 3 | 스타일 | 마크: 두 테마의 그림을 겹쳐 두고 테마에 맞는 쪽만 보인다. | `.mark, .mark::before, .mark svg,.m-light, .m-metal 외 12` | MarkRenderer(1단계) | 1단계 -marksheet | 옮김(1단계) |
+| 4 | 스타일 | 듣는 중(제안): 글을 쓰거나 말하는 동안 입력창을 향한 면이 밝아진다 | `.mark[data-state="listening"] .glow.f1, .mark[data-state="listening"][data-live] .glow.f1, @keyframes hear` | Mood.listen(듣는 중), ZoomModel.railMood | -marksheet | 옮김 |
+| 5 | 스타일 | 새로 생기는 줄은 높이로 열린다(채팅의 접기와 같은 움직임) | `.grow, .grow.open, .grow > div, .still .grow` | ChatMotion.grow | -livefilm(재생 중 받침) | 옮김 |
+| 6 | 스타일 | 마크: 누를 수 있는 물체 | `.dock, .dock::before, .obj, .obj:active 외 4` | DockView(마크 자리), RailMark(포인터·누름), CreatureView.backCorner | 앱 -snapshot | 옮김 |
+| 7 | 스타일 | 선 위: 마크의 물음. | `.head, .q, .q.soft, .q span 외 11` | DockView.head·question(낱말) | dockref.py ↔ -docksheet, 앱 -snapshot, -livefilm(재생 중 받침) | 옮김 |
+| 8 | 스타일 | 선 아래: 채우는 자리 | `.blank, .blank[hidden], .inner` | DockView.tray·inner | dockref.py ↔ -docksheet, 앱 -snapshot | 옮김 |
+| 9 | 스타일 | 받침: 마크가 빛의 선으로 그려 낸 판. | `.blank::before, .blank > .inner` | DockView.tray·inner | dockref.py ↔ -docksheet, 앱 -snapshot | 옮김 |
+| 10 | 스타일 | 선: 마크(왼쪽 위 모서리)에서 나와 시계 방향으로 한 바퀴 돌아 마크로 돌아오는 선 하나다. | `.frame, .frame path, .ln, .hf 외 1` | DockLine.outline·halves | -livefilm(재생 중 받침) | 옮김 |
+| 11 | 스타일 | 나올 때: 빛의 선이 한 획으로 윤곽을 그리고(0.6초), 선이 닫히면 그 안이 받침으로 차오른다. | `.drawing .ln, .drawing .blank::before` | DockMotion.draw, DockLine | -livefilm(재생 중 받침)(12.9초) | 옮김 |
+| 12 | 스타일 | 전달할 때: 받침의 면이 걷혀 다시 선이 되고, 빛이 채운 것을 싣고 전달 단추 쪽에서 두 갈래로 마크에 감겨 들어간다 | `.reeling .blank::before, .reeling .hf,.reeling .lt, .reeling .inner, @keyframes draw 외 4` | DockMotion.reel, DockLine | -livefilm(재생 중 받침) -liveanswer 13.2,0 | 옮김 |
+| 13 | 스타일 | 주소 끝의 #draw, #reel은 그 움직임의 중간에서 멈추고, #still은 움직임 없이 끝 모습이다 | `.hold-draw .drawing .ln, .hold-draw .drawing .blank::before, .hold-draw .drawing .q span,.hold-draw .drawing .cap,.hold-draw .drawing .inner, .hold-reel .reeling .hf,.hold-reel .reeling .lt 외 12` | - | - | 뺌(시안 페이지의 장치: 움직임 중간에 멈추기는 -livefilm이 맡음) |
+| 14 | 스타일 | 전달: 채운 것을 마크에게 넘긴다 | `.send, .send:hover, .send svg, .send[disabled]` | DockView(전달 단추) | dockref.py ↔ -docksheet, 앱 -snapshot | 옮김 |
+| 15 | 스타일 | 멈춤: 일하는 동안 선 위 오른쪽 끝, 늘 같은 자리에 있다. | `.halt, .halt svg, .halt:hover, .halt:focus-visible 외 1` | DockView.head(멈춤), ZoomModel.halt | dockref.py ↔ -docksheet, 앱 -snapshot | 옮김 |
+| 16 | 스타일 | 받침 위에 쌓인 것: 일하는 동안 전달한 글. | `.queue, .queue:empty, .qi, .qi > span 외 8` | QueueRow, ZoomModel.enqueue | dockref.py ↔ -docksheet, 앱 -snapshot(more) | 옮김 |
+| 17 | 스타일 | 답 받기: 마크가 고를 것을 받침에 올려 내민다. | `.asking .ln,.asking .lt, .asking .queue, .picks, .picks + .queue + .atts + textarea,.picks + .queue + .atts:empty + textarea` | PicksView, DockLine(모래색) | dockref.py ↔ -docksheet, 앱 -snapshot(pick·perm) | 옮김 |
+| 18 | 스타일 | 실행 허가: 실행할 것을 그대로 올린다. | `.what, .what small, .what code, .choose 외 5` | PicksView(허가) | dockref.py ↔ -docksheet, 앱 -snapshot(perm) | 옮김 |
+| 19 | 스타일 | 결정 요청: 선택지마다 | `.choice, .choice:hover, .choice .knob, .multi .choice .knob 외 6` | PicksView(결정) | dockref.py ↔ -docksheet, 앱 -snapshot(pick) | 옮김 |
+| 20 | 스타일 | 일하는 동안 사람이 끼워 넣은 말: 요청과 같은 고리와 말풍선. | `.req.reply, .req.reply::before, .req.reply .ring` | TurnView 사람이 답한 말(2단계) | 2단계 | 옮김 |
+| 21 | 스타일 | 꼬리표: 채팅의 도구 기록과 같은 모양 | `.tg, .tg svg, .tg .dir, .tg b 외 3` | - | - | 뺌(시안에서 부르는 곳이 없음: attach 함수가 쓰이지 않음) |
+| 22 | 스타일 | 마크는 살아 있는 상대처럼 군다. | `.mark .core, .mark.blink .core, .obj .mark[data-state="idle"] .core,.obj .mark[data-state="listening"] .core,.big .mark .core, @keyframes breath 외 12` | CreatureView(gulp·hop·notice), ZoomModel.railMood·asleep | 앱 | 옮김(느낌은 사용자 확인) |
+| 23 | 스타일 | 마크를 누르면: 마크가 제자리에서 커지고, 여섯 면이 역할을 하나씩 맡는다. | `.over, .over.open` | MarkOverlay | -overlay model|effort|cmd | 옮김 |
+| 24 | 스타일 | 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다. | `.haze, .over.open .haze, .stage, .big 외 7` | MarkOverlay | -overlay model|effort|cmd | 옮김 |
+| 25 | 스타일 | 면마다의 역할: 이름과 지금 값. | `.role, .over.open .role, .over.open .stage[data-hot] .role:not(.hot), .role.rt 외 11` | MarkOverlay | -overlay model|effort|cmd | 옮김 |
+| 26 | 스타일 | 생각 깊이의 단계 | `.pips, .pips i, .pips i.on, .op svg 외 15` | Pips | -overlay effort | 옮김 |
+| 27 | 스타일 | 길어질 수 있는 목록(명령)은 정해진 높이 안에서 스크롤된다 | `.ops.scroll, .role.mid .ops.scroll, .ops.scroll::-webkit-scrollbar, .ops.scroll::-webkit-scrollbar-thumb` | OptionList(scroll) | 앱(화면 밖 찍기에서 스크롤 목록은 안 그려짐) | 옮김 |
+| 28 | 스타일 | 생각 깊이: 슬라이더 | `.sl, .sl-top, .sl input, .sl input:focus-visible 외 6` | EffortSlider | -overlay effort | 옮김 |
+| 29 | 스타일 | 속도: 토글 | `.tgl, .tgl:focus-visible, .sw, .sw::after 외 20` | SpeedToggle | 앱 | 옮김 |
+| 30 | 코드 | 마크. | `RANK` | MarkRenderer(1단계) | 1단계 -marksheet | 옮김(1단계) |
+| 31 | 코드 | 면 하나의 묶음. | `faceGroup` | MarkRenderer(1단계) | 1단계 -marksheet | 옮김(1단계) |
+| 32 | 코드 | 라이트 테마의 마크: 페일 티타늄. | `lightMark` | MarkRenderer(1단계) | 1단계 -marksheet | 옮김(1단계) |
 | 33 | 코드 | 벌어짐(채팅 모션 시안 chat-motion.html의 Mark): 도구를 쓰는 동안 안쪽 여섯 꼭짓점이 저마다 | `unfurler` | CreatureModel.unfurl·furl, MarkRenderer.innerVertices·drawIcon | -marksheet -marktool web, -livefilm ↔ 시안 작업대 #answer1 같은 시각 | 옮김 |
-| 34 | 코드 | 여섯 면의 역할. | `MODELS` |  |  | 아직 |
-| 35 | 코드 | 테두리 선: 마크(왼쪽 위 모서리)에서 나와 시계 방향으로 한 바퀴 돌아 마크로 돌아온다. | `trace` |  |  | 아직 |
-| 36 | 코드 | 답 받기: 받침에 올릴 고를 것. | `picksOf` |  |  | 아직 |
-| 37 | 코드 | 마크가 묻는다: 영역이 나온다. | `ask` |  |  | 아직 |
-| 38 | 코드 | 전달: 영역이 마크로 돌아간다. | `withdraw` |  |  | 아직 |
-| 39 | 코드 | 받침 위에 쌓인 것 하나: 글, 지금 끼워 넣기, 빼기. | `enqueue` |  |  | 아직 |
-| 40 | 코드 | 쌓인 것이 마크에게 간다: 마크 쪽으로 미끄러지며 사라지고, 마크가 삼킨다. | `hand` |  |  | 아직 |
-| 41 | 코드 | 지금 끼워 넣기: 하던 턴 안에 사람이 한 말로 들어간다. | `steer` |  |  | 아직 |
-| 42 | 코드 | 마크가 일하다 | `asks` |  |  | 아직 |
-| 43 | 코드 | 답: 고른 것(과 적은 글)을 받침이 싣고 감긴다. | `answerAsk` |  |  | 아직 |
-| 44 | 코드 | 멈춤: 하던 일을 그치고 다시 묻는다. | `halt` |  |  | 아직 |
-| 45 | 코드 | 큰 마크의 가운데는 줄에 있는 마크의 가운데다. | `place` |  |  | 아직 |
-| 46 | 코드 | 줄에 있는 마크의 자리에서 출발하고 그 자리로 돌아간다. | `aim` |  |  | 아직 |
-| 47 | 코드 | 면 하나를 고른다: 그 면이 빛나고 가운데 셀이 그쪽으로 다가가며, 고를 것이 면의 바깥쪽으로 펼쳐진다. | `heat` |  |  | 아직 |
-| 48 | 코드 | 깨어 있고 한가할 때 스스로 하는 짓: 두리번거리기, 한 곳을 흘끗 보기, 깜빡이기, 갸웃하기. | `fidget` |  |  | 아직 |
-| 49 | 코드 | 글을 한 자씩 채운다. | `typeIn` |  |  | 아직 |
-| 50 | 코드 | 처음부터 보기: 빈칸이 나오고, 글이 채워지고, 전달된다. | `demo` |  |  | 아직 |
-| 51 | 코드 | 일하는 중 보기: 전달한 뒤 마크를 눌러 받침을 다시 꺼내고, 두 가지를 쌓고, 하나를 지금 끼워 넣는다. | `demoWork` |  |  | 아직 |
-| 52 | 코드 | 허가 보기: 일하다 | `PERM` |  |  | 아직 |
-| 53 | 코드 | 결정 보기: 두 가지를 차례로 묻는다(하나 고르기, 여러 개 고르기) | `PICKS` |  |  | 아직 |
+| 34 | 코드 | 여섯 면의 역할. | `MODELS` | MarkRole.all·models | -overlay | 옮김 |
+| 35 | 코드 | 테두리 선: 마크(왼쪽 위 모서리)에서 나와 시계 방향으로 한 바퀴 돌아 마크로 돌아온다. | `trace` | DockLine.outline·halves | -livefilm(재생 중 받침) | 옮김 |
+| 36 | 코드 | 답 받기: 받침에 올릴 고를 것. | `picksOf` | PicksView, DockLine(모래색) | dockref.py ↔ -docksheet, 앱 -snapshot(pick·perm) | 옮김 |
+| 37 | 코드 | 마크가 묻는다: 영역이 나온다. | `ask` | ZoomModel.dockAsk | -livefilm(재생 중 받침) | 옮김 |
+| 38 | 코드 | 전달: 영역이 마크로 돌아간다. | `withdraw` | ZoomModel.withdraw | -livefilm(재생 중 받침) | 옮김 |
+| 39 | 코드 | 받침 위에 쌓인 것 하나: 글, 지금 끼워 넣기, 빼기. | `enqueue` | QueueRow, ZoomModel.enqueue | dockref.py ↔ -docksheet, 앱 -snapshot(more) | 옮김 |
+| 40 | 코드 | 쌓인 것이 마크에게 간다: 마크 쪽으로 미끄러지며 사라지고, 마크가 삼킨다. | `hand` | ZoomModel.hand | 앱 | 옮김 |
+| 41 | 코드 | 지금 끼워 넣기: 하던 턴 안에 사람이 한 말로 들어간다. | `steer` | ZoomModel.steer | 앱 | 옮김 |
+| 42 | 코드 | 마크가 일하다 | `asks` | ZoomModel.askFor·nextAsk | 앱(메뉴 예시 물음) | 옮김 |
+| 43 | 코드 | 답: 고른 것(과 적은 글)을 받침이 싣고 감긴다. | `answerAsk` | ZoomModel.answerAsk·pick | 앱, -livefilm(재생 중 받침) | 옮김 |
+| 44 | 코드 | 멈춤: 하던 일을 그치고 다시 묻는다. | `halt` | ZoomModel.halt | 앱 | 옮김 |
+| 45 | 코드 | 큰 마크의 가운데는 줄에 있는 마크의 가운데다. | `place` | MarkOverlay | -overlay model|effort|cmd | 옮김 |
+| 46 | 코드 | 줄에 있는 마크의 자리에서 출발하고 그 자리로 돌아간다. | `aim` | MarkOverlay | -overlay model|effort|cmd | 옮김 |
+| 47 | 코드 | 면 하나를 고른다: 그 면이 빛나고 가운데 셀이 그쪽으로 다가가며, 고를 것이 면의 바깥쪽으로 펼쳐진다. | `heat` | MarkOverlay | -overlay model|effort|cmd | 옮김 |
+| 48 | 코드 | 깨어 있고 한가할 때 스스로 하는 짓: 두리번거리기, 한 곳을 흘끗 보기, 깜빡이기, 갸웃하기. | `fidget` | CreatureModel.fidget(1단계) | 1단계 | 옮김(1단계) |
+| 49 | 코드 | 글을 한 자씩 채운다. | `typeIn` | - | - | 뺌(시안 페이지의 장치: 글을 대신 채우는 보기) |
+| 50 | 코드 | 처음부터 보기: 빈칸이 나오고, 글이 채워지고, 전달된다. | `demo` | - | - | 뺌(시안 페이지의 장치: 글을 대신 채우는 보기) |
+| 51 | 코드 | 일하는 중 보기: 전달한 뒤 마크를 눌러 받침을 다시 꺼내고, 두 가지를 쌓고, 하나를 지금 끼워 넣는다. | `demoWork` | - | - | 뺌(시안 페이지의 장치: 글을 대신 채우는 보기) |
+| 52 | 코드 | 허가 보기: 일하다 | `PERM` | ZoomModel.permAsk·pickAsks, 메뉴 「실행 허가 묻기 예시」「결정 묻기 예시」 | 앱 | 옮김 |
+| 53 | 코드 | 결정 보기: 두 가지를 차례로 묻는다(하나 고르기, 여러 개 고르기) | `PICKS` | ZoomModel.permAsk·pickAsks, 메뉴 「실행 허가 묻기 예시」「결정 묻기 예시」 | 앱 | 옮김 |
 
 ## 대화 줄 공용 부품의 덧붙임 (`src/chat_kit.css`)
 
@@ -181,7 +181,7 @@
 | 4 | 코드 | 답: 에이전트의 마지막 메시지. | `end` | Turn.done·answer, ChatLayout.make(끝나지 않은 턴은 전부) | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
 | 5 | 코드 | 꺾쇠를 누르는 자리. | `hit` | ChatLayout.target, ZoomModel.clicked | -hover | 옮김 |
 | 6 | 코드 | 걸음이 다 | `turnOf` | Turn.done·answer, ChatLayout.make(끝나지 않은 턴은 전부) | chatref ↔ -chatsheet, 줄 위치 ±0.5 | 옮김 |
-| 7 | 코드 | 입력 영역: 선 끝의 마크가 묻는 자리. | `dockNode` | - | - | 아직(3단계: 입력 영역) |
+| 7 | 코드 | 입력 영역: 선 끝의 마크가 묻는 자리. | `dockNode` | DockView, ZoomModel(working·ask·unask·queued), LiveScript.dock | dockref.py ↔ -docksheet, 앱 -snapshot, -livefilm(재생 중 받침) | 옮김 |
 
 ## 작업대 캔버스 (`src/canvas.css`)
 

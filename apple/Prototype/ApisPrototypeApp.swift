@@ -278,6 +278,9 @@ struct ApisPrototypeApp: App {
                 Divider()
                 Button("새 턴 다시 보기") { model.startLive() }
                     .keyboardShortcut("r", modifiers: .command)
+                // 입력 영역 시안의 「허가 보기」, 「결정 보기」: 전달한 뒤 일하다 받침에서 묻는다
+                Button("실행 허가 묻기 예시") { model.demoAsk([ZoomModel.permAsk]) }
+                Button("결정 묻기 예시") { model.demoAsk(ZoomModel.pickAsks) }
             }
         }
     }
