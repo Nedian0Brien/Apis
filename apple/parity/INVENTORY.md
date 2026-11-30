@@ -80,14 +80,14 @@
 | # | 종류 | 무엇 | 시안의 자리 | Swift | 찍기 | 상태 |
 |---|---|---|---|---|---|---|
 | 1 | 스타일 | 검은 바탕 한 가지 모습으로 고정한다. | `:root` | - | - | 뺌(시안 페이지의 장치: 검은 바탕 한 가지로 고정한 페이지) |
-| 2 | 스타일 | 멀리서 빠르게 와서 천천히 멎는 이동 | `*, body, .wrap, h1 외 10` | - | - | 뺌(합친 시안에 들어가지 않음: 새 줄은 높이로 열린다. 사용자 확인 대기) |
-| 3 | 스타일 | 세로 선: 로고가 지나온 길. | `.trail, .trail::after, .turn.live .trail::after` | - | - | 뺌(합친 시안에 들어가지 않음: 새 줄은 높이로 열린다. 사용자 확인 대기) |
-| 4 | 스타일 | 로고 오브젝트 | `.head, .head::before, .head::after, .head[data-state="running"]::after 외 4` | - | - | 뺌(합친 시안에 들어가지 않음: 새 줄은 높이로 열린다. 사용자 확인 대기) |
-| 5 | 스타일 | 남겨진 흔적: 메시지는 작은 원, 도구는 아이콘이 든 육각형 | `.trace, .trace.on, .trace.dot, .trace.chip 외 9` | - | - | 뺌(합친 시안에 들어가지 않음: 새 줄은 높이로 열린다. 사용자 확인 대기) |
-| 6 | 스타일 | 글: 낱말마다 | `.row, .row.say, .row.say p, .w 외 1` | - | - | 뺌(합친 시안에 들어가지 않음: 새 줄은 높이로 열린다. 사용자 확인 대기) |
-| 7 | 스타일 | 도구 줄: 실행하는 동안 명령 위로 빛이 지나간다 | `.row.tool, .row.tool.on, .row.tool code, .row.tool code::after 외 8` | - | - | 뺌(합친 시안에 들어가지 않음: 새 줄은 높이로 열린다. 사용자 확인 대기) |
+| 2 | 스타일 | 멀리서 빠르게 와서 천천히 멎는 이동 | `*, body, .wrap, h1 외 10` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
+| 3 | 스타일 | 세로 선: 로고가 지나온 길. | `.trail, .trail::after, .turn.live .trail::after` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
+| 4 | 스타일 | 로고 오브젝트 | `.head, .head::before, .head::after, .head[data-state="running"]::after 외 4` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
+| 5 | 스타일 | 남겨진 흔적: 메시지는 작은 원, 도구는 아이콘이 든 육각형 | `.trace, .trace.on, .trace.dot, .trace.chip 외 9` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
+| 6 | 스타일 | 글: 낱말마다 | `.row, .row.say, .row.say p, .w 외 1` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
+| 7 | 스타일 | 도구 줄: 실행하는 동안 명령 위로 빛이 지나간다 | `.row.tool, .row.tool.on, .row.tool code, .row.tool code::after 외 8` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
 | 8 | 스타일 | 마크: 상태별 가운데 셀 색과 면에 얹는 빛 | `.mk, .mk svg, .mk[data-state="running"], .mk[data-state="attention"] 외 16` | MarkRenderer, CreatureView | 1단계 -marksheet | 옮김(1단계: 마크는 뒤의 결정인 mark-alive 시안으로) |
-| 9 | 스타일 | 도구 아이콘은 선이 그려지며 나타난다 | `.ico *, .ico.draw *, .fast .head,.fast .trail,.fast .row,.fast .trace,.fast .row.tool span,.fast .w,.fast .user,.fast .ico *, .fast .trace.on::after,.fast .trace.chip.on .rp 외 2` | - | - | 뺌(합친 시안에 들어가지 않음: 새 줄은 높이로 열린다. 사용자 확인 대기) |
+| 9 | 스타일 | 도구 아이콘은 선이 그려지며 나타난다 | `.ico *, .ico.draw *, .fast .head,.fast .trail,.fast .row,.fast .trace,.fast .row.tool span,.fast .w,.fast .user,.fast .ico *, .fast .trace.on::after,.fast .trace.chip.on .rp 외 2` | - | - | 아직(넣기로 함: 시안 부품에 먼저 넣고 Swift로) |
 | 10 | 코드 | 로고 오브젝트. | `Mark` | MarkRenderer, CreatureView | 1단계 -marksheet | 옮김(1단계: 마크는 뒤의 결정인 mark-alive 시안으로) |
 
 ## 입력 영역 (`chat-input.html`)

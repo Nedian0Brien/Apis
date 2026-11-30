@@ -9,7 +9,7 @@ import io, os, re, sys
 
 DUMP = r'''JSON.stringify((function(){var col=document.getElementById("col"),o=col.getBoundingClientRect(),out=[];
 document.querySelectorAll("#col .ch-r").forEach(function(n){var r=n.getBoundingClientRect();if(!r.height)return;for(var f=n.parentElement;f&&f!==col;f=f.parentElement){if(f.classList.contains("ch-fold")&&f.getBoundingClientRect().height<.5)return;}
-out.push({c:n.className.replace(/ch-/g,"").replace(/\b(r|ok|turn)\b/g,"").trim(),y:+(r.top-o.top).toFixed(2),h:+r.height.toFixed(2)});});
+out.push({c:n.className.replace(/ch-/g,"").replace(/\b(r|ok|turn|land|run|mv|wait|enter|live)\b/g,"").replace(/\s+/g," ").trim(),y:+(r.top-o.top).toFixed(2),h:+r.height.toFixed(2)});});
 out.push({c:"END",y:0,h:+o.height.toFixed(2)});return out;})())'''
 
 if sys.argv[1:] == ['--dump']:
