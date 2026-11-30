@@ -147,11 +147,11 @@ struct MarkOverlay: View {
             else { title(role, hot: isHot, right: right); body(role, hot: isHot, right: right) }
         }
         .fixedSize()
+        .onHover { if $0 { hot = role.face } }
         .frame(width: 0, height: 0, alignment: anchor.opposite)
         .opacity(open ? (hot != nil && !isHot ? 0.36 : 1) : 0)
         .animation(open ? .easeOut(duration: 0.28).delay(0.2 + Double(order) * 0.034) : .easeOut(duration: 0.16), value: open)
         .animation(.easeOut(duration: 0.18), value: hot)
-        .onHover { if $0 { hot = role.face } }
     }
 
     private func title(_ role: MarkRole, hot: Bool, right: Bool) -> some View {

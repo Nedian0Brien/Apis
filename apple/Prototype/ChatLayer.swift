@@ -87,7 +87,7 @@ struct ChatLayer: View {
             // 받침(입력 영역): 대화 줄의 선이 받침의 레일 마크로 들어온다
             DockView(
                 state: dockState, width: columnWidth, now: now.timeIntervalSinceReferenceDate,
-                mark: { RailMark(model: model, now: now, trayShown: dockState.trayShown) },
+                mark: { RailMark(model: model, now: now, trayShown: dockState.trayShown, action: { model.tapMark() }) },
                 field: {
                     if ApisPrototypeApp.offscreen { DockFieldStill(state: dockState) } else { DockField(model: model, state: dockState) }
                 },
@@ -98,7 +98,8 @@ struct ChatLayer: View {
                 onSteer: { model.steer($0) },
                 onDrop: { model.dropItem($0) },
                 onPick: { model.pick($0) },
-                onPerm: { model.answerAsk($0) }
+                onPerm: { model.answerAsk($0) },
+                onMic: { model.focusTick += 1 }
             )
                 .offset(x: pad, y: headerBottom + viewport)
                 .opacity(smooth((grow - 0.45) / 0.55))
@@ -120,21 +121,23 @@ struct RailMark: View {
     let model: ZoomModel
     let now: Date
     let trayShown: Bool
+    var action: () -> Void = {}
     @State private var hover = false
-    @GestureState private var pressed = false
 
     var body: some View {
         let drive = model.railDrive
+        Button(action: action) {
         CreatureView(
-            mood: model.liveStart != nil && drive == nil && model.liveScript.map({ now.timeIntervalSinceReferenceDate - (model.liveStart ?? 0) < $0.duration }) == false ? .awake : model.railMood,
+            mood: model.railMood,
             settles: model.landings, gulps: model.gulps, hops: model.hops, pointer: model.railPointer,
             backCorner: trayShown ? Tok.card : nil,
             clock: drive == nil ? nil : now.timeIntervalSinceReferenceDate,
             drive: drive, driveStart: model.liveStart ?? 0
         )
-        .scaleEffect(pressed ? 0.94 : hover ? 1.07 : 1)
-        .animation(.timingCurve(0.34, 1.36, 0.64, 1, duration: pressed ? 0.15 : 0.32), value: hover)
-        .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.15), value: pressed)
+        .scaleEffect(hover ? 1.07 : 1)
+        .animation(.timingCurve(0.34, 1.36, 0.64, 1, duration: 0.32), value: hover)
+        }
+        .buttonStyle(PressStyle())
         .onContinuousHover { phase in
             switch phase {
             case .active(let p):
@@ -146,7 +149,6 @@ struct RailMark: View {
                 model.railPointer = nil
             }
         }
-        .gesture(DragGesture(minimumDistance: 0).updating($pressed) { _, s, _ in s = true })
         .accessibilityLabel("Apis: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한, 명령")
         .accessibilityAddTraits(.isButton)
     }
@@ -192,5 +194,15 @@ struct DockField: View {
                 }
         }
         .onChange(of: state.drawAt) { _, at in if at != nil { focused = true } }
+        .onChange(of: model.focusTick) { _, _ in focused = true }
+    }
+}
+
+/// 누르면 움츠리는 단추(.obj:active: .94배, .15초)
+struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.15), value: configuration.isPressed)
     }
 }

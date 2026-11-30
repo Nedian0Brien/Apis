@@ -140,8 +140,11 @@ final class ZoomModel {
     var liveAnswer: (at: Double, choice: Int, label: String)?
     @ObservationIgnored private var liveTimer: Task<Void, Never>?
 
+    /// 재생을 시작한 티켓. 다른 티켓으로 가면 재생은 그친다.
+    var liveTicket: String?
+
     var liveScript: LiveScript? {
-        guard liveStart != nil, let three = ticket.turns.last else { return nil }
+        guard liveStart != nil, liveTicket == ticketID, let three = ticket.turns.last else { return nil }
         guard let a = liveAnswer else { return LiveScript(base: three) }
         return LiveScript(base: three, answerAt: a.at, choice: a.choice, label: a.label)
     }
@@ -150,8 +153,12 @@ final class ZoomModel {
     func startLive(at start: Double? = nil) {
         guard ticket.turns.count == Scenario.turns.count else { return }
         liveStart = start ?? clock.timeIntervalSinceReferenceDate
+        liveTicket = ticketID
         liveAnswer = nil
         sent[ticketID] = nil
+        // 받침에서 하던 일은 거둔다(재생은 받침을 시각표대로 쓴다)
+        dockRun += 1
+        dock = DockState()
         anchor = .bottom
         // 마지막 턴은 펼친 채로 둔다(시안의 levels(): 마지막 턴은 과정 전부)
         pins = ticket.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
@@ -232,6 +239,8 @@ final class ZoomModel {
     /// 마크를 눌러 커진 마크(여섯 면)가 열려 있는지와 처음 고를 면
     var overlayOpen = false
     var overlayKey: String?
+    /// 채우는 자리로 가라는 신호(마이크, 받침이 나올 때)
+    var focusTick = 0
     @ObservationIgnored var dockRun = 0
     @ObservationIgnored var dockBusyUntil = 0.0
     @ObservationIgnored var dockBusyTask: Task<Void, Never>?
@@ -332,6 +341,10 @@ final class ZoomModel {
         guard tickets.contains(where: { $0.id == id }) else { return }
         ticketID = id
         resetFolding()
+        // 재생과 받침에서 하던 일은 그 티켓에만 있다
+        if liveTicket != id { liveStart = nil; liveTicket = nil; livePlaying = false }
+        dockRun += 1
+        dock = DockState()
     }
 
     /// 티켓에 들어왔을 때의 상태: 마지막 턴만 펼치고 그 위는 접는다. 목록의 끝이 보이게 둔다.

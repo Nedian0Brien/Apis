@@ -5,7 +5,7 @@ import AppKit
 final class WheelInput {
     static let shared = WheelInput()
     private var monitor: Any?
-    private weak var model: ZoomModel?
+    weak var model: ZoomModel?
 
     /// 정밀 스크롤(트랙패드, Magic Mouse)에서 한 단계에 해당하는 거리.
     private static let pointsPerLevel = 160.0
@@ -29,6 +29,8 @@ final class WheelInput {
                 size = view.bounds.size
                 point = CGPoint(x: event.locationInWindow.x, y: size.height - event.locationInWindow.y)
             }
+            // 커진 마크가 열려 있으면 휠은 그 목록(명령)이 받는다
+            if MainActor.assumeIsolated({ WheelInput.shared.model?.overlayOpen == true }) { return event }
             let consumed = MainActor.assumeIsolated {
                 WheelInput.shared.handle(
                     command: command, momentum: momentum, ended: ended, precise: precise,

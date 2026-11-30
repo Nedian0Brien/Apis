@@ -65,31 +65,36 @@ struct DockView<MarkSlot: View, Field: View>: View {
     var onDrop: (Int) -> Void = { _ in }
     var onPick: (Int) -> Void = { _ in }
     var onPerm: (String) -> Void = { _ in }
+    /// 마이크: 이 프로토타입에서는 채우는 자리로 간다(시안과 같다)
+    var onMic: () -> Void = {}
 
     private typealias D = DockMetrics
     @Environment(\.colorScheme) private var scheme
 
     /// 채우는 자리의 높이(글 줄 수에 따라 39~180)
-    static func fieldHeight(_ state: DockState, width: Double) -> Double {
+    @MainActor static func fieldHeight(_ state: DockState, width: Double) -> Double {
         let top = state.asking != nil ? D.textTopAfter : D.textTop
-        let lines = state.text.isEmpty ? 1 : Double(state.text.split(separator: "\n", omittingEmptySubsequences: false).count)
+        // 줄바꿈과, 채우는 자리 너비(안쪽 여백 14씩)에서 꺾인 줄을 함께 센다
+        let textW = width - D.trayX - D.innerPad - 28
+        let paragraphs = state.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let lines = state.text.isEmpty ? 1 : Double(paragraphs.map { TextMeasure.lines($0, size: 15.5, width: textW) }.reduce(0, +))
         return min(D.textMax, max(D.textMin, top + lines * D.textLine + D.textBottom))
     }
 
     /// 받침 위 쌓인 것과 고를 것의 높이
-    static func topHeight(_ state: DockState, width: Double) -> Double {
+    @MainActor static func topHeight(_ state: DockState, width: Double) -> Double {
         if let a = state.asking { return D.picksTop + PicksView.height(a, width: width - D.trayX - D.innerPad - 26) }
         let live = state.queue.filter { $0.goneAt == nil }
         guard !live.isEmpty else { return 0 }
         return D.queueTop + Double(live.count) * D.itemHeight + Double(live.count - 1) * D.itemGap
     }
 
-    static func trayHeight(_ state: DockState, width: Double) -> Double {
+    @MainActor static func trayHeight(_ state: DockState, width: Double) -> Double {
         topHeight(state, width: width) + fieldHeight(state, width: width) + D.rowHeight
     }
 
     /// 받침까지 더한 높이. 받침이 들어가 있으면 마크 자리만.
-    static func height(_ state: DockState, width: Double) -> Double {
+    @MainActor static func height(_ state: DockState, width: Double) -> Double {
         state.trayShown ? D.headHeight + trayHeight(state, width: width) : max(D.headHeight, 8 + D.mk + 6)
     }
 
@@ -114,7 +119,6 @@ struct DockView<MarkSlot: View, Field: View>: View {
             mark()
                 .frame(width: D.mk, height: D.mk)
                 .offset(x: D.rail / 2 - D.mk / 2, y: 8)
-                .onTapGesture(perform: onMark)
         }
         .frame(width: width, height: Self.height(state, width: width), alignment: .topLeading)
     }
@@ -214,8 +218,12 @@ struct DockView<MarkSlot: View, Field: View>: View {
             HStack(spacing: 4) {
                 Spacer(minLength: 6)
                 // 마이크(말로 채우기): 이 프로토타입에서는 채우는 자리로 간다
-                SVGIcon(d: ChatIcon.dockMic).frame(width: 17, height: 17).foregroundStyle(Tok.muted)
-                    .frame(width: 30, height: 30)
+                Button(action: onMic) {
+                    SVGIcon(d: ChatIcon.dockMic).frame(width: 17, height: 17).foregroundStyle(Tok.muted)
+                        .frame(width: 30, height: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("말로 채우기")
                 Button(action: onSend) {
                     HStack(spacing: 7) {
                         Text("전달").font(.system(size: 13.5, weight: .medium))
@@ -356,7 +364,7 @@ struct QueueRow: View {
             }.buttonStyle(.plain)
             Button(action: drop) {
                 SVGIcon(d: ChatIcon.dockX).frame(width: 11, height: 11).foregroundStyle(Tok.muted).frame(width: 26, height: 26).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).accessibilityLabel("빼기")
         }
         .padding(.leading, 12).padding(.trailing, 5).padding(.vertical, 4)
         .frame(height: DockMetrics.itemHeight)

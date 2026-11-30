@@ -75,6 +75,8 @@ extension ZoomModel {
         gulps += 1
         sentCount += 1
         let id = "s\(sentCount)"
+        // 앞의 마지막 턴은 단계의 모습으로 돌아간다(마지막 턴만 펼친다)
+        if let prev = turns(at: clock).last?.id { pins[prev] = nil }
         sent[ticketID, default: []].append(Turn(id: id, request: text, time: "41초", tokens: "6.1k 토큰", done: false, []))
         sentBorn[id] = now
         anchor = .bottom
@@ -204,8 +206,8 @@ extension ZoomModel {
         let typed = dock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = label == "거절" && !typed.isEmpty ? "거절 · " + typed : label.isEmpty ? typed : label
         guard !text.isEmpty else { return }
-        gulps += 1
         withdraw { m in
+            m.gulps += 1
             m.dock.asking = nil
             m.dock.chosen = []
             m.dock.note = ""

@@ -18,7 +18,9 @@ struct LiveScript {
     let stepTimes: [Double]
     let endAt: Double
 
-    init(base three: Turn, answerAt: Double = LiveScript.autoAnswerAt, choice: Int = 1, label: String = "이 화면만") {
+    init?(base three: Turn, answerAt: Double = LiveScript.autoAnswerAt, choice: Int = 1, label: String = "이 화면만") {
+        // 예시 대화의 셋째 턴(캔버스 표시 걸음이 있는 턴)만 재생한다
+        guard let check = Scenario.step(three, "check") else { return nil }
         self.answerAt = answerAt; self.choice = choice; self.label = label
         let a = answerAt
         var drafts: [Draft] = three.steps.prefix(Self.lead.count).map { step in
@@ -28,7 +30,6 @@ struct LiveScript {
             case .tool(let t): .tool(t)
             }
         }
-        let check = Scenario.step(three, "check")!
         var times = Self.lead
         if choice == 0 {
             drafts += [.say(Scenario.ask), .user(label), .tool(Scenario.both.step), .tool(check), .say(Scenario.both.answer)]

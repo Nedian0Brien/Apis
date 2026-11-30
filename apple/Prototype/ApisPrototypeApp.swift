@@ -22,7 +22,7 @@ struct ApisPrototypeApp: App {
 
     init() {
         let defaults = UserDefaults.standard
-        Self.offscreen = ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet"].contains { defaults.string(forKey: $0) != nil }
+        Self.offscreen = ["snapshot", "film", "livefilm", "marksheet", "chatsheet", "chatdump", "docksheet", "docktest"].contains { defaults.string(forKey: $0) != nil }
         let width = defaults.object(forKey: "width") == nil ? 1240.0 : defaults.double(forKey: "width")
         let height = defaults.object(forKey: "height") == nil ? 800.0 : defaults.double(forKey: "height")
         let size = CGSize(width: width, height: height)
@@ -114,6 +114,39 @@ struct ApisPrototypeApp: App {
                let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) {
                 try? png.write(to: URL(fileURLWithPath: path))
             }
+            exit(0)
+        }
+
+        // `-docktest <폴더>`: 받침의 동작을 실제 시간으로 차례로 돌리며 단계마다 찍는다(사람이 누르는 길을 대신 밟는다).
+        // 묻기 → 쓰기 → 전달 → 일하는 중 → 마크 누르기 → 두 개 쌓기 → 지금 끼워 넣기 → 끝나면 남은 하나가 다음 턴 → 멈춤
+        // → 실행 허가 예시 → 허락 → 결정 예시 둘 → 일하는 중에 ⌘R
+        if let folder = defaults.string(forKey: "docktest") {
+            let m = ZoomModel()
+            m.zoom = 1; m.snap(to: 1)
+            var shot = 0
+            func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+            func snap(_ name: String) {
+                shot += 1
+                Self.write(m, size: size, scale: 1, to: "\(folder)/\(String(format: "%02d", shot))-\(name).png")
+                print(shot, name, "working:", m.dock.working, "tray:", m.dock.trayShown, "queue:", m.dock.queue.count, "asking:", m.dock.asking?.question ?? "-", "sent:", m.sent[m.ticketID]?.map { "\($0.request)|\($0.steps.count)|\($0.done)|\($0.stopped)" } ?? [], "mood:", m.railMood.rawValue)
+            }
+            wait(0.3); snap("rest")
+            m.typed("README의 설치 안내도 지금 절차로 고쳐 줘."); wait(0.2); snap("typed")
+            m.give(); wait(0.8); snap("working")
+            m.tapMark(); wait(1.2); snap("more")
+            m.typed("설치 명령은 brew 기준으로 적어 줘."); m.give(); m.typed("바뀐 절차를 CHANGELOG에도 적어 줘."); m.give(); wait(0.5); snap("queued")
+            if let first = m.dock.queue.first { m.steer(first.id) }; wait(0.8); snap("steered")
+            wait(2.4); snap("next-turn")
+            m.halt(); wait(1.3); snap("halted")
+            m.dock.text = ""; m.demoAsk([ZoomModel.permAsk]); wait(2.6); snap("perm")
+            m.answerAsk("허락"); wait(1.0); snap("allowed")
+            wait(2.0); snap("after-perm")
+            m.demoAsk(ZoomModel.pickAsks); wait(2.6); snap("pick1")
+            m.pick(0); wait(1.5); snap("pick2")
+            m.pick(0); m.pick(2); wait(0.2); snap("pick2-chosen")
+            m.give(); wait(1.2); snap("answered")
+            m.dock.text = "새 일"; m.give(); wait(0.8); m.startLive(); wait(1.0); snap("live-after-send")
+            wait(4.0); print("dockRun ok, working:", m.dock.working)
             exit(0)
         }
 
