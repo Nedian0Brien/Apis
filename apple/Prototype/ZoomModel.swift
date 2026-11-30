@@ -50,8 +50,10 @@ final class ZoomModel {
     var folding = false
     /// 값이 있으면 지금 시각 대신 이 시각으로 그린다. `-film`으로 움직임을 한 프레임씩 찍을 때 쓴다.
     var frozenTime: Date?
-    /// 포인터가 작업 줄 위에 올라가 있는 턴.
-    var hoveredTurn: String?
+    /// 포인터가 올라가 있는 자리(작업 줄, 꺾쇠, 카드의 「더 보기」).
+    var hovered: ChatTarget?
+    /// 내용을 다 펼친 도구 카드(시안의 `data-full`). 「더 보기」로 켜고 「줄이기」로 끈다.
+    var fullCards: Set<String> = []
     var anchor: ScrollAnchor = .bottom
     /// 실행 인자 `-zoom`으로 값을 고정했는지. 고정하면 핀치나 휠을 놓아도 정수 단계로 붙지 않는다.
     var pinned = false
@@ -90,8 +92,13 @@ final class ZoomModel {
         goal = zoom
         level = zoom.rounded()
         resetFolding()
-        // 실행 인자 `-hover <턴>`: 포인터가 그 턴의 작업 줄 위에 있는 모습으로 그린다. 화면을 찍어 확인할 때 쓴다.
-        hoveredTurn = defaults.string(forKey: "hover")
+        // 실행 인자 `-hover <턴>`: 포인터가 그 턴의 작업 줄 위에 있는 모습으로 그린다. `-hoverat bracket`이면 꺾쇠 위다.
+        // 화면을 찍어 확인할 때 쓴다.
+        if let id = defaults.string(forKey: "hover") {
+            hovered = defaults.string(forKey: "hoverat") == "bracket" ? .bracket(id) : .work(id)
+        }
+        // 실행 인자 `-full <걸음,...>`: 그 카드의 내용을 다 펼친 모습으로 그린다.
+        if let ids = defaults.string(forKey: "full") { fullCards = Set(ids.split(separator: ",").map(String.init)) }
     }
 
     var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets[0] }
@@ -139,7 +146,7 @@ final class ZoomModel {
     func layout(in size: CGSize, at now: Date) -> ChatLayout {
         ChatLayout.make(
             turns: ticket.turns, folds: ticket.turns.map { fold(of: $0, at: now) },
-            width: ChatMetrics.columnWidth(size)
+            width: ChatMetrics.columnWidth(size), full: fullCards
         )
     }
 
@@ -168,15 +175,15 @@ final class ZoomModel {
     private func turn(at point: CGPoint, in size: CGSize) -> (id: String, y: Double)? {
         let layout = layout(in: size, at: clock)
         guard let local = listPoint(point, in: size, layout: layout),
-              let box = layout.turn(at: local, width: ChatMetrics.columnWidth(size)) else { return nil }
+              let box = layout.turn(at: local) else { return nil }
         return (box.id, box.top - scroll(for: layout, viewport: ChatMetrics.viewport(size)))
     }
 
-    /// 창 안의 한 점 아래에 작업 줄이 있는 턴.
-    private func workRow(at point: CGPoint, in size: CGSize) -> String? {
+    /// 창 안의 한 점 아래에서 누를 수 있는 것.
+    private func target(at point: CGPoint, in size: CGSize) -> ChatTarget? {
         let layout = layout(in: size, at: clock)
         guard let local = listPoint(point, in: size, layout: layout) else { return nil }
-        return layout.workRow(at: local, width: ChatMetrics.columnWidth(size))?.id
+        return layout.target(at: local)
     }
 
     // MARK: 고르기
@@ -207,8 +214,11 @@ final class ZoomModel {
     func clicked(at point: CGPoint, in size: CGSize) {
         // 티켓을 눌러 들어오는 중의 클릭은 턴에 쓰지 않는다.
         guard zoom > 0.98, animation == nil, depthOverride == nil else { return }
-        guard let id = workRow(at: point, in: size) else { return }
-        toggle(turn: id, in: size)
+        switch target(at: point, in: size) {
+        case .work(let id), .bracket(let id): toggle(turn: id, in: size)
+        case .more(let id): toggleCard(id, at: point, in: size)
+        case nil: break
+        }
     }
 
     /// 턴을 전부 펼치거나 되돌린다. 전부 펼쳐져 있으면 확대 단계의 모습으로 돌아가고, 단계의 모습이 이미 전부이면 접는다.
@@ -225,6 +235,12 @@ final class ZoomModel {
         startFolding()
     }
 
+    /// 카드의 내용을 다 펼치거나 줄인다(「더 보기」, 「줄이기」). 누른 카드가 든 턴을 제자리에 붙들어 둔다.
+    func toggleCard(_ id: String, at point: CGPoint, in size: CGSize) {
+        if let hit = turn(at: point, in: size) { anchor = .turn(id: hit.id, y: hit.y) }
+        if fullCards.contains(id) { fullCards.remove(id) } else { fullCards.insert(id) }
+    }
+
     /// 움직임이 끝날 때까지 화면이 프레임마다 다시 그리게 한다.
     private func startFolding() {
         foldTimer?.cancel()
@@ -238,9 +254,9 @@ final class ZoomModel {
 
     /// 포인터가 올라간 자리를 받는다. 채팅 밖이면 nil을 준다.
     func hover(at point: CGPoint?, in size: CGSize) {
-        var next: String?
-        if let point, zoom > 0.98, depthOverride == nil { next = workRow(at: point, in: size) }
-        if next != hoveredTurn { hoveredTurn = next }
+        var next: ChatTarget?
+        if let point, zoom > 0.98, depthOverride == nil { next = target(at: point, in: size) }
+        if next != hovered { hovered = next }
     }
 
     /// 확대를 시작할 때 포인터가 가리키는 티켓이나 턴을 기준으로 삼는다. 좌표는 창의 왼쪽 위가 원점이다.

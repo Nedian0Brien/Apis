@@ -73,9 +73,70 @@ struct ApisPrototypeApp: App {
             exit(0)
         }
 
+        // `-chatsheet <경로>`: 대화 기둥 하나를 시안의 대조 페이지(apple/parity/capture/chatref.py)와 같은 자리(왼쪽 40, 위 30)에 그려 쓰고 끝낸다.
+        // `-chatfixture scenario|tools`(예시 대화, 도구 기록 시안의 한 턴), `-chatlevel 1|2|3`, `-chatwidth <너비>`, `-full <카드 순번,...>`.
+        // `-chatdump <경로>`: 같은 조건에서 줄마다의 위치를 JSON으로 쓴다(시안 쪽 식과 같은 꼴).
+        if defaults.string(forKey: "chatsheet") != nil || defaults.string(forKey: "chatdump") != nil {
+            Self.chatSheet(defaults)
+            exit(0)
+        }
+
         guard let path = defaults.string(forKey: "snapshot") else { return }
         Self.write(ZoomModel(), size: size, scale: 2, to: path)
         exit(0)
+    }
+
+    private static func chatSheet(_ defaults: UserDefaults) {
+        let turns = defaults.string(forKey: "chatfixture") == "tools" ? [Scenario.toolsTurn] : Scenario.turns
+        let level = defaults.object(forKey: "chatlevel") == nil ? 3 : defaults.integer(forKey: "chatlevel")
+        let width = defaults.object(forKey: "chatwidth") == nil ? 738.0 : defaults.double(forKey: "chatwidth")
+        // 시안의 단계: 1 요청과 답(과정 접힘, 카드 쪽이 켜짐), 2 사이에 한 말과 묶은 줄, 3 전부. 마지막 턴은 늘 전부.
+        let base: Fold = level >= 3 ? .full : level == 2 ? .packed : .folded
+        let folds = turns.indices.map { $0 == turns.count - 1 ? Fold.full : base }
+        // 펼친 카드는 시안 쪽처럼 내용 블록이 있는 카드의 순번으로 받는다.
+        let cards = turns.flatMap { $0.steps.compactMap(\.tool) }.filter { $0.out != nil || $0.diff != nil || $0.hits != nil || $0.note != nil }
+        let picks = (defaults.string(forKey: "full") ?? "").split(separator: ",").compactMap { Int($0) }
+        let full = Set(picks.compactMap { $0 < cards.count ? cards[$0].id : nil })
+        let layout = ChatLayout.make(turns: turns, folds: folds, width: width, full: full)
+        let height = layout.height - ChatMetrics.endHeight
+
+        if let path = defaults.string(forKey: "chatdump") {
+            var rows: [[String: Any]] = []
+            func put(_ c: String, _ y: Double, _ h: Double) { rows.append(["c": c, "y": (y * 100).rounded() / 100, "h": (h * 100).rounded() / 100]) }
+            for box in layout.turns {
+                put("req", box.top, box.workTop)
+                put("work", box.top + box.workTop, ChatMetrics.workHeight)
+                if box.open > 0.5 {
+                    for row in box.rows {
+                        let y = box.top + box.processTop + row.top
+                        switch row.content {
+                        case .say: put("say", y, row.height)
+                        case .user: put("req reply", y, row.height)
+                        case .run(let run):
+                            if box.fold.spread < 0.5 { put("pack", y, row.height) }
+                            else { for card in run.cards { put(card.step.ok ? "tool" : "tool fail", y + card.top, card.height) } }
+                        }
+                    }
+                }
+                if box.turn.answer != nil { put("say answer", box.top + box.answerTop, box.answerHeight) }
+            }
+            put("END", 0, height)
+            if let data = try? JSONSerialization.data(withJSONObject: rows) { try? data.write(to: URL(fileURLWithPath: path)) }
+        }
+        if let path = defaults.string(forKey: "chatsheet") {
+            let sheet = ChatColumn(layout: layout, viewport: height, expanded: { turn in level >= 3 || turn.id == turns.last?.id }, fades: false, endMark: false)
+                .frame(width: width, height: height, alignment: .topLeading)
+                .offset(x: 40, y: 30)
+                .frame(width: width + 160, height: height + 60, alignment: .topLeading)
+                .background(Tok.panel)
+                .environment(\.colorScheme, scheme ?? .light)
+            let renderer = ImageRenderer(content: sheet)
+            renderer.scale = 2
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+               let bitmap = NSBitmapImageRep(data: tiff), let png = bitmap.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: path))
+            }
+        }
     }
 
     private static func write(_ model: ZoomModel, size: CGSize, scale: Double, to path: String) {

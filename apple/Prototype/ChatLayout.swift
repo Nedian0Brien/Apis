@@ -4,23 +4,39 @@ import SwiftUI
 /// 글의 크기를 화면에 그리기 전에 잰다. 재는 것과 그리는 것이 서로를 다시 부르지 않게 하려는 것이다.
 @MainActor
 enum TextMeasure {
-    static func font(_ size: Double, mono: Bool = false) -> NSFont {
-        mono ? .monospacedSystemFont(ofSize: size, weight: .regular) : .systemFont(ofSize: size)
+    static func font(_ size: Double, mono: Bool = false, weight: NSFont.Weight = .regular) -> NSFont {
+        mono ? .monospacedSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
     }
 
-    static func width(_ text: String, size: Double, mono: Bool = false) -> Double {
-        ceil((text as NSString).size(withAttributes: [.font: font(size, mono: mono)]).width)
+    /// 고정폭 글꼴의 자간. 브라우저는 SF Mono에 작은 크기의 자간 보정을 하지 않아 그 폭에 맞춘다.
+    nonisolated static func monoTracking(_ size: Double) -> Double { -0.27 * size / 13 }
+
+    private static func attributes(_ size: Double, mono: Bool, weight: NSFont.Weight) -> [NSAttributedString.Key: Any] {
+        var a: [NSAttributedString.Key: Any] = [.font: font(size, mono: mono, weight: weight)]
+        if mono { a[.kern] = monoTracking(size) }
+        return a
+    }
+
+    private static var widths: [String: Double] = [:]
+
+    static func width(_ text: String, size: Double, mono: Bool = false, weight: NSFont.Weight = .regular) -> Double {
+        let key = "\(size)|\(mono)|\(weight.rawValue)|\(text)"
+        if let known = widths[key] { return known }
+        let w = (text as NSString).size(withAttributes: attributes(size, mono: mono, weight: weight)).width
+        widths[key] = w
+        return w
     }
 
     private static var lineCounts: [String: Int] = [:]
 
     /// 그 너비에서 글이 차지하는 줄 수. 접고 펼치는 동안 프레임마다 묻기 때문에 한 번 잰 값을 적어 둔다.
-    static func lines(_ text: String, size: Double, width: Double) -> Int {
-        let key = "\(size)|\(width)|\(text)"
+    static func lines(_ text: String, size: Double, width: Double, mono: Bool = false) -> Int {
+        if text.isEmpty { return 1 }
+        let key = "\(size)|\(width)|\(mono)|\(text)"
         if let known = lineCounts[key] { return known }
         // 줄을 실제로 나눠 센다. 높이를 줄 높이로 나누면 한글이 섞인 줄의 높이가 달라 여러 줄에서 어긋난다.
         let setter = CTFramesetterCreateWithAttributedString(
-            NSAttributedString(string: text, attributes: [.font: font(size)])
+            NSAttributedString(string: text, attributes: attributes(size, mono: mono, weight: .regular))
         )
         let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 100_000), transform: nil)
         let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), path, nil)
@@ -30,9 +46,10 @@ enum TextMeasure {
     }
 }
 
-/// 채팅의 치수. design 레포 `works/2026-11-apis-logo/chat-fold.html`을 렌더링해 잰 값이다.
+/// 대화 줄의 치수. 시안의 채팅 부품(design `src/chat_kit`, 원본 `chat-levels.html`·`chat-tools.html`)의 CSS 값이다.
+/// 시안을 화면 밖 Chrome으로 그려 줄마다 위치를 뜬 값(`apple/parity/capture/chatref.py`)과 견줘 맞췄다.
 enum ChatMetrics {
-    // 티켓이 창을 채웠을 때의 머리글 자리. 시안에 없어 이 프로토타입에서 정했다.
+    // 티켓이 창을 채웠을 때의 머리글 자리. 시안에 없어 이 프로토타입에서 정했다(화면 구성 단계에서 시안의 창 틀로 바뀐다).
     static let topPad = 52.0
     static let markSize = 46.0
     static let titleBlock = 50.0
@@ -41,54 +58,70 @@ enum ChatMetrics {
     static let bottomReserve = 150.0
     static var headerBottom: Double { topPad + max(markSize, titleBlock) + headerGap }
 
-    /// 채팅 기둥의 너비(.chat의 안쪽 너비).
+    /// 채팅 기둥의 너비.
     static let column = 738.0
-    /// 세로 선이 지나는 왼쪽 띠의 너비. 선은 그 가운데에 있다.
+    /// 세로 선이 지나는 왼쪽 띠의 너비(`--rail`). 선은 그 가운데에 있다.
     static let rail = 68.0
-    /// 선 끝의 로고 오브젝트.
+    /// 선 끝의 마크(`--mk`).
     static let mark = 54.0
+
+    // 글
     static let textSize = 15.5
     static let lineBox = 15.5 * 1.62
     /// 줄 높이를 고정하면 글자가 줄 상자의 위쪽에 붙는다. 브라우저처럼 가운데에 오도록 내리는 값이고, 시안과 겹쳐 놓고 쟀다.
     static let textDrop = 2.75
     static let smallSize = 13.0
     static let smallBox = 13.0 * 1.62
-    /// 메시지 글의 최대 너비(58ch).
+    /// 말의 최대 너비(`max-width:58ch`).
     static let messageMax = 566.25
-    /// 요청 말풍선의 최대 너비 비율.
-    static let bubbleShare = 0.78
 
-    // 요청 줄
+    // 요청(`.req`, `.user`): 말풍선의 안쪽 여백 11/16과 테두리 1, 최대 너비 78%, 아래 여백 8.
+    static let bubbleShare = 0.78
+    static let bubblePadX = 16.0
+    static let bubblePadY = 11.0
     static let requestGap = 8.0
-    /// 요청 줄의 위쪽 끝에서 고리의 가운데까지. 첫 턴의 선은 여기서 시작한다.
+    /// 과정 중에 사람이 답한 말(`.reply`)의 위 여백.
+    static let replyTop = 6.0
+    /// 줄의 위쪽 끝에서 고리의 가운데까지(`--ring-y`).
     static let ringDrop = 24.5
-    // 작업 줄
+    // 작업 줄(`.work`, `.strip`)
     static let workHeight = 38.0
-    /// 작업 줄의 바탕은 글보다 왼쪽으로 이만큼 나와 있다.
     static let stripInset = 10.0
     static let stripHeight = 13.0 * 1.62 + 10
-    // 과정의 줄
+    // 과정의 말(`.say`): 위 13, 아래 20, 최소 54. 점(7pt)의 가운데는 25.5
     static let sayTop = 13.0
     static let sayMin = 54.0
     static let rowBottom = 20.0
-    static let toolTop = 6.0
-    static let codeHeight = 13.0 * 1.62 + 12
-    /// 줄의 위쪽 끝에서 흔적의 가운데까지.
     static let dotDrop = 25.5
-    static let hexDrop = 21.5
-    /// 이어서 쓴 도구를 한 줄로 묶은 줄의 높이와, 그 줄에 놓이는 작은 육각형의 가운데까지.
-    static let packHeight = 42.0
-    static let packDrop = 14.0
-    // 답
+    // 답(`.answer`): 위 9, 아래 30(마지막 턴 20). 점(9pt)의 가운데는 21.5(`--dot-y`)
     static let answerTop = 9.0
     static let answerBottom = 30.0
     static let lastAnswerBottom = 20.0
     static let answerDotDrop = 21.5
-    // 선의 끝
+    // 묶은 도구 줄(`.pack`): 위 2, 아래 16, 작은 육각형 22×24
+    static let packHeight = 42.0
+    // 도구 카드(`.tool`, `[data-style="b"]`): 위 4, 아래 12, 육각형(30×33)은 줄 위쪽에서 5
+    static let toolTop = 4.0
+    static let toolBottom = 12.0
+    static let hexTop = 5.0
+    static let cardRadius = 12.0
+    static let headMin = 35.0
+    static let headPad = 12.0
+    static let headGapX = 10.0
+    static let headGapY = 4.0
+    // 카드의 내용(`.tb`): 위아래 8, 고정폭 12.5, 줄 높이 1.65
+    static let codeSize = 12.5
+    static let codeBox = 12.5 * 1.65
+    static let blockPad = 8.0
+    /// 「더 보기」: 위 2, 안쪽 여백 3, 글 12에 줄 높이 1.65.
+    static let moreHeight = 2 + 3 + 12 * 1.65 + 3
+    // 꺾쇠(`.req::after` 등): 선 가운데에서 16.5 왼쪽, 위 팔 11.5, 아래 팔 12, 모서리 5, 선 1.5
+    static let bracketLeft = 16.5
+    // 선의 끝: 지금은 자리만 둔다. 입력 영역 단계에서 받침과 마크가 맡는다
     static let endHeight = 44.0
     static let markDrop = 17.0
 
-    // 접고 펼치는 움직임. linear.app 문서의 접히는 메뉴에서 잰 값이다.
+    // 접고 펼치는 움직임: 0.18초, cubic-bezier(.25,.46,.45,.94), 과정은 8pt 위에서 내려온다(`.fold`, `.body`).
     static let foldDuration = 0.18
     static let foldRise = 8.0
     static let foldCurve = UnitCurve.bezier(
@@ -101,12 +134,12 @@ enum ChatMetrics {
 }
 
 /// 턴의 과정이 펼쳐진 정도. `open`은 과정이 보이는 정도(0 접힘, 1 보임)이고,
-/// `spread`는 이어서 쓴 도구가 한 줄 묶음에서 한 줄씩으로 풀린 정도(0 묶음, 1 풀림)다.
+/// `spread`는 이어서 쓴 도구가 묶은 줄에서 카드로 풀린 정도(0 묶음, 1 풀림)다.
 struct Fold: Equatable, Sendable {
     var open: Double
     var spread: Double
 
-    /// 과정이 접힌 모습. 다시 펼칠 때 줄이 움직이지 않도록 도구는 풀린 채로 둔다.
+    /// 과정이 접힌 모습. 접힌 동안에도 카드 쪽이 켜져 있다(시안: 「사이에 한 말」이 아니면 카드).
     static let folded = Fold(open: 0, spread: 1)
     /// 사이에 한 말과 묶은 도구가 보이는 모습.
     static let packed = Fold(open: 1, spread: 0)
@@ -120,12 +153,42 @@ struct Fold: Equatable, Sendable {
     }
 }
 
+/// 도구 카드 머리 줄에 놓이는 것 하나. 자리는 머리 줄의 왼쪽 위가 원점이다.
+struct HeadItem {
+    enum Kind { case name, target, result, meta }
+    let kind: Kind
+    let frame: CGRect
+}
+
+/// 도구 카드 하나의 자리. `top`은 묶음(풀린 쪽)의 위쪽 끝이 원점이고, 높이는 줄 여백(위 4, 아래 12)까지 더한 것이다.
+struct CardBox: Identifiable {
+    let step: ToolStep
+    let top: Double
+    let height: Double
+    let cardHeight: Double
+    let headHeight: Double
+    let head: [HeadItem]
+    /// 보이는 내용 줄: 원래 줄 번호와 줄 수(줄바꿈 포함).
+    let lines: [(index: Int, rows: Int)]
+    /// 「더 보기」의 글. 접어 둔 줄이 없으면 nil.
+    let more: String?
+    var id: String { step.id }
+}
+
+/// 이어서 쓴 도구들: 묶은 줄 하나와 카드 여럿. 두 블록은 같은 자리에서 함께 접히고 열린다.
+struct RunBox {
+    let steps: [ToolStep]
+    let cards: [CardBox]
+    let listHeight: Double
+    let brief: String
+}
+
 /// 과정 안의 한 줄. `top`은 과정 블록의 위쪽 끝이 원점이다.
 struct RowBox: Identifiable {
     enum Content {
         case say(String, lines: Int)
-        /// 이어서 쓴 도구들. 묶여 있으면 한 줄, 풀리면 도구마다 한 줄이다.
-        case tools([ToolRecord])
+        case user(String, bubble: CGRect, lines: Int)
+        case run(RunBox)
     }
 
     let id: String
@@ -140,6 +203,7 @@ struct TurnBox: Identifiable {
     let top: Double
     let height: Double
     let isFirst: Bool
+    let isLast: Bool
     let fold: Fold
     let bubble: CGRect
     let bubbleLines: Int
@@ -148,6 +212,7 @@ struct TurnBox: Identifiable {
     /// 지금의 `spread`에서 다 보였을 때의 과정 높이.
     let processHeight: Double
     let answerLines: Int
+    let answerHeight: Double
 
     var id: String { turn.id }
     /// 과정이 보이는 정도. 0 접힘, 1 보임.
@@ -155,85 +220,130 @@ struct TurnBox: Identifiable {
     var processTop: Double { workTop + ChatMetrics.workHeight }
     var answerTop: Double { processTop + processHeight * open }
     /// 접을 과정이 있는지.
-    var foldable: Bool { !rows.isEmpty }
+    var foldable: Bool { !rows.isEmpty && turn.answer != nil }
+    /// 꺾쇠를 누르는 자리 두 조각: 요청과 작업 줄(과정 포함) 쪽, 답 쪽. 접힌 턴에만 있다.
+    var hitUpper: CGRect {
+        CGRect(x: ChatMetrics.rail / 2 - 25, y: ChatMetrics.ringDrop - 9, width: 19, height: answerTop - (ChatMetrics.ringDrop - 9))
+    }
+    var hitLower: CGRect {
+        CGRect(x: ChatMetrics.rail / 2 - 25, y: answerTop, width: 19, height: ChatMetrics.answerDotDrop + 9)
+    }
+}
+
+/// 대화 줄에서 누르거나 포인터를 올리는 자리.
+enum ChatTarget: Equatable {
+    /// 작업 줄
+    case work(String)
+    /// 꺾쇠
+    case bracket(String)
+    /// 카드의 「더 보기」
+    case more(String)
+
+    var turnID: String? {
+        switch self {
+        case .work(let id), .bracket(let id): id
+        case .more: nil
+        }
+    }
 }
 
 /// 채팅 목록 전체의 자리. 그리는 쪽과 누른 자리를 찾는 쪽이 같은 값을 쓴다.
 struct ChatLayout {
     let turns: [TurnBox]
-    /// 마지막 턴 아래의 로고 자리까지 더한 높이.
+    /// 마지막 턴 아래의 끝 자리까지 더한 높이.
     let height: Double
+    let width: Double
 
-    /// 선의 끝에 놓이는 로고의 가운데 높이.
+    /// 선의 끝에 놓이는 마크의 가운데 높이.
     var markY: Double { height - ChatMetrics.endHeight + ChatMetrics.markDrop }
 
     @MainActor
-    static func make(turns: [Turn], folds: [Fold], width: Double) -> ChatLayout {
+    static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = []) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
         for (index, turn) in turns.enumerated() {
-            let box = turnBox(
-                turn, fold: Fold(open: clamp01(folds[index].open), spread: clamp01(folds[index].spread)), width: width, top: top,
-                isFirst: index == 0, isLast: index == turns.count - 1
-            )
+            var fold = Fold(open: clamp01(folds[index].open), spread: clamp01(folds[index].spread))
+            // 끝나지 않은 턴은 과정이 다 펼쳐져 있다.
+            if turn.answer == nil { fold = .full }
+            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full)
             boxes.append(box)
             top += box.height
         }
-        return ChatLayout(turns: boxes, height: top + ChatMetrics.endHeight)
+        return ChatLayout(turns: boxes, height: top + ChatMetrics.endHeight, width: width)
     }
 
     /// 목록 안의 한 점 아래에 있는 턴.
-    func turn(at point: CGPoint, width: Double) -> TurnBox? {
-        guard point.x >= 0, point.x <= width else { return nil }
+    func turn(at point: CGPoint) -> TurnBox? {
+        guard point.x >= -30, point.x <= width else { return nil }
         return turns.first { point.y >= $0.top && point.y < $0.top + $0.height }
     }
 
-    /// 목록 안의 한 점 아래에 작업 줄이 있는 턴. 접을 과정이 없는 턴은 빼놓는다.
-    func workRow(at point: CGPoint, width: Double) -> TurnBox? {
-        guard let box = turn(at: point, width: width), box.foldable else { return nil }
-        let y = point.y - box.top
-        return y >= box.workTop && y < box.processTop ? box : nil
+    /// 카드의 「더 보기」 단추 자리(턴의 왼쪽 위가 원점).
+    @MainActor
+    static func moreFrame(_ card: CardBox, listTop: Double) -> CGRect {
+        let y = listTop + card.top + ChatMetrics.toolTop + card.cardHeight - 1 - ChatMetrics.blockPad - (ChatMetrics.moreHeight - 2)
+        let w = TextMeasure.width(card.more ?? "", size: 12) + 24
+        return CGRect(x: ChatMetrics.rail + 1, y: y, width: w, height: ChatMetrics.moreHeight - 2)
+    }
+
+    /// 목록 안의 한 점 아래에서 누를 수 있는 것.
+    @MainActor
+    func target(at point: CGPoint) -> ChatTarget? {
+        guard let box = turn(at: point) else { return nil }
+        let p = CGPoint(x: point.x, y: point.y - box.top)
+        if box.foldable, box.open < 0.5, box.hitUpper.contains(p) || box.hitLower.contains(p) { return .bracket(box.id) }
+        if box.foldable, p.y >= box.workTop, p.y < box.processTop, p.x >= ChatMetrics.rail - ChatMetrics.stripInset {
+            return .work(box.id)
+        }
+        // 카드의 「더 보기」: 과정이 보이고 카드가 풀린 때만
+        guard box.open > 0.5, box.fold.spread > 0.5 else { return nil }
+        for row in box.rows {
+            guard case .run(let run) = row.content else { continue }
+            let listTop = box.processTop + row.top + ChatMetrics.packHeight * (1 - box.fold.spread)
+            for card in run.cards where card.more != nil {
+                if Self.moreFrame(card, listTop: listTop).contains(p) { return .more(card.id) }
+            }
+        }
+        return nil
     }
 
     /// 과정의 줄은 다 보였을 때의 자리로 구한다. 접고 펼칠 때는 그 블록을 보이는 높이만큼 잘라 그리고,
-    /// 답은 잘린 높이만큼 통째로 오르내린다. 이어서 쓴 도구의 묶음은 `spread`에 따라 한 줄과 여러 줄 사이의 높이를 가진다.
+    /// 답은 잘린 높이만큼 통째로 오르내린다. 이어서 쓴 도구는 묶은 줄(42)과 카드들이 `spread`에 따라 함께 접히고 열린다.
     @MainActor
     private static func turnBox(
-        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool
+        _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>
     ) -> TurnBox {
         typealias M = ChatMetrics
 
-        // 요청 말풍선: 오른쪽에 붙고, 글이 짧으면 글 너비만큼만 차지한다.
-        let bubbleMax = width * M.bubbleShare - 34
-        let bubbleLines = TextMeasure.lines(turn.request, size: M.textSize, width: bubbleMax)
-        let bubbleText = bubbleLines > 1 ? bubbleMax : min(bubbleMax, TextMeasure.width(turn.request, size: M.textSize))
-        let bubble = CGRect(
-            x: width - bubbleText - 34, y: 0,
-            width: bubbleText + 34, height: Double(bubbleLines) * M.lineBox + 24
-        )
-
+        let (bubble, bubbleLines) = bubbleBox(turn.request, width: width)
         let messageWidth = min(M.messageMax, width - M.rail)
         var rows: [RowBox] = []
         var y = 0.0
-        var run: [ToolRecord] = []
+        var run: [ToolStep] = []
         func flush() {
             guard let first = run.first else { return }
-            let listed = Double(run.count) * (M.toolTop + M.codeHeight + M.rowBottom)
-            let height = lerp(M.packHeight, listed, fold.spread)
-            rows.append(RowBox(id: first.id + "-run", top: y, height: height, content: .tools(run)))
+            let box = runBox(run, width: width, full: full)
+            let height = M.packHeight * (1 - fold.spread) + box.listHeight * fold.spread
+            rows.append(RowBox(id: first.id + "-run", top: y, height: height, content: .run(box)))
             y += height
             run = []
         }
         for step in turn.process {
             switch step {
-            case .message(let id, let text):
+            case .say(let id, let text):
                 flush()
                 let lines = TextMeasure.lines(text, size: M.textSize, width: messageWidth)
                 let height = max(M.sayMin, M.sayTop + Double(lines) * M.lineBox + M.rowBottom)
                 rows.append(RowBox(id: id, top: y, height: height, content: .say(text, lines: lines)))
                 y += height
-            case .tool(let record):
-                run.append(record)
+            case .user(let id, let text):
+                flush()
+                let (b, lines) = bubbleBox(text, width: width)
+                let height = M.replyTop + b.height + M.requestGap
+                rows.append(RowBox(id: id, top: y, height: height, content: .user(text, bubble: b.offsetBy(dx: 0, dy: M.replyTop), lines: lines)))
+                y += height
+            case .tool(let step):
+                run.append(step)
             }
         }
         flush()
@@ -245,8 +355,117 @@ struct ChatLayout {
         let workTop = bubble.height + M.requestGap
         return TurnBox(
             turn: turn, top: top, height: workTop + M.workHeight + y * fold.open + answerHeight,
-            isFirst: isFirst, fold: fold, bubble: bubble, bubbleLines: bubbleLines,
-            workTop: workTop, rows: rows, processHeight: y, answerLines: answerLines
+            isFirst: isFirst, isLast: isLast, fold: fold, bubble: bubble, bubbleLines: bubbleLines,
+            workTop: workTop, rows: rows, processHeight: y, answerLines: answerLines, answerHeight: answerHeight
+        )
+    }
+
+    /// 말풍선: 오른쪽에 붙고, 글이 짧으면 글 너비만큼만 차지한다(최대 너비는 줄 너비의 78%).
+    @MainActor
+    static func bubbleBox(_ text: String, width: Double) -> (CGRect, Int) {
+        typealias M = ChatMetrics
+        let inset = 2 * M.bubblePadX + 2
+        let textMax = width * M.bubbleShare - inset
+        let lines = TextMeasure.lines(text, size: M.textSize, width: textMax)
+        let textWidth = lines > 1 ? textMax : min(textMax, ceil(TextMeasure.width(text, size: M.textSize)))
+        let rect = CGRect(x: width - textWidth - inset, y: 0, width: textWidth + inset, height: Double(lines) * M.lineBox + 2 * M.bubblePadY + 2)
+        return (rect, lines)
+    }
+
+    @MainActor
+    private static func runBox(_ steps: [ToolStep], width: Double, full: Set<String>) -> RunBox {
+        var cards: [CardBox] = []
+        var y = 0.0
+        for step in steps {
+            let card = cardBox(step, width: width - ChatMetrics.rail, top: y, full: full.contains(step.id))
+            cards.append(card)
+            y += card.height
+        }
+        return RunBox(steps: steps, cards: cards, listHeight: y, brief: steps.map(\.brief).filter { !$0.isEmpty }.joined(separator: " · "))
+    }
+
+    /// 카드 머리 줄 한 칸의 너비. 그리는 쪽(`ToolCard`)과 같은 글과 글꼴로 잰다.
+    @MainActor
+    static func headWidths(_ step: ToolStep) -> (name: Double, target: Double, result: Double, meta: Double) {
+        let name = TextMeasure.width(step.name, size: 12, weight: .semibold)
+        var target = 13 + 6 + 15.0
+        for part in ToolCard.targetParts(step) {
+            target += TextMeasure.width(part.text, size: 13, mono: true, weight: part.bold ? .semibold : .regular)
+        }
+        var result: Double
+        if let added = step.added, let removed = step.removed {
+            result = TextMeasure.width("+\(added) −\(removed)", size: 13) + 6 + 5 * 7 + 4 * 2
+        } else {
+            result = step.summary.isEmpty ? 0 : TextMeasure.width(step.summary, size: 13)
+        }
+        var meta = 15.0
+        if step.pass != nil { meta += 84 + 8 }
+        let bits = ToolCard.metaText(step)
+        if !bits.isEmpty { meta += TextMeasure.width(bits, size: 12) + 8 }
+        return (name, target, result, meta)
+    }
+
+    @MainActor
+    private static func cardBox(_ step: ToolStep, width: Double, top: Double, full: Bool) -> CardBox {
+        typealias M = ChatMetrics
+        // 머리 줄: 이름, 대상, 결과, 오른쪽 끝의 시간과 표시. 넘치면 다음 줄로 넘긴다(flex-wrap, 사이 10/4).
+        let inner = width - 2 - 2 * M.headPad
+        let w = headWidths(step)
+        var items: [(HeadItem.Kind, Double, Double)] = [(.name, w.name, 12 * 1.62), (.target, min(w.target, inner), 13 * 1.62 + 4)]
+        // 결과 칸은 비어 있어도 자리를 차지한다(빈 span에도 사이 10이 붙는다).
+        items.append((.result, w.result, 13 * 1.62))
+        items.append((.meta, w.meta, 12 * 1.62))
+        var lines: [[(HeadItem.Kind, Double, Double)]] = [[]]
+        var used = 0.0
+        for item in items {
+            let need = (lines[lines.count - 1].isEmpty ? 0 : M.headGapX) + item.1
+            if !lines[lines.count - 1].isEmpty, used + need > inner + 0.5 {
+                lines.append([item]); used = item.1
+            } else {
+                lines[lines.count - 1].append(item); used += need
+            }
+        }
+        let lineHeights = lines.map { $0.map(\.2).max() ?? 0 }
+        let content = lineHeights.reduce(0, +) + M.headGapY * Double(lines.count - 1)
+        let headHeight = max(M.headMin, content)
+        var head: [HeadItem] = []
+        var ly = (headHeight - content) / 2
+        for (i, line) in lines.enumerated() {
+            var x = M.headPad
+            for item in line {
+                // 시간과 표시(meta)는 margin-left:auto로 줄의 오른쪽 끝에 붙는다.
+                if item.0 == .meta { x = max(x, M.headPad + inner - item.1) }
+                head.append(HeadItem(kind: item.0, frame: CGRect(x: x, y: ly + (lineHeights[i] - item.2) / 2, width: item.1, height: item.2)))
+                x += item.1 + M.headGapX
+            }
+            ly += lineHeights[i] + M.headGapY
+        }
+
+        // 내용: 터미널은 내용이 있는 마지막 세 줄, 수정은 앞의 일곱 줄, 찾은 곳은 전부, 메모는 한 줄.
+        let textWidth = width - 2 - 2 * M.headPad
+        var shown: [(Int, Int)] = []
+        var more: String?
+        func measure(_ text: String) -> Int { TextMeasure.lines(text, size: M.codeSize, width: textWidth, mono: true) }
+        if let out = step.out {
+            let filled = Set(out.indices.filter { !out[$0].text.isEmpty }.suffix(3))
+            for i in out.indices where full || filled.contains(i) { shown.append((i, measure(out[i].text))) }
+            if filled.count < out.count { more = full ? "줄이기" : "전체 출력 보기 (\(out.count)줄)" }
+        } else if let diff = step.diff {
+            for i in diff.indices where full || i < 7 { shown.append((i, measure(diff[i].text))) }
+            if diff.count > 7 { more = full ? "줄이기" : "나머지 \(diff.count - 7)줄 보기" }
+        } else if let hits = step.hits {
+            for (i, hit) in hits.enumerated() { shown.append((i, measure(ToolCard.hitText(hit)))) }
+        } else if step.note != nil {
+            shown.append((0, 1))
+        }
+        var body = 0.0
+        if !shown.isEmpty {
+            body = 1 + 2 * M.blockPad + Double(shown.map(\.1).reduce(0, +)) * M.codeBox + (more == nil ? 0 : M.moreHeight)
+        }
+        let cardHeight = 2 + headHeight + body
+        return CardBox(
+            step: step, top: top, height: M.toolTop + cardHeight + M.toolBottom, cardHeight: cardHeight,
+            headHeight: headHeight, head: head, lines: shown.map { (index: $0.0, rows: $0.1) }, more: more
         )
     }
 }
