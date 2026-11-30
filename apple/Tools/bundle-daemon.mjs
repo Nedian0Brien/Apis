@@ -76,7 +76,9 @@ function copyPackage(real) {
     }
   } else {
     // 받은 패키지: 안의 node_modules는 필요한 것만 따로 따라간다
-    copyTree(real, dst, (p) => path.basename(p) !== "node_modules" && !p.endsWith(".map") && !p.endsWith(".d.ts") && !p.endsWith(".md"));
+    // 라이선스 고지(LICENSE.md 등)는 남기고, 그 밖의 문서·타입 선언·소스맵은 뺀다
+    const keep = (p) => /^(licen[cs]e|notice|copying)/i.test(path.basename(p));
+    copyTree(real, dst, (p) => path.basename(p) !== "node_modules" && (keep(p) || (!p.endsWith(".map") && !p.endsWith(".d.ts") && !p.endsWith(".md"))));
   }
 }
 

@@ -1,0 +1,23 @@
+Apis
+Copyright (c) 2026 Minjae Park
+
+This product is a modified version of Paseo.
+  Paseo — https://github.com/getpaseo/paseo
+  Copyright (c) 2025-present Mohamed Boudra
+  Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Changes made in Apis (Apache-2.0 §4(b)):
+  - Added apple/: a native macOS app (SwiftUI) and the ApisKit Swift package
+    (protocol types generated from packages/protocol, WebSocket client, agent store).
+  - Added tooling to bundle the Paseo daemon (packages/server) with a Node.js runtime
+    inside the macOS app.
+  - Product name, documentation and agent instructions changed for Apis.
+  The daemon, protocol and other packages under packages/ are Paseo's code; files
+  changed for Apis are listed in the git history of this repository.
+
+The macOS app bundles a Node.js runtime.
+  Node.js — https://nodejs.org — Copyright Node.js contributors, MIT License
+  (the license text is shipped as Contents/Resources/licenses/Node-LICENSE.txt).
+
+Third-party packages bundled with the daemon keep their own licenses, found in
+each package directory under Contents/Resources/daemon/node_modules.

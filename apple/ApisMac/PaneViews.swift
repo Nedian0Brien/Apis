@@ -206,6 +206,9 @@ struct RightPane: View {
     var body: some View {
         Group {
             switch model.rightTab {
+            case "pick", "browser", "term", "chat" where model.isLive:
+                // 아직 데몬에 붙지 않은 탭: 예시 내용을 보이지 않고 빈 칸으로 둔다
+                Color.clear
             case "pick": PickPane()
             case "browser": BrowserPane()
             case "files":

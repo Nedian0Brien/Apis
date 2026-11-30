@@ -457,7 +457,10 @@ struct TitleBar: View {
                     // 탭이 칸보다 넓으면 탭 줄이 오른쪽에서 잘리고, 칸 단추는 늘 보인다
                     HStack(spacing: 2) {
                         ForEach(model.isLive ? Self.liveTabs(model) : Self.tabs, id: \.0) { tab in
+                            let off = model.isLive && ["browser", "term", "chat"].contains(tab.0)
                             TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
+                                .opacity(off ? 0.4 : 1)
+                                .allowsHitTesting(!off)
                         }
                         // 새 탭: 고르는 동안에는 그림 없는 「새 탭」이 고른 탭으로 붙는다
                         if model.rightTab == "pick" {
@@ -465,6 +468,8 @@ struct TitleBar: View {
                         }
                         BarButton(icon: "plus", on: false, size: 15) { model.rightTab = "pick" }
                             .padding(.leading, 2)
+                            .opacity(model.isLive ? 0.4 : 1)
+                            .allowsHitTesting(!model.isLive)
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
