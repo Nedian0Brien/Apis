@@ -78,7 +78,13 @@ final class ZoomModel {
     var boardBusyUntil = 0.0
     @ObservationIgnored var boardRun = 0
     /// 작업대(무한 캔버스)
-    let bench = BenchModel()
+    /// 티켓마다의 작업대
+    @ObservationIgnored let benches: [String: BenchModel] = Dictionary(uniqueKeysWithValues: SampleData.tickets.map { t in
+        let b = BenchModel()
+        if t.id != "summary-api" { b.labels = t.turns.map(\.request) }
+        return (t.id, b)
+    })
+    var bench: BenchModel { benches[ticketID] ?? benches["summary-api"]! }
     /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
     var liveAnswerFromCanvas = false
     /// 확인용으로 고정한 받침(`-bench work`)
@@ -153,6 +159,8 @@ final class ZoomModel {
         }
         // 실행 인자 `-full <걸음,...>`: 그 카드의 내용을 다 펼친 모습으로 그린다.
         if let ids = defaults.string(forKey: "full") { fullCards = Set(ids.split(separator: ",").map(String.init)) }
+        // 실행 인자 `-ticket <id>`로 연 티켓의 받침(일하는 중, 묻는 중)
+        if first.id != "summary-api" { select(ticket: first.id) }
         // 졸기: 아홉 초 동안 아무 일도 없으면 레일 마크가 잠든다(입력 영역 시안)
         Task { [weak self] in
             while !Task.isCancelled {
@@ -313,7 +321,8 @@ final class ZoomModel {
     /// 다음 요청에 함께 전해질 것: 오른쪽 칸의 탭에서 짚은 것(작업대는 고정한 판, 6단계).
     func pendingLines(_ size: CGSize, at now: Date) -> [CtxLine] {
         guard rightShown else { return [] }
-        return rightTab == "bench" ? benchPending(size, at: now) : PanePicks.lines[rightTab] ?? []
+        // 탭에서 짚은 예시(PANE_PICKS)는 예시 대화의 티켓 것이다
+        return rightTab == "bench" ? benchPending(size, at: now) : ticketID == "summary-api" ? PanePicks.lines[rightTab] ?? [] : []
     }
 
     /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
@@ -324,7 +333,8 @@ final class ZoomModel {
         let s = dockState(at: clock)
         let state: TicketRow.State = s.asking != nil ? .ask : s.working ? .run : .idle
         return boardTickets.map { row in
-            guard row.name == Tickets.current else { return row }
+            // 시각표를 따르는 것은 예시 대화의 티켓을 보고 있을 때만이다
+            guard row.name == Tickets.current, ticketID == "summary-api" else { return row }
             var r = row
             r.state = state
             r.line = Tickets.currentLine[state] ?? row.line
@@ -417,7 +427,7 @@ final class ZoomModel {
     }
 
     /// 칸반에서 티켓으로 들어갈 때 부른다. 같은 티켓에 다시 들어가도 접고 펼친 상태와 스크롤이 처음으로 돌아간다.
-    private func select(ticket id: String) {
+    func select(ticket id: String) {
         guard tickets.contains(where: { $0.id == id }) else { return }
         ticketID = id
         resetFolding()
@@ -425,6 +435,22 @@ final class ZoomModel {
         if liveTicket != id { liveStart = nil; liveTicket = nil; livePlaying = false }
         dockRun += 1
         dock = DockState()
+        // 끝나지 않은 턴이 있는 티켓: 일하는 중이면 받침이 들어가 있고, 묻는 중이면 받침에 그 물음이 있다
+        if let chat = TicketChats.chat(ticket.title), chat.live != nil {
+            dock.working = true
+            if let ask = chat.ask { dock.asking = ask; dock.question = ask.question; dock.trayShown = true }
+            else { dock.trayShown = false; dock.question = "" }
+        }
+    }
+
+    /// 지금 보는 티켓의 이름
+    var currentName: String { ticket.title }
+
+    /// 칸반 카드나 사이드바 줄을 눌렀다: 그 티켓으로 가고, 칸반이면 들어간다.
+    func open(ticketNamed name: String) {
+        guard let t = tickets.first(where: { $0.title == name }) else { return }
+        if t.id != ticketID { select(ticket: t.id) }
+        if zoom < 0.5 { snap(to: 1) }
     }
 
     /// 티켓에 들어왔을 때의 상태: 마지막 턴만 펼치고 그 위는 접는다. 목록의 끝이 보이게 둔다.

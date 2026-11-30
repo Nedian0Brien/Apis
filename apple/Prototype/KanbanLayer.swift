@@ -96,16 +96,20 @@ struct KanbanLayer: View {
                             .offset(x: 22, y: lane.top + 13)
                     }
                     ForEach(layout.cards, id: \.ticket.name) { c in
-                        KanbanCard(model: model, card: c, now: t, enterable: c.ticket.name == Tickets.current)
+                        KanbanCard(model: model, card: c, now: t, enterable: c.ticket.name == model.currentName)
                             .offset(x: c.rect.minX, y: c.rect.minY)
                             .offset(model.boardMove(c.ticket.name, to: c.rect, at: t))
                     }
                     ForEach(layout.dones, id: \.0.name) { d in
-                        HStack(spacing: 8) {
-                            SmallMark(tint: TicketRow.State.done.tint).frame(width: 16, height: 16).opacity(0.7)
-                            Text(d.0.name).font(.system(size: 13)).foregroundStyle(Tok.muted).lineLimit(1)
+                        // 끝남의 줄도 눌러 들어간다
+                        Button { model.open(ticketNamed: d.0.name) } label: {
+                            HStack(spacing: 8) {
+                                SmallMark(tint: TicketRow.State.done.tint).frame(width: 16, height: 16).opacity(0.7)
+                                Text(d.0.name).font(.system(size: 13)).foregroundStyle(Tok.muted).lineLimit(1)
+                            }
+                            .padding(.horizontal, 6).frame(width: d.1.width, height: 30, alignment: .leading).contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 6).frame(width: d.1.width, height: 30, alignment: .leading)
+                        .buttonStyle(.plain)
                         .offset(x: d.1.minX, y: d.1.minY)
                     }
                     // 마지막 줄: 프로젝트 추가
@@ -144,7 +148,7 @@ struct KanbanTop: View {
             HStack(spacing: 0) {
                 SVGIcon(d: WinIcon.d("minus")).frame(width: 13, height: 13).foregroundStyle(Tok.chipLine).frame(width: 26, height: 26)
                 Text("칸반").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Tok.fg).padding(.horizontal, 4)
-                ZoomStep(icon: "plus", on: true) { model.snap(to: 1) }
+                ZoomStep(icon: "plus", on: true) { model.open(ticketNamed: model.currentName) }
             }
             .frame(height: 28)
             .background(Tok.panel, in: RoundedRectangle(cornerRadius: 9))
@@ -193,7 +197,8 @@ struct KanbanCard: View {
         }
         .frame(width: r.width, height: r.height, alignment: .topLeading)
         .background(Tok.panel, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(enterable ? (over ? Tok.accentText : Tok.accent) : Tok.line, lineWidth: enterable ? 1.5 : 1))
+        // 지금 보는 티켓은 포인트 색 테두리, 다른 카드는 포인터를 올리면 옅은 포인트 색
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(enterable ? (over ? Tok.accentText : Tok.accent) : over ? Tok.accent : Tok.line, lineWidth: enterable ? 1.5 : 1))
         .opacity(hidden ? 0 : bornE)
         .scaleEffect(hidden ? 0.92 : 0.92 + 0.08 * bornE)
         .contentShape(RoundedRectangle(cornerRadius: 12))
@@ -201,7 +206,8 @@ struct KanbanCard: View {
         // 들어가기: 들어갈 수 있는 카드만 눌린다
         .overlay(alignment: .topTrailing) {
             ZStack(alignment: .topTrailing) {
-                if enterable { Button { model.snap(to: 1) } label: { Color.clear.contentShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).accessibilityLabel(t.name + "로 들어가기") }
+                // 어느 카드든 눌러 그 티켓의 대화로 들어간다(사용자 결정 2026-12-01)
+                Button { model.open(ticketNamed: t.name) } label: { Color.clear.contentShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).accessibilityLabel(t.name + "로 들어가기")
                 // 끝내기: 결과를 봤거나 쉬는 티켓. 포인터를 올렸을 때만 보인다
                 if over && (t.state == .new || t.state == .idle) {
                     Button { model.boardFinish(t.name) } label: {

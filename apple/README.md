@@ -2,7 +2,7 @@
 
 구현에 들어가기 전에 화면과 전환을 확인하는 SwiftUI 프로토타입이다. 예시 데이터만 쓰고 데몬과 이어져 있지 않다.
 
-design 레포 `works/2026-11-apis-logo`의 시안을 빠짐없이 옮긴다. 시안의 모든 스타일·코드 묶음과 Swift의 자리, 대조 방법은 [parity/INVENTORY.md](parity/INVENTORY.md)에 한 줄씩 있다(282줄: 옮김 266, 뺌 16). 뺀 줄에는 이유가 있다.
+design 레포 `works/2026-11-apis-logo`의 시안을 빠짐없이 옮긴다. 시안의 모든 스타일·코드 묶음과 Swift의 자리, 대조 방법은 [parity/INVENTORY.md](parity/INVENTORY.md)에 한 줄씩 있다(288줄: 옮김 272, 뺌 16). 뺀 줄에는 이유가 있다.
 
 ## 만들고 실행하기
 
@@ -17,7 +17,7 @@ open build/Build/Products/Debug/ApisPrototype.app
 
 확대 값 하나(0 칸반, 1 대화, 2 사이에 한 말, 3 과정 전부)가 화면 전체를 정한다.
 
-- 칸반(`KanbanLayer`, `KanbanModel`): 사이드바 아래의 뷰 하나로, 사이드바 옆 본문에 판이 놓인다. 열은 상태, 줄은 프로젝트, 카드는 대화 줄의 끝을 멀리서 본 모습이다. 판 아래의 마크에게 시키면 새 티켓이 생기고, 「레포 찾는 중」을 거쳐 프로젝트 줄로 옮겨 간다. 지금 보는 티켓(요약 API의 500 오류)으로 들어갈 수 있다.
+- 칸반(`KanbanLayer`, `KanbanModel`): 사이드바 아래의 뷰 하나로, 사이드바 옆 본문에 판이 놓인다. 열은 상태, 줄은 프로젝트, 카드는 대화 줄의 끝을 멀리서 본 모습이다. 판 아래의 마크에게 시키면 새 티켓이 생기고, 「레포 찾는 중」을 거쳐 프로젝트 줄로 옮겨 간다. 어느 카드든(끝남의 줄도) 눌러 그 티켓의 대화로 들어가고, 사이드바의 티켓 줄을 눌러도 그 티켓으로 간다. 「요약 API의 500 오류」는 예시 대화와 작업대 장면을, 나머지 티켓은 짧은 예시 대화(`TicketChats`)와 턴의 자리만 놓인 빈 작업대를 갖는다.
 - 들어가기·나오기: 사이드바는 그대로 있고, 본문에서 대화가 그 카드의 자리로부터 잘라 보이기로 넓어지며 판은 뒤에서 옅어진다.
 - 창(`WindowView`): 사이드바(프로젝트별·상태별), 제목 줄(티켓, 브랜치, 확대 단추, 오른쪽 칸의 탭), 대화 칸, 오른쪽 칸.
 - 대화 줄(`ChatColumn`, `ChatLayout`): 요청, 작업 줄, 과정(말과 도구 카드), 답. 요청과 함께 전해진 줄이 말풍선 아래에, 다음 요청에 함께 전해질 줄이 받침 위에 놓인다.
@@ -38,6 +38,7 @@ open build/Build/Products/Debug/ApisPrototype.app
 | 인자 | 뜻 |
 |---|---|
 | `-zoom 1.5` | 확대 값을 고정한다 |
+| `-ticket <id>` | 처음 열 티켓(`summary-api`, `cache`, `landing`, `pricing`, `dark`, `deploy`, `readme`) |
 | `-theme light` | 테마를 고정한다(`light`, `dark`) |
 | `-right <탭>` | 오른쪽 칸의 탭(`pick`, `bench`, `browser`, `files`, `changes`, `term`, `chat`, `none`) |
 | `-group state`, `-sidebar off`, `-rail mini` | 사이드바 상태별 묶음, 사이드바 닫기, 대화 줄 접기 |
@@ -58,4 +59,4 @@ open build/Build/Products/Debug/ApisPrototype.app
 ## 가정한 것
 
 - 실행 시간과 토큰 수치. 데몬이 턴별로 주는지 확인하지 않았다.
-- 예시 대화가 하나뿐이라 들어갈 수 있는 티켓이 하나다.
+- 「요약 API의 500 오류」 말고는 작업대에 마크가 올린 것과 새 턴 재생(⌘R)이 없다.

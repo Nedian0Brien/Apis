@@ -225,7 +225,7 @@ struct Sidebar: View {
                                 Text("\(mine.count)").foregroundStyle(Tok.muted)
                             }
                             .font(.system(size: 12, weight: .medium)).frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
-                            ForEach(mine) { t in TicketLine(ticket: t, tail: t.project, on: t.name == Tickets.current) }
+                            ForEach(mine) { t in TicketLine(ticket: t, tail: t.project, on: t.name == model.currentName) { model.open(ticketNamed: t.name) } }
                         }
                     }
                 } else {
@@ -234,7 +234,7 @@ struct Sidebar: View {
                             .tracking(TextMeasure.monoTracking(12))
                             .frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
                         ForEach(tickets.filter { $0.project == project }) { t in
-                            TicketLine(ticket: t, tail: [.ask: "답을 기다림", .run: "일하는 중", .new: "안 본 결과"][t.state] ?? t.when, on: t.name == Tickets.current)
+                            TicketLine(ticket: t, tail: [.ask: "답을 기다림", .run: "일하는 중", .new: "안 본 결과"][t.state] ?? t.when, on: t.name == model.currentName) { model.open(ticketNamed: t.name) }
                         }
                     }
                 }
@@ -347,18 +347,27 @@ struct TicketLine: View {
     let ticket: TicketRow
     let tail: String
     let on: Bool
+    /// 누르면 그 티켓의 대화로 간다(칸반에서는 들어간다)
+    var action: () -> Void = {}
     @Environment(\.colorScheme) private var scheme
 
+    @State private var over = false
+
     var body: some View {
-        HStack(spacing: 9) {
-            SmallMark(tint: ticket.state.tint).frame(width: 16, height: 16)
-            Text(ticket.name).font(.system(size: 13.5)).foregroundStyle(on ? Tok.fg : Tok.sub).lineLimit(1).truncationMode(.tail)
-            Spacer(minLength: 0)
-            Text(tail).font(.system(size: 12)).foregroundStyle(Tok.muted).lineLimit(1).fixedSize()
+        Button(action: action) {
+            HStack(spacing: 9) {
+                SmallMark(tint: ticket.state.tint).frame(width: 16, height: 16)
+                Text(ticket.name).font(.system(size: 13.5)).foregroundStyle(on ? Tok.fg : Tok.sub).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 0)
+                Text(tail).font(.system(size: 12)).foregroundStyle(Tok.muted).lineLimit(1).fixedSize()
+            }
+            .padding(.horizontal, 10).frame(height: 34)
+            .background(on ? Tok.panel : over ? Tok.hover : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 10).frame(height: 34)
-        .background(on ? Tok.panel : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+        .buttonStyle(.plain)
+        .onHover { over = $0 }
     }
 }
 
@@ -394,11 +403,11 @@ struct TitleBar: View {
             HStack(spacing: 10) {
                 if metrics.sideW == 0 { Lights().padding(.trailing, 6) }
                 BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
-                Text(Tickets.current).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
+                Text(model.currentName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
                 if !metrics.mini && (!metrics.narrow || !metrics.right) {
                     HStack(spacing: 6) {
                         SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
-                        Text("fix/empty-summary").font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
+                        Text(TicketChats.chat(model.currentName)?.branch ?? "fix/empty-summary").font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
                     }
                     .padding(.horizontal, 9).frame(height: 26)
                     .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))

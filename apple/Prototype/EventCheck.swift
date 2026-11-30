@@ -50,7 +50,7 @@ enum EventCheck {
                 say("신호등(창 좌표, 위 기준): 닫기 x \(Int(r1.minX))~\(Int(r1.maxX)) y \(Int(H - r1.maxY))~\(Int(H - r1.minY)), 키우기 끝 x \(Int(r3.maxX)). 시안의 동그라미 자리: x 18~70, y 16~28")
             }
             model.snap(to: 1); try? await Task.sleep(for: .seconds(1.0))
-            say("확대 \(model.zoom), 오른쪽 탭 \(model.rightTab)")
+            say("확대 \(model.zoom), 오른쪽 탭 \(model.rightTab), 티켓 \(model.currentName), 창 \(window.frame), 화면 \(window.screen?.frame ?? .zero), 키 창 \(window.isKeyWindow)")
             for pt in [(1150.0, 22.0), (188.0, 205.0), (939.0, 864.0)] {
                 let v = window.contentView?.hitTest(NSPoint(x: pt.0, y: H - pt.1))
                 say("hitTest \(pt): \(v.map { String(describing: type(of: $0)) } ?? "nil"), 창 크기 \(window.contentView?.frame.size ?? .zero)")
@@ -93,11 +93,27 @@ enum EventCheck {
             say("사이드바 「칸반으로 보기」 → 확대 \(String(format: "%.2f", model.zoom))")
             let sw = WindowView.sideWidth(model, size, board: true)
             let layout = KanbanLayout(tickets: model.ticketRows, size: CGSize(width: size.width - sw, height: size.height))
-            if let card = layout.card(Tickets.current) {
+            if let card = layout.card(model.currentName) {
                 await click(sw + card.rect.midX, KanbanLayout.top + card.rect.midY)
                 try? await Task.sleep(for: .seconds(1.0))
                 say("칸반에서 지금 보는 티켓 카드를 누름 → 확대 \(String(format: "%.2f", model.zoom))")
             }
+            // 다른 카드, 끝남의 줄, 사이드바의 티켓 줄
+            model.snap(to: 0); try? await Task.sleep(for: .seconds(1.0))
+            let lay2 = KanbanLayout(tickets: model.ticketRows, size: CGSize(width: size.width - sw, height: size.height))
+            if let c = lay2.card("가격 페이지 정리") {
+                await click(sw + c.rect.midX, KanbanLayout.top + c.rect.midY); try? await Task.sleep(for: .seconds(1.0))
+                say("칸반에서 「가격 페이지 정리」 카드를 누름 → \(model.currentName), 확대 \(String(format: "%.2f", model.zoom)), 받침 일하는 중 \(model.dockState(at: Date()).working)")
+            }
+            model.snap(to: 0); try? await Task.sleep(for: .seconds(1.0))
+            let lay3 = KanbanLayout(tickets: model.ticketRows, size: CGSize(width: size.width - sw, height: size.height))
+            if let d = lay3.dones.first(where: { $0.0.name == "다크 모드 색 맞추기" }) {
+                await click(sw + d.1.midX, KanbanLayout.top + d.1.midY); try? await Task.sleep(for: .seconds(1.0))
+                say("칸반에서 끝남 줄 「다크 모드 색 맞추기」를 누름 → \(model.currentName), 확대 \(String(format: "%.2f", model.zoom))")
+            }
+            if model.groupByState { await click(70, 205) }
+            await click(100, 342)
+            say("사이드바의 「응답 캐시 추가」 줄을 누름 → \(model.currentName)")
             exit(0)
         }
     }

@@ -469,7 +469,21 @@ final class BenchModel {
     enum Drag { case move(id: String, dx: Double, dy: Double), pinned(id: String, dx: Double, dy: Double), shape(id: String, x0: Double, y0: Double), link(from: String, to: CGPoint), pan(x0: Double, y0: Double, cam: BenchCam) }
 
     /// 이 시각의 작업대. run이 있으면 seed에서 그 시각까지 걸음을 밟고, 없으면 끝난 상태(셋째 턴까지, 「이 화면만」)다.
+    /// 다른 티켓의 작업대: 마크가 캔버스에 올린 것은 예시로 만들지 않았다. 턴의 자리(고리와 요청)만 놓인 빈 캔버스다(시안 emptyBench)
+    var labels: [String]?
+
     func state(run: BenchRun?, now: Double, size: CGSize) -> BenchState {
+        if let labels {
+            var s = BenchState()
+            s.labels = labels.enumerated().map { ($0.offset, $0.element) }
+            s.turns = labels.count; s.shown = labels.count - 1
+            let c = BenchCam(x: 36 - Bench.frameX, y: 36 - (Bench.frameY - 86), s: 1)
+            s.camFrom = c; s.camTo = c
+            for e in edits { e.apply(&s) }
+            if let shown = shownOverride, shownAt >= s.shownAt { s.shown = shown }
+            if let m = camMove, m.at >= s.camAt { s.camFrom = m.from; s.camTo = m.to; s.camAt = m.animated ? m.at : -1e9 }
+            return s
+        }
         var s = Bench.seed()
         if let run {
             run.apply(&s, tau: now - run.start, size: size)
