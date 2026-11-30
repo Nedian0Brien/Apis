@@ -95,7 +95,13 @@ struct ApisPrototypeApp: App {
         }
 
         guard let path = defaults.string(forKey: "snapshot") else { return }
-        Self.write(ZoomModel(), size: size, scale: 2, to: path)
+        let shot = ZoomModel()
+        // `-liveago <초>`: 그 초 전에 새 턴 재생을 시작해 이미 끝난 상태(⌘R 뒤 재생이 끝난 앱과 같은 길)
+        if defaults.object(forKey: "liveago") != nil {
+            shot.startLive(at: Date().timeIntervalSinceReferenceDate - defaults.double(forKey: "liveago"))
+            shot.livePlaying = false
+        }
+        Self.write(shot, size: size, scale: 2, to: path)
         exit(0)
     }
 

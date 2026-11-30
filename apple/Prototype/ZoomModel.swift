@@ -134,7 +134,8 @@ final class ZoomModel {
         guard ticket.turns.count == Scenario.turns.count else { return }
         liveStart = start ?? clock.timeIntervalSinceReferenceDate
         anchor = .bottom
-        pins = [:]
+        // 마지막 턴은 펼친 채로 둔다(시안의 levels(): 마지막 턴은 과정 전부)
+        pins = ticket.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
         livePlaying = true
         liveTimer?.cancel()
         liveTimer = Task { [weak self] in
@@ -161,7 +162,7 @@ final class ZoomModel {
 
     /// 레일 마크를 시각표대로 그리는 일(재생 중일 때만).
     var railDrive: ((CreatureModel, Double) -> Void)? {
-        guard let base = liveBase, let start = liveStart else { return nil }
+        guard livePlaying || frozenTime != nil, let base = liveBase, let start = liveStart else { return nil }
         return { c, now in LiveScript.drive(c, base: base, start: start, now: now) }
     }
 

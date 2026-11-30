@@ -83,8 +83,12 @@ struct ChatMotion {
         guard let b = born[id] else { return Array(repeating: static_ ? 1.14 : 1, count: 6) }
         return (0..<6).map { v in
             var s = Spring(start: b, from: 0.3)
-            s.goals.append((b + Double(v) * 0.042, 1.14))
-            if let l = landed[id] { s.goals.append((l + Double(5 - v) * 0.042, 1)) }
+            let open = b + Double(v) * 0.042
+            // 끝날 때 아직 시작하지 않은 벌어짐은 거둔다(시안의 hexTo가 타이머를 지운다)
+            if let l = landed[id] {
+                if open <= l { s.goals.append((open, 1.14)) }
+                s.goals.append((l + Double(5 - v) * 0.042, 1))
+            } else { s.goals.append((open, 1.14)) }
             return s.value(now)
         }
     }

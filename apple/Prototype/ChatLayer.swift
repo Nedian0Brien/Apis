@@ -77,7 +77,9 @@ struct ChatLayer: View {
                 hovered: model.hovered, expanded: { model.expanded($0) },
                 toggle: { model.toggle(turn: $0, in: size) },
                 motion: model.motion(at: now),
-                railClock: model.liveStart == nil ? nil : now.timeIntervalSinceReferenceDate,
+                railClock: model.railDrive == nil ? nil : now.timeIntervalSinceReferenceDate,
+                // 재생이 끝나면 레일 마크는 시각표의 마지막 몸짓(깨어 있음)으로 스스로 산다
+                railMood: model.liveStart == nil ? nil : .awake,
                 railStart: model.liveStart ?? 0,
                 railDrive: model.railDrive
             )

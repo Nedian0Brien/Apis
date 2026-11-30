@@ -137,10 +137,12 @@ final class CreatureModel {
     /// 도구를 쓰기 시작한다: 안쪽 여섯 꼭짓점이 시계 방향 차례(42ms)로 벌어지고 도구 그림이 선으로 그려진다.
     func unfurl(_ icon: String, at t: Double) {
         tool = icon; toolAt = t
-        for k in 0..<6 { vertex[k].goals.append((t + Double(k) * 0.042, 1)) }
+        for k in 0..<6 { vertex[k].goals.removeAll { $0.0 > t }; vertex[k].goals.append((t + Double(k) * 0.042, 1)) }
     }
     /// 도구가 끝났다: 거꾸로 차례로 닫힌다.
     func furl(at t: Double) {
+        // 아직 시작하지 않은 벌어짐은 거둔다(시안의 go가 걸어 둔 타이머를 지운다)
+        for k in 0..<6 { vertex[k].goals.removeAll { $0.0 > t } }
         for order in 0..<6 { vertex[5 - order].goals.append((t + Double(order) * 0.042, 0)) }
     }
     /// 마지막으로 닫는 중인지(도구가 같은 이름으로 다시 시작될 때 다시 벌어지게).

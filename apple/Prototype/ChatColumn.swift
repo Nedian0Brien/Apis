@@ -21,6 +21,7 @@ struct ChatColumn: View {
     var motion: ChatMotion?
     /// 레일 마크(선 끝의 마크)를 시각표로 그릴 때: 시각, 시작 시각, 밟을 일. 없으면 마크가 상태대로 스스로 산다.
     var railClock: Double?
+    var railMood: Mood?
     var railStart = 0.0
     var railDrive: ((CreatureModel, Double) -> Void)?
 
@@ -42,7 +43,7 @@ struct ChatColumn: View {
                     .fill(Tok.railLine)
                     .frame(width: 1.5, height: ChatMetrics.markDrop)
                     .offset(x: railX - 0.75, y: endTop - scroll)
-                CreatureView(mood: Mood.of(state), clock: railClock, drive: railDrive, driveStart: railStart)
+                CreatureView(mood: railMood ?? Mood.of(state), clock: railClock, drive: railDrive, driveStart: railStart)
                     .frame(width: ChatMetrics.mark, height: ChatMetrics.mark)
                     .background(Circle().fill(Tok.panel).padding(3))
                     .position(x: railX, y: layout.markY - scroll)
