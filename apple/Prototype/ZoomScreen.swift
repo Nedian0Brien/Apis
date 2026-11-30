@@ -12,26 +12,14 @@ struct ZoomScreen: View {
                 TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy || model.benchBusy || model.boardBusy))) { context in
                     let now = model.frame(context.date)
                     // 들어가기와 나오기(시안 layout.html의 enter, leave): 확대 값 0~1이 전환의 진행이다.
-                    // 판은 창 뒤에서 왼쪽 사이드바의 폭으로 접히며 옅어지고(.2), 창은 지금 보는 티켓 카드의 자리에서 잘라 보이기가 넓어지며 나온다.
-                    // 사이드바는 30%까지 감춰 두었다가 나타난다.
+                    // 칸반은 사이드바 아래의 뷰라 사이드바는 그대로 있고, 본문에서 대화가 지금 보는 티켓 카드의 자리에서 잘라 보이기로 넓어지며 판은 뒤에서 옅어진다.
                     let p = min(1, max(0, model.zoom))
-                    let m = model.metrics(size)
-                    let layout = KanbanLayout(tickets: model.ticketRows, size: size)
+                    let main = CGSize(width: size.width - WindowView.sideWidth(model, size, board: true), height: size.height)
+                    let layout = KanbanLayout(tickets: model.ticketRows, size: main)
                     let card = layout.card(Tickets.current).map { CGRect(x: $0.rect.minX, y: KanbanLayout.top + $0.rect.minY, width: $0.rect.width, height: $0.rect.height) }
-                    ZStack(alignment: .topLeading) {
-                        if p < 0.999 {
-                            KanbanLayer(model: model, size: size, now: now)
-                                .mask(alignment: .topLeading) { Rectangle().frame(width: size.width - (size.width - max(m.sideW, 1)) * p, height: size.height) }
-                                .opacity(1 - 0.8 * p)
-                                .allowsHitTesting(p < 0.02)
-                        }
-                        if p > 0.001 {
-                            WindowView(model: model, size: size, now: now, morph: p, card: card)
-                                .allowsHitTesting(p > 0.98)
-                        }
-                    }
-                    .onAppear { model.boardSize = size }
-                    .onChange(of: size) { _, s in model.boardSize = s }
+                    WindowView(model: model, size: size, now: now, morph: p, card: card)
+                        .onAppear { model.boardSize = main }
+                        .onChange(of: main) { _, s in model.boardSize = s }
                 }
 
                 // 마크를 누르면 커지는 마크(여섯 면). 레일 마크의 가운데에서 나온다

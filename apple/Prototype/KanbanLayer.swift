@@ -135,20 +135,12 @@ struct KanbanLayer: View {
 struct KanbanTop: View {
     let model: ZoomModel
     var body: some View {
-        HStack(spacing: 8) {
-            Lights()
-            BarButton(icon: "board", on: true) {}
-            Text("모든 티켓").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).padding(.leading, 6)
+        // 칸반은 사이드바 아래의 뷰다: 찾기·예약 작업·이 Mac·설정은 사이드바에 있으므로 제목 줄에는 사이드바 단추, 이름, 확대 단추만 둔다
+        HStack(spacing: 10) {
+            if !model.sidebarShown { Lights().padding(.trailing, 6) }
+            BarButton(icon: "sidebar", on: model.sidebarShown) { model.sidebarShown.toggle() }
+            Text("모든 티켓").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg)
             Spacer(minLength: 0)
-            BarButton(icon: "find", on: false) {}
-            BarButton(icon: "clock", on: false) {}
-            HStack(spacing: 6) {
-                SVGIcon(d: WinIcon.d("host")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
-                Text("이 Mac ").font(.mono(12)).foregroundStyle(Tok.sub) + Text("연결됨").font(.system(size: 12)).foregroundStyle(Tok.muted)
-            }
-            .padding(.horizontal, 9).frame(height: 26)
-            .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))
-            BarButton(icon: "gear", on: false) {}
             HStack(spacing: 0) {
                 SVGIcon(d: WinIcon.d("minus")).frame(width: 13, height: 13).foregroundStyle(Tok.chipLine).frame(width: 26, height: 26)
                 Text("칸반").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Tok.fg).padding(.horizontal, 4)
@@ -158,7 +150,7 @@ struct KanbanTop: View {
             .background(Tok.panel, in: RoundedRectangle(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.line, lineWidth: 1))
         }
-        .padding(.leading, 18).padding(.trailing, 12)
+        .padding(.leading, 14).padding(.trailing, 12)
         .frame(height: 44)
         .background(Tok.panelTop)
         .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }

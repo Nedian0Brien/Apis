@@ -181,7 +181,7 @@ struct ApisPrototypeApp: App {
         // 이어서 끝내기와 들어가기·나오기 전환의 가운데를 찍는다.
         if let folder = defaults.string(forKey: "boardtest") {
             let m = ZoomModel()
-            m.boardSize = size
+            m.boardSize = CGSize(width: size.width - WindowView.sideWidth(m, size, board: true), height: size.height)
             var shot = 0
             func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
             func snap(_ name: String) {

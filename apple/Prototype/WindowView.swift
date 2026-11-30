@@ -39,53 +39,66 @@ struct WindowView: View {
     let model: ZoomModel
     let size: CGSize
     let now: Date
-    /// 들어가기 전환의 진행(1이면 다 열림)과 지금 보는 티켓 카드의 자리(창 좌표)
+    /// 들어가기 전환의 진행(0 칸반, 1 대화)과 지금 보는 티켓 카드의 자리(본문 좌표)
     var morph = 1.0
     var card: CGRect?
+
+    /// 칸반은 사이드바 아래의 뷰 하나다(사용자 결정 2026-12-01): 사이드바는 그대로 있고 본문에서 판과 대화가 바뀐다.
+    /// 칸반에서는 대화 줄 접기(사이드바를 닫는 모드)를 쓰지 않는다.
+    static func sideWidth(_ model: ZoomModel, _ size: CGSize, board: Bool) -> Double {
+        board ? WindowMetrics(size: size, sidebar: model.sidebarShown, right: model.rightShown, mini: false).sideW : model.metrics(size).sideW
+    }
 
     var body: some View {
         let m = model.metrics(size)
         let e = morph
-        // 잘라 보이기: 카드의 자리(둥근 12)에서 창 전체로. 사이드바 옆의 본문(.main) 좌표
-        let mainW = size.width - m.sideW
+        let sideW = Self.sideWidth(model, size, board: e < 1)
+        let mainW = size.width - sideW
+        // 잘라 보이기: 카드의 자리(둥근 12)에서 본문 전체로
         let clip: CGRect = {
-            guard let c = card, e < 1 else { return CGRect(x: 0, y: 0, width: mainW, height: size.height) }
-            let from = CGRect(x: c.minX - m.sideW, y: c.minY, width: c.width, height: c.height)
             let to = CGRect(x: 0, y: 0, width: mainW, height: size.height)
-            return CGRect(x: from.minX + (to.minX - from.minX) * e, y: from.minY + (to.minY - from.minY) * e,
-                          width: from.width + (to.width - from.width) * e, height: from.height + (to.height - from.height) * e)
+            guard let c = card, e < 1 else { return to }
+            return CGRect(x: c.minX + (to.minX - c.minX) * e, y: c.minY + (to.minY - c.minY) * e,
+                          width: c.width + (to.width - c.width) * e, height: c.height + (to.height - c.height) * e)
         }()
         HStack(spacing: 0) {
-            if m.sideW > 0 {
-                Sidebar(model: model).frame(width: m.sideW)
-                    .opacity(e >= 1 ? 1 : max(0, (e - 0.3) / 0.7))
-            }
-            VStack(spacing: 0) {
-                TitleBar(model: model, metrics: m)
-                    .frame(height: WindowMetrics.top)
-                HStack(spacing: 0) {
-                    Group {
-                        if m.mini { MiniRail(model: model, now: now) } else { Talk(model: model, metrics: m, now: now) }
+            if sideW > 0 { Sidebar(model: model).frame(width: sideW) }
+            ZStack(alignment: .topLeading) {
+                // 칸반: 대화가 커져 나오는 동안 뒤에서 옅어진다
+                if e < 0.999 {
+                    KanbanLayer(model: model, size: CGSize(width: mainW, height: size.height), now: now)
+                        .opacity(1 - e)
+                        .allowsHitTesting(e < 0.02)
+                }
+                if e > 0.001 {
+                    VStack(spacing: 0) {
+                        TitleBar(model: model, metrics: m)
+                            .frame(height: WindowMetrics.top)
+                        HStack(spacing: 0) {
+                            Group {
+                                if m.mini { MiniRail(model: model, now: now) } else { Talk(model: model, metrics: m, now: now) }
+                            }
+                            .frame(width: m.talkW)
+                            if m.right {
+                                // 오른쪽 칸: 고른 탭의 내용(새 탭, 작업대, 브라우저, 파일, 변경, 터미널, 사이드 채팅)
+                                RightPane(model: model, metrics: m, now: now)
+                            }
+                        }
                     }
-                    .frame(width: m.talkW)
-                    if m.right {
-                        // 오른쪽 칸: 고른 탭의 내용(새 탭, 작업대, 브라우저, 파일, 변경, 터미널, 사이드 채팅)
-                        RightPane(model: model, metrics: m, now: now)
+                    .frame(width: mainW, height: size.height, alignment: .topLeading)
+                    .background(Tok.panel)
+                    .mask(alignment: .topLeading) {
+                        RoundedRectangle(cornerRadius: 12 * (1 - e)).frame(width: clip.width, height: clip.height).offset(x: clip.minX, y: clip.minY)
                     }
+                    .allowsHitTesting(e > 0.98)
                 }
             }
+            .frame(width: mainW, height: size.height, alignment: .topLeading)
         }
         .frame(width: size.width, height: size.height)
         .background(Tok.panel)
-        .mask(alignment: .topLeading) {
-            HStack(spacing: 0) {
-                Rectangle().frame(width: m.sideW)
-                RoundedRectangle(cornerRadius: 12 * (1 - e)).frame(width: clip.width, height: clip.height).offset(x: clip.minX, y: clip.minY)
-                    .frame(width: mainW, height: size.height, alignment: .topLeading)
-            }
-        }
         // 작은 마크: 레일 마크에서 갈라져 나와 작업대로 갔다가 돌아온다(재생 중)
-        .overlay(alignment: .topLeading) { Flyer(model: model, size: size, now: now).allowsHitTesting(true) }
+        .overlay(alignment: .topLeading) { if e >= 1 { Flyer(model: model, size: size, now: now).allowsHitTesting(true) } }
     }
 }
 
@@ -165,7 +178,7 @@ struct Sidebar: View {
             Lights().frame(height: 44, alignment: .center).padding(.leading, 8)
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true)
-                SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", action: { model.snap(to: 0) })
+                SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5, action: { model.snap(to: 0) })
                 SideButton(icon: "find", text: "찾기", key: "⌘K")
                 SideButton(icon: "clock", text: "예약 작업")
             }
@@ -288,7 +301,7 @@ struct Lights: View {
 
 struct SideButton: View {
     var body: some View {
-        Button { action?() } label: { SideButtonLabel(icon: icon, text: text, key: key, small: small, isNew: isNew, live: action != nil) }
+        Button { action?() } label: { SideButtonLabel(icon: icon, text: text, key: key, small: small, isNew: isNew, live: action != nil, on: on) }
             .buttonStyle(.plain)
             .allowsHitTesting(action != nil)
     }
@@ -297,6 +310,8 @@ struct SideButton: View {
     var key = ""
     var small = ""
     var isNew = false
+    /// 지금 보는 뷰(칸반을 보는 동안의 「칸반으로 보기」)
+    var on = false
     var action: (() -> Void)?
 }
 
@@ -307,19 +322,20 @@ struct SideButtonLabel: View {
     var small = ""
     var isNew = false
     var live = false
+    var on = false
     @State private var over = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 9) {
             SVGIcon(d: WinIcon.d(icon)).frame(width: 15, height: 15).foregroundStyle(Tok.muted)
-            Text(text).font(.system(size: 13.5)).foregroundStyle(isNew ? Tok.fg : Tok.sub)
+            Text(text).font(.system(size: 13.5)).foregroundStyle(isNew || on ? Tok.fg : Tok.sub)
             Spacer(minLength: 0)
             if !key.isEmpty { Text(key).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Tok.dim) }
             if !small.isEmpty { Text(small).font(.system(size: 12)).foregroundStyle(Tok.muted) }
         }
         .padding(.horizontal, 10).frame(height: 32)
-        .background(isNew ? Tok.panel : (live && over ? Tok.hover : ThemeColor(light: .clear, dark: .clear)), in: RoundedRectangle(cornerRadius: 9))
+        .background(isNew ? Tok.panel : on ? Tok.chip : (live && over ? Tok.hover : ThemeColor(light: .clear, dark: .clear)), in: RoundedRectangle(cornerRadius: 9))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(isNew ? Tok.line.color(scheme) : .clear, lineWidth: 1))
         .contentShape(Rectangle())
         .onHover { over = $0 }

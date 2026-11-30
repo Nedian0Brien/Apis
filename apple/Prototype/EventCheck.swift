@@ -28,9 +28,11 @@ enum EventCheck {
             guard let window = found else { log("창 없음"); exit(1) }
             window.setContentSize(NSSize(width: 1440, height: 900))
             try? await Task.sleep(for: .seconds(0.6))
-            let size = CGSize(width: 1440, height: 900)
+            let H = window.contentView?.frame.height ?? 900
+            let size = CGSize(width: window.contentView?.frame.width ?? 1440, height: H)
+            log("창 크기 \(Int(size.width))×\(Int(H))")
             func ev(_ type: NSEvent.EventType, _ x: Double, _ y: Double) {
-                let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 900 - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: H - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
                 // 메인 큐에서 보낸다(SwiftUI의 누르기 판정이 메인 큐를 확인한다)
                 if let e { DispatchQueue.main.async { window.sendEvent(e) } }
@@ -45,12 +47,20 @@ enum EventCheck {
 
             if let b = window.standardWindowButton(.closeButton), let z = window.standardWindowButton(.zoomButton) {
                 let r1 = b.convert(b.bounds, to: nil), r3 = z.convert(z.bounds, to: nil)
-                say("신호등(창 좌표, 위 기준): 닫기 x \(Int(r1.minX))~\(Int(r1.maxX)) y \(Int(900 - r1.maxY))~\(Int(900 - r1.minY)), 키우기 끝 x \(Int(r3.maxX)). 시안의 동그라미 자리: x 18~70, y 16~28")
+                say("신호등(창 좌표, 위 기준): 닫기 x \(Int(r1.minX))~\(Int(r1.maxX)) y \(Int(H - r1.maxY))~\(Int(H - r1.minY)), 키우기 끝 x \(Int(r3.maxX)). 시안의 동그라미 자리: x 18~70, y 16~28")
             }
             model.snap(to: 1); try? await Task.sleep(for: .seconds(1.0))
             say("확대 \(model.zoom), 오른쪽 탭 \(model.rightTab)")
+            for pt in [(1150.0, 22.0), (188.0, 205.0), (939.0, 864.0)] {
+                let v = window.contentView?.hitTest(NSPoint(x: pt.0, y: H - pt.1))
+                say("hitTest \(pt): \(v.map { String(describing: type(of: $0)) } ?? "nil"), 창 크기 \(window.contentView?.frame.size ?? .zero)")
+            }
+            await click(1150, 22)
+            say("(먼저) 제목 줄의 「변경」 탭 → \(model.rightTab)")
+            await click(810, 22)
+            say("(먼저) 「작업대」 탭 → \(model.rightTab)")
             // 도구 줄: 가운데 정렬, 단추 34, 사이 2, 안쪽 4. 폭 436
-            let paneX = 760.0, paneW = 680.0, barX = paneX + (paneW - 436) / 2, barY = 900 - 14 - 22.0
+            let paneX = 760.0, paneW = size.width - 760, barX = paneX + (paneW - 436) / 2, barY = H - 14 - 22.0
             await click(barX + 4 + 17 + 36, barY)
             say("도구 줄의 댓글 단추 → 도구 \(model.bench.tool)")
             let s = model.benchState(size, at: Date())
@@ -66,10 +76,10 @@ enum EventCheck {
                 await click(paneX + cam.x + (web.x + Bench.sheetW - 14) * cam.s, 44 + cam.y + (web.y - 14) * cam.s)
                 let s3 = model.benchState(size, at: Date())
                 say("고정 단추 → 고정 \(s3.items[web.id]?.pinned == true)")
-                await click(paneX + paneW - 16 - 14, 900 - 74 - 14)
+                await click(paneX + paneW - 16 - 14, H - 74 - 14)
             }
             let c0 = Bench.camera(model.benchState(size, at: Date()), at: Date().timeIntervalSinceReferenceDate)
-            await drag(1380, 640, 1280, 560)
+            await drag(1380, H - 260, 1280, H - 340)
             let c1 = Bench.camera(model.benchState(size, at: Date()), at: Date().timeIntervalSinceReferenceDate)
             say("빈 곳 끌기 → 카메라 \(Int(c0.x)),\(Int(c0.y)) → \(Int(c1.x)),\(Int(c1.y)), 다시 그리기 남은 시간 \(String(format: "%.1f", max(0, model.bench.busyUntil - Date().timeIntervalSinceReferenceDate)))초")
             await click(1150, 22)
@@ -81,9 +91,10 @@ enum EventCheck {
             await click(70, 93)
             try? await Task.sleep(for: .seconds(1.0))
             say("사이드바 「칸반으로 보기」 → 확대 \(String(format: "%.2f", model.zoom))")
-            let layout = KanbanLayout(tickets: model.ticketRows, size: size)
+            let sw = WindowView.sideWidth(model, size, board: true)
+            let layout = KanbanLayout(tickets: model.ticketRows, size: CGSize(width: size.width - sw, height: size.height))
             if let card = layout.card(Tickets.current) {
-                await click(card.rect.midX, KanbanLayout.top + card.rect.midY)
+                await click(sw + card.rect.midX, KanbanLayout.top + card.rect.midY)
                 try? await Task.sleep(for: .seconds(1.0))
                 say("칸반에서 지금 보는 티켓 카드를 누름 → 확대 \(String(format: "%.2f", model.zoom))")
             }
