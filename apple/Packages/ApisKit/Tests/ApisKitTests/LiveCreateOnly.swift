@@ -13,9 +13,13 @@ struct LiveCreateOnly {
         let end = Date().addingTimeInterval(10)
         while Date() < end { if case .connected = store.connection { break }; try? await Task.sleep(for: .milliseconds(100)) }
         let id = try await store.create(cwd: env["APIS_CREATE_CWD"]!, prompt: env["APIS_CREATE_PROMPT"] ?? "Reply with exactly: ok",
-                                        model: "claude-haiku-5-5", title: env["APIS_CREATE_TITLE"])
+                                        model: env["APIS_CREATE_MODEL"] ?? "claude-haiku-5-5", modeId: env["APIS_CREATE_MODE"],
+                                        thinking: env["APIS_CREATE_THINKING"], title: env["APIS_CREATE_TITLE"])
         let end2 = Date().addingTimeInterval(90)
         while Date() < end2, store.agents[id]?.snapshot.status != "idle" { try? await Task.sleep(for: .milliseconds(300)) }
-        print("created", id, store.agents[id]?.snapshot.status ?? "?")
+        print("created", id, store.agents[id]?.snapshot.status ?? "?", store.agents[id]?.snapshot.model ?? "-",
+              store.agents[id]?.snapshot.currentModeId ?? "-", store.agents[id]?.snapshot.effectiveThinkingOptionId ?? "-",
+              "title:", store.agents[id]?.snapshot.title ?? "-", "error:", store.agents[id]?.snapshot.lastError ?? "-")
+        if env["APIS_CREATE_ARCHIVE"] == "1" { try await store.archive(id) }
     }
 }

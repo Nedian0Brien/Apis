@@ -167,6 +167,13 @@ extension ZoomModel {
         }
     }
 
+    /// 커진 마크의 모델 면: 실제 데몬에서는 데몬의 Claude 모델 목록에 있는 것만
+    var modelChoices: [String] {
+        let provider = setting("provider")
+        if isLive, provider == "Claude Code" { return ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Fable 5.1"] }
+        return MarkRole.models[provider] ?? []
+    }
+
     /// 제목 줄의 브랜치
     var branchName: String? {
         if let live { return live.branch(ticketID) }

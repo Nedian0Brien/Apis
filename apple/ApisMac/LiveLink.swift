@@ -21,6 +21,7 @@ final class LiveLink {
     var targetProject: String?
 
     struct Question { let header: String; let spec: AskSpec }
+    static let alwaysLabel = "이런 작업은 늘 허락"
 
     /// 오른쪽 칸의 변경·파일(지금 보는 티켓의 폴더)
     let panes: PaneData
@@ -341,6 +342,8 @@ final class LiveLink {
     /// 지금 보는 티켓의 받침: 일하는 중, 허가 요청.
     private func syncDock(_ model: ZoomModel) {
         guard let a = store.agents[model.ticketID] else { return }
+        // 보고 있는 티켓의 결과는 이미 본 것이다(「안 본 결과」로 두지 않는다)
+        if a.snapshot.requiresAttention == true, model.zoom > 0.5 { Task { await store.clearAttention(a.id) } }
         let running = a.snapshot.status == "running" || a.snapshot.status == "initializing"
         let was = lastStatus[a.id]
         lastStatus[a.id] = a.snapshot.status
@@ -402,14 +405,18 @@ final class LiveLink {
                     var input = request.input ?? [:]
                     input["answers"] = .object(collected.mapValues { .string($0) })
                     try await store.answer(agent, request: request, allow: true, updatedInput: input)
-                } else if label == "거절" || label.hasPrefix("거절") {
-                    try await store.answer(agent, request: request, allow: false, message: typed.isEmpty ? nil : typed)
                 } else if label == "허락" {
+                    // 계획 승인은 데몬이 준 선택지(implement)로, 도구 허가는 그냥 허락
                     let first = (request.actions ?? []).first { $0.behavior == "allow" }
                     try await store.answer(agent, request: request, allow: true, actionId: first?.id)
+                } else if label == Self.alwaysLabel || label == "이런 명령은 늘 허락" {
+                    // 늘 허락: 데몬이 준 권한 제안(suggestions)을 그대로 돌려준다(Claude Code의 「다시 묻지 않기」)
+                    try await store.answer(agent, request: request, allow: true, updatedPermissions: request.suggestions)
                 } else {
-                    let allows = (request.actions ?? []).filter { $0.behavior == "allow" }
-                    try await store.answer(agent, request: request, allow: true, actionId: allows.dropFirst().first?.id ?? allows.first?.id)
+                    // 「거절」이나 받침에 적은 글: 거절하고 적은 글을 이유로 보낸다
+                    let reason = typed.isEmpty ? (label == "거절" ? nil : label) : typed
+                    let deny = (request.actions ?? []).first { $0.behavior == "deny" }
+                    try await store.answer(agent, request: request, allow: false, actionId: deny?.id, message: reason ?? "사용자가 거절했다")
                 }
             } catch {
                 model?.liveError(error.localizedDescription)
@@ -471,7 +478,7 @@ final class LiveLink {
             }
         }
         let settings = model?.settings ?? [:]
-        let provider = settings["provider"] == "Codex" ? "codex" : "claude"
+        let provider = ["Codex": "codex", "OpenCode": "opencode"][settings["provider"] ?? ""] ?? "claude"
         Task {
             do {
                 let claude = provider == "claude"
@@ -480,7 +487,7 @@ final class LiveLink {
                     model: claude ? settings["model"].flatMap(Self.modelId) : nil,
                     modeId: claude ? settings["perm"].flatMap { Self.modeIds[$0] } : nil,
                     thinking: claude ? settings["effort"].flatMap { Self.effortIds[$0] } : nil,
-                    title: ZoomModel.titleOf(prompt)
+                    title: nil
                 )
                 targetProject = cwd
                 if !id.isEmpty { model?.liveCreated(id) }

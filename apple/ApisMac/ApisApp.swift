@@ -393,7 +393,7 @@ struct ApisApp: App {
                 .frame(minWidth: 1000, minHeight: 660)
                 .preferredColorScheme(Self.scheme)
                 .background(WindowTuner())
-                .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model) }
+                .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model) }
         }
         .defaultSize(width: 1240, height: 800)
         .windowStyle(.hiddenTitleBar)

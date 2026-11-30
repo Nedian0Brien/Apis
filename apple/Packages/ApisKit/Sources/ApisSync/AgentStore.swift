@@ -238,12 +238,14 @@ public final class AgentStore {
 
     /// 허가 요청에 답한다. `allow`가 거짓이면 거절. `actionId`는 데몬이 준 선택지(늘 허락 등).
     public func answer(_ agentId: String, request: PermissionRequest, allow: Bool, actionId: String? = nil,
-                       updatedInput: [String: JSONValue]? = nil, message: String? = nil) async throws
+                       updatedInput: [String: JSONValue]? = nil, updatedPermissions: [[String: JSONValue]]? = nil,
+                       message: String? = nil) async throws
     {
         var response: JSONValue = ["behavior": .string(allow ? "allow" : "deny")]
         if case .object(var o) = response {
             if let actionId { o["selectedActionId"] = .string(actionId) }
             if let updatedInput { o["updatedInput"] = .object(updatedInput) }
+            if let updatedPermissions, allow { o["updatedPermissions"] = .array(updatedPermissions.map { .object($0) }) }
             if let message, !allow { o["message"] = .string(message) }
             response = .object(o)
         }

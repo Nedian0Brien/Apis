@@ -248,7 +248,7 @@ struct OptionList: View {
     @State private var appeared = ApisApp.offscreen
 
     var body: some View {
-        let items: [(String, String)] = role.key == "model" ? (MarkRole.models[model.setting("provider")] ?? []).map { ($0, "") } : role.items
+        let items: [(String, String)] = role.key == "model" ? model.modelChoices.map { ($0, "") } : role.items
         let list = VStack(alignment: right ? .leading : .trailing, spacing: 1) {
             ForEach(Array(items.enumerated()), id: \.offset) { j, item in
                 let on = role.pick && model.setting(role.key) == item.0

@@ -122,6 +122,8 @@ final class ZoomModel {
             benches = [:]
             ticketID = ""
             boardDock.model = "새 티켓"
+            settings["model"] = "Opus 5.5"
+            settings["effort"] = "보통"
             boardDock.captionRest = ""
             goal = zoom
             level = zoom.rounded()
@@ -344,7 +346,8 @@ final class ZoomModel {
 
     /// 다음 요청에 함께 전해질 것: 오른쪽 칸의 탭에서 짚은 것(작업대는 고정한 판, 6단계).
     func pendingLines(_ size: CGSize, at now: Date) -> [CtxLine] {
-        guard rightShown else { return [] }
+        // 실제 데몬: 작업대와 탭에서 짚은 것을 요청에 붙이는 일(M4)이 아직 없어 줄을 보이지 않는다
+        guard rightShown, live == nil else { return [] }
         // 탭에서 짚은 예시(PANE_PICKS)는 예시 대화의 티켓 것이다
         return rightTab == "bench" ? benchPending(size, at: now) : ticketID == "summary-api" ? PanePicks.lines[rightTab] ?? [] : []
     }
