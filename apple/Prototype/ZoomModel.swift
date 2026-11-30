@@ -127,7 +127,7 @@ final class ZoomModel {
             switch scene {
             case "work", "ask":
                 liveStart = 0; liveTicket = ticketID
-                frozenTime = Date(timeIntervalSinceReferenceDate: scene == "work" ? 8.5 : 13.0)
+                frozenTime = Date(timeIntervalSinceReferenceDate: scene == "work" ? 8.5 : 13.8)
                 pins = first.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
                 if scene == "work" {
                     var d = DockState(); d.working = true; d.trayShown = true; d.question = "덧붙일 말이 있나요?"; d.soft = true

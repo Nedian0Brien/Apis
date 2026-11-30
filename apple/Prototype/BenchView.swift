@@ -260,7 +260,8 @@ struct SheetView: View {
         .themeShadow(pinned ? Tok.lift : Tok.shadow, scheme)
         .overlay(selected ? shape.stroke(Tok.accent, lineWidth: 1.5).padding(-2.75) : nil)
         .overlay(item.seen.contains("sheet") ? RoundedRectangle(cornerRadius: 7).stroke(Tok.accent, lineWidth: 1.5).padding(-5.75) : nil)
-        .brightness(item.kind == .web && scheme == .dark ? -0.04 : 0)
+        // 다크 테마에서는 사용자의 밝은 화면을 조금 낮춘다(filter: brightness(.96))
+        .overlay(item.kind == .web && scheme == .dark ? shape.fill(Color.black.opacity(0.04)).allowsHitTesting(false) : nil)
     }
 }
 
@@ -731,7 +732,8 @@ struct AskBubble: View {
                 }
             }
         }
-        .padding(.top, 17).padding(.bottom, 14).padding(.leading, left ? 16 : 30).padding(.trailing, left ? 30 : 16)
+        // 안쪽 여백에 테두리(1.5)를 더한다(시안은 border-box 276)
+        .padding(.top, 18.5).padding(.bottom, 15.5).padding(.leading, left ? 17.5 : 31.5).padding(.trailing, left ? 31.5 : 17.5)
         .frame(width: 276, alignment: .leading)
         .background(Tok.card, in: shape)
         .overlay(shape.strokeBorder(Tok.sand.color(scheme).opacity(0.7).blend(Tok.chipLine.color(scheme)), lineWidth: 1.5))

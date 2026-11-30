@@ -250,7 +250,8 @@ struct ApisPrototypeApp: App {
     }
 
     private static func chatSheet(_ defaults: UserDefaults) {
-        var turns = defaults.string(forKey: "chatfixture") == "tools" ? [Scenario.toolsTurn] : Scenario.turns
+        // 부품 단위 대조(chatref.py의 채팅 부품 페이지)에는 요청과 함께 전해진 줄이 없으므로 빼고 그린다. 그 줄은 화면 구성 캡처(t-none 맨 위)로 따로 견준다
+        var turns = defaults.string(forKey: "chatfixture") == "tools" ? [Scenario.toolsTurn] : Scenario.turns.map { t in var t = t; t.att = []; return t }
         // `live`: 셋째 턴이 여섯째 걸음까지 와서 일하는 중인 모습(시안의 `turnOf(turn, { upto: 6 })`).
         if defaults.string(forKey: "chatfixture") == "live", var last = turns.popLast() {
             last.steps = Array(last.steps.prefix(6))

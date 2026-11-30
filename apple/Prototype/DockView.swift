@@ -483,7 +483,7 @@ extension DockState {
         var s = DockState()
         switch name {
         case "work":
-            s.working = true; s.trayShown = false
+            s.working = true; s.trayShown = false; s.question = ""
         case "more":
             s.working = true; s.question = more; s.soft = true
             s.queue = [Item(id: 1, text: "단추 옆 안내 문구도 같은 말로 맞춰 줘.", born: -10)]

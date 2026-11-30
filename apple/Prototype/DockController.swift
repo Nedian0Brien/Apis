@@ -82,7 +82,8 @@ extension ZoomModel {
         anchor = .bottom
         pins[id] = .settled(.full)
         dock.working = true
-        if dock.trayShown { dock.question = DockState.more; dock.soft = true }
+        // 일하는 동안 선 위의 물음은 덧붙일 말을 물을 때만 선다(시안 dock.working: 물음은 more 아니면 빈칸)
+        if dock.trayShown { dock.question = DockState.more; dock.soft = true } else { dock.question = ""; dock.soft = false }
         busy(0.4)
         if let plan { later(1.3) { m in m.askFor(plan) { _ in m.later(1.6) { $0.finish(id, text) } } } }
         else { later(Self.workSeconds) { $0.finish(id, text) } }
