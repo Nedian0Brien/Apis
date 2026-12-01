@@ -56,3 +56,14 @@
 ### 12:50 · T6·T8 · CLI·SSH·데몬 이름
 
 - apis CLI 설치·동작 확인, SSH 원격은 시험할 호스트 없음, 데몬 프로세스 이름 Apis Daemon(서버 typecheck·lint 통과)
+
+### 13:00 · D3 결정 · 오라클 릴레이 승인(사용자)
+
+- 서버: Ubuntu 22.04 arm64, Node 24, nginx. 외부는 80·443만 열림, DNS는 hosting.co.kr(서브도메인마다 A 레코드)
+- relay/apis-relay.mjs를 systemd apis-relay(127.0.0.1:7781)로 배포, SSH 터널로 protected 연결 확인
+
+### 13:10 · T7 완료 · iPhone·iPad
+
+- Swift Noise NK·레코드(CryptoKit), AgentStore(offer:), ApisPhone 앱, Mac 페어링 QR
+- 시뮬레이터 iPhone·iPad에서 오라클 릴레이를 거쳐 티켓 보기와 보내기 확인
+- 막힘: 공개 주소용 DNS A 레코드(D4)

@@ -13,6 +13,7 @@
   - `LiveSideChat` — 사이드 채팅: 본 대화를 넘겨받은 배경 에이전트.
   - `AppTools` — 명령줄 도구 설치(`~/.local/bin/apis`), 원격 데몬(SSH 터널).
   - 예시 데이터(`SampleData`, `Scenario`, `TicketChats`)는 `-sample`과 화면 대조용 실행 인자에서 쓴다.
+- `ApisPhone/` — iPhone·iPad 앱. 릴레이(Apis 릴레이, `relay/`)를 거쳐 Mac의 데몬에 붙는다. 타임라인 변환(`TimelineMapper`)과 대화 데이터(`ChatData`)는 Mac과 함께 쓴다.
 - `Packages/ApisKit/` — `ApisProtocol`(생성한 메시지 타입), `ApisConnection`, `ApisSync`(`AgentStore`).
 - `Tools/` — 프로토콜 생성기, 데몬 꾸리기, 배포 스크립트.
 

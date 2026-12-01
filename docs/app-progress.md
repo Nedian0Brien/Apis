@@ -16,12 +16,15 @@
   - 확인: `-livebench`가 종이, 전해질 줄, 전한 표시, 에이전트의 `bench_check`로 사람 글에 체크까지 통과.
 - **M5 일부**: 명령줄 도구(`apis`, 메뉴 「명령줄 도구 설치」 → `~/.local/bin/apis`, 앱의 데몬에 붙는 Paseo CLI), 원격 데몬(메뉴 「원격 데몬에 연결…」 → SSH 터널, `-ssh 호스트`), 첫 실행 때 Claude Code가 없으면 알림.
   - 확인: `apis ls -a`가 앱 데몬의 티켓을 보임. SSH 원격은 시험할 호스트가 없어 돌려 보지 않았다.
+- **M6 컴패니언**: Apis 릴레이(`relay/apis-relay.mjs`, Paseo 릴레이 프로토콜 v1·v2를 Node로 옮긴 것)를 오라클 서버에 systemd 서비스 `apis-relay`(127.0.0.1:7781)로 올림. Swift Noise NK(CryptoKit) 끝에서 끝 암호화 연결, Mac의 「iPhone·iPad 연결…」(릴레이 켜기, 페어링 QR), iPhone·iPad 앱 `ApisPhone`(페어링 QR·주소, 상태별 티켓, 대화, 허가·결정 답, 전달·끼워 넣기·멈춤, 새 티켓).
+  - 확인: SSH 터널로 오라클 릴레이를 거쳐 TS 클라이언트와 Swift 클라이언트가 모두 protected 모드로 붙음. 시뮬레이터(iPhone 18 Pro, iPad Pro)의 앱이 티켓을 받고, 보낸 말에 Mac의 에이전트가 답함. 허가 답하기는 iPhone에서 돌려 보지 않았다.
 - **M7 일부**: Developer ID 서명(hardened runtime), `NOTICE`(Apache-2.0 4조), 라이선스 동봉, 앱이 띄운 데몬의 프로세스 이름 「Apis Daemon」, 배포 스크립트(`apple/Tools/make-app.sh --install`).
 
 ## 남은 것
 
 - **공증**: notarytool 자격 증명(키체인 프로필)이 필요하다. `make-app.sh --notarize <프로필>`로 이어진다.
-- **M6 컴패니언**: 릴레이 서버와 iPhone·iPad 앱. 릴레이를 올릴 서버(오라클 서버)에 올려도 되는지 승인이 필요하다.
+- **M6 공개 주소**: 릴레이를 밖에서 쓰려면 DNS에 `apis-relay.projects.ai.kr` A 레코드(→ 140.245.74.246)가 필요하다(hosting.co.kr). 그 뒤 서버에서 `relay/setup-https.sh`를 돌리면 nginx와 Let's Encrypt가 붙는다. Mac 앱의 기본 릴레이 주소가 이것이다.
+- **M6 나머지**: 실제 iPhone에 설치(기기 연결과 서명), TestFlight 배포(App Store Connect), 앱이 꺼진 동안의 알림(푸시 서버).
 - **M5 나머지**: 앱·데몬 업데이트(업데이트를 내려받을 배포 주소가 필요하다), 홈 레포·스킬 설치 안내.
 - **M3 나머지**: 브라우저 탭, 오른쪽 탭에서 짚은 것을 요청에 붙이기(작업대에서 짚은 것만 전해진다).
 - 홈 레포 포인터로 레포를 찾는 새 티켓 흐름(계획의 M4 항목). 지금은 고른 프로젝트 폴더나 `@이름`으로 정한다.
