@@ -118,7 +118,7 @@ public final class AgentStore {
 
     private func updateTimelineSubscription() async {
         // 티켓과 곁의 에이전트(사이드 채팅)의 타임라인
-        let ids = agents.values.filter { $0.snapshot.internal != true }.map(\.id)
+        let ids = Array(Set(agents.values.filter { $0.snapshot.internal != true }.map(\.id)).union(watched))
         watched = Set(ids)
         do {
             _ = try await conn.request { id in
@@ -141,10 +141,11 @@ public final class AgentStore {
         case .agentUpdate(let u):
             switch u.payload {
             case .upsert(let up):
-                let isNew = agents[up.agent.id] == nil
                 agents[up.agent.id] = Agent(snapshot: up.agent, project: up.project ?? agents[up.agent.id]?.project)
                 permissions[up.agent.id] = up.agent.pendingPermissions.isEmpty ? nil : up.agent.pendingPermissions
-                if isNew, up.agent.internal != true {
+                // 아직 구독하지 않은 에이전트(이 앱이 만든 것 포함)면 타임라인 스트림을 받도록 구독을 넓힌다
+                if !watched.contains(up.agent.id), up.agent.internal != true {
+                    watched.insert(up.agent.id)
                     Task { await self.updateTimelineSubscription() }
                 }
                 if timelines[up.agent.id] != nil { scheduleRefetch(up.agent.id) }
@@ -288,7 +289,8 @@ public final class AgentStore {
                        modeId: String? = nil, thinking: String? = nil, title: String? = nil,
                        mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:],
                        attachments: [JSONValue]? = nil, background: Bool = false,
-                       featureValues: [String: JSONValue]? = nil) async throws -> String
+                       featureValues: [String: JSONValue]? = nil,
+                       worktree: (name: String, branch: String)? = nil) async throws -> String
     {
         var config: [String: JSONValue] = ["provider": .string(provider), "cwd": .string(cwd)]
         if let model { config["model"] = .string(model) }
@@ -306,6 +308,10 @@ public final class AgentStore {
             var m: [String: JSONValue] = ["type": "create_agent_request", "config": .object(body), "initialPrompt": .string(prompt),
                                           "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labelValue, "requestId": .string(id)]
             for (k, v) in extra { m[k] = v }
+            if let worktree {
+                m["worktreeName"] = .string(worktree.name)
+                m["worktree"] = ["mode": "branch-off", "newBranch": .string(worktree.branch)]
+            }
             return .object(m)
         }, timeout: 60)
         let created = try res["payload"]?["agent"].map { try $0.decode(AgentSnapshot.self) }
@@ -313,6 +319,9 @@ public final class AgentStore {
             agents[created.id] = agents[created.id] ?? Agent(snapshot: created, project: nil)
             watchTimeline(created.id)
             bump()
+            // 만든 에이전트의 스트림을 바로 받는다(일하는 동안 대화 줄이 차오르게)
+            watched.insert(created.id)
+            await updateTimelineSubscription()
             return created.id
         }
         return res["payload"]?["agentId"]?.stringValue ?? ""

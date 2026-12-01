@@ -271,3 +271,112 @@ enum SeekCheck {
         }
     }
 }
+
+/// 실사용 시나리오: 기능·테스트·커밋을 시키고, 이어서 고친 것을 변경 탭에서 커밋한다. `-daemon … -dogfood <폴더> -livecwd <git 폴더>`
+@MainActor
+enum DogfoodCheck {
+    static func run(_ m: ZoomModel) {
+        let d = UserDefaults.standard
+        guard let dir = d.string(forKey: "dogfood"), let live = m.live else { return }
+        let cwd = d.string(forKey: "livecwd") ?? "/tmp/apis-dogfood"
+        let start = Date()
+        var log: [String] = []
+        func note(_ s: String) {
+            let line = String(format: "%6.1f ", Date().timeIntervalSince(start)) + s
+            print(line); log.append(line)
+            try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
+        }
+        var n = 0
+        func shot(_ name: String) { n += 1; WindowShot.write(dir + String(format: "/%02d-", n) + name + ".png") }
+        func cpu() -> String {
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps")
+            p.arguments = ["-o", "%cpu=", "-p", String(ProcessInfo.processInfo.processIdentifier)]
+            let pipe = Pipe(); p.standardOutput = pipe; try? p.run(); p.waitUntilExit()
+            return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "?"
+        }
+        func git(_ args: [String]) -> String {
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/git"); p.currentDirectoryURL = URL(fileURLWithPath: cwd)
+            p.arguments = args
+            let pipe = Pipe(); p.standardOutput = pipe; p.standardError = pipe; try? p.run(); p.waitUntilExit()
+            return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        }
+        /// 그 티켓이 쉴 때까지 기다리며, 허가가 오면 허락하고, 20초마다 찍는다
+        func work(_ id: String, label: String, limit: Double) async {
+            let end = Date().addingTimeInterval(limit)
+            var lastShot = Date()
+            var perms = 0
+            try? await Task.sleep(for: .seconds(3))
+            while Date() < end {
+                let st = live.store.agents[id]?.snapshot.status
+                if let ask = m.dock.asking, ask.kind == "perm" {
+                    perms += 1
+                    note("허가 \(perms): \(ask.code)")
+                    try? await Task.sleep(for: .seconds(1))
+                    m.answerAsk("허락")
+                    try? await Task.sleep(for: .seconds(2))
+                    continue
+                }
+                if st == "idle" && (live.store.permissions[id] ?? []).isEmpty { break }
+                if Date().timeIntervalSince(lastShot) > 20 { lastShot = Date(); note("일하는 중 · 앱 CPU \(cpu())%"); shot(label + "-working") }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            note("\(label) 끝: 상태 \(live.store.agents[id]?.snapshot.status ?? "?"), 허가 \(perms)회")
+        }
+
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            let end0 = Date().addingTimeInterval(15)
+            while Date() < end0 { if case .connected = live.store.connection { break }; try? await Task.sleep(for: .milliseconds(200)) }
+            m.settings["model"] = "Sonnet 5.5"; m.settings["perm"] = "고칠 때 묻지 않음"; m.settings["effort"] = "보통"
+            live.addProject(cwd)
+            m.snap(to: 0)
+            try? await Task.sleep(for: .seconds(1))
+            let before = Set(live.store.tickets.map(\.id))
+            m.boardDock.text = """
+            Add an optional `dueDate` (ISO date string) parameter to `add()` in src/todo.js, and a new `overdue(list, today)` function that returns pending items whose dueDate is before `today`. \
+            Add tests for both in test/todo.test.js, run `npm test`, and when all tests pass, commit with the message "feat: due dates". Keep the change small.
+            """
+            m.boardGive()
+            let endc = Date().addingTimeInterval(30)
+            while Date() < endc, !live.store.tickets.contains(where: { !before.contains($0.id) }) { try? await Task.sleep(for: .milliseconds(300)) }
+            guard let id = live.store.tickets.first(where: { !before.contains($0.id) })?.id else { note("FAIL 티켓 없음"); exit(0) }
+            m.select(ticket: id)
+            m.snap(to: 1)
+            m.rightShown = true; m.rightTab = "bench"
+            note("티켓 \(id.prefix(8)) 만듦")
+            await work(id, label: "1차", limit: 480)
+            let t1 = m.ticket.turns.last
+            note("턴 \(m.ticket.turns.count), 도구 \(t1?.tools.count ?? 0)개(\(t1?.kinds.map(\.rawValue).joined(separator: ",") ?? "")), 실패 도구 \(t1?.tools.filter { !$0.ok }.count ?? 0), 걸린 시간 \(t1?.time ?? "-"), 토큰 \(t1?.tokens ?? "-")")
+            note("git log: " + git(["log", "--oneline", "-3"]).replacingOccurrences(of: "\n", with: " | "))
+            note("npm test: " + (git(["status", "--short"]).isEmpty ? "작업 트리 깨끗" : "작업 트리: " + git(["status", "--short"]).replacingOccurrences(of: "\n", with: " ")))
+            if let msg = m.liveMessage { note("화면 오류: \(msg)") }
+            try? await Task.sleep(for: .seconds(1.5))
+            shot("1-done-chat")
+            m.snap(to: 3)
+            try? await Task.sleep(for: .seconds(1.2))
+            shot("1-done-full")
+            m.snap(to: 1)
+            try? await Task.sleep(for: .seconds(1.2))
+            shot("1-done-bench")
+
+            // 2차: README를 고치게 하고, 변경 탭의 커밋 단추로 커밋한다
+            m.dock.text = "README.md에 사용법 예시 두 줄(add와 overdue)을 더해 줘. 커밋은 하지 않는다."
+            m.give()
+            await work(id, label: "2차", limit: 240)
+            m.rightTab = "changes"
+            try? await Task.sleep(for: .seconds(2.5))
+            note("변경 탭 파일: \(live.panes.files.map { "\($0.path) +\($0.added) −\($0.removed)" })")
+            shot("2-changes")
+            live.panes.message = "docs: 사용법 예시"
+            await live.panes.commit()
+            note("변경 탭 커밋: \(live.panes.note ?? "-") · git log: " + git(["log", "--oneline", "-1"]))
+            try? await Task.sleep(for: .seconds(1.5))
+            shot("2-committed")
+            m.snap(to: 0)
+            try? await Task.sleep(for: .seconds(1.5))
+            shot("3-board")
+            note("끝 · 앱 CPU(쉬는 동안) \(cpu())%")
+            exit(0)
+        }
+    }
+}

@@ -45,14 +45,13 @@ enum TextMeasure {
     /// 그 너비에서 글이 차지하는 줄 수. 접고 펼치는 동안 프레임마다 묻기 때문에 한 번 잰 값을 적어 둔다.
     static func lines(_ text: String, size: Double, width: Double, mono: Bool = false) -> Int {
         if text.isEmpty { return 1 }
-        // 마크다운은 기호를 걷은 글로 잰다(그리는 글과 같게)
-        let text = mono ? text : ChatMarkdown.plain(text)
         let key = "\(size)|\(width)|\(mono)|\(text)"
         if let known = lineCounts[key] { return known }
         // 줄을 실제로 나눠 센다. 높이를 줄 높이로 나누면 한글이 섞인 줄의 높이가 달라 여러 줄에서 어긋난다.
-        let setter = CTFramesetterCreateWithAttributedString(
-            NSAttributedString(string: text, attributes: attributes(size, mono: mono, weight: .regular))
-        )
+        // 마크다운은 그리는 글과 같은 모양(기호를 걷고, 코드는 고정폭)으로 잰다.
+        let base = attributes(size, mono: mono, weight: .regular)
+        let string = !mono && ChatMarkdown.hasMarkup(text) ? ChatMarkdown.measured(text, size: size, attributes: base) : NSAttributedString(string: text, attributes: base)
+        let setter = CTFramesetterCreateWithAttributedString(string)
         let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 100_000), transform: nil)
         let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), path, nil)
         let count = max(1, CFArrayGetCount(CTFrameGetLines(frame)))

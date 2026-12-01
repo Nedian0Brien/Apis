@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -40,6 +41,20 @@ enum ChatMarkdown {
             out.append(part)
         }
         cache[text] = out
+        return out
+    }
+
+    /// 줄 수를 잴 때 쓰는 글: 그리는 글과 같은 글꼴(코드는 고정폭, 굵게는 굵은 글꼴)
+    static func measured(_ text: String, size: Double, attributes base: [NSAttributedString.Key: Any]) -> NSAttributedString {
+        let a = attributed(text)
+        let out = NSMutableAttributedString()
+        for run in a.runs {
+            var attrs = base
+            let intent = run.inlinePresentationIntent ?? []
+            if intent.contains(.code) { attrs[.font] = NSFont.monospacedSystemFont(ofSize: size, weight: .regular) }
+            else if intent.contains(.stronglyEmphasized) { attrs[.font] = NSFont.systemFont(ofSize: size, weight: .semibold) }
+            out.append(NSAttributedString(string: String(a[run.range].characters), attributes: attrs))
+        }
         return out
     }
 
