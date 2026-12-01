@@ -74,3 +74,11 @@
 - 홈 레포 포인터 흐름: -seekcheck로 「레포 찾는 중」 → Apis 줄 확인
 - 커진 마크의 빠른 모드·명령 목록(238개) 연결
 - iPhone에서 허가 허락 확인(데몬 기록의 agent_permission_response, 파일 생성)
+
+## 2026-12-02
+
+### 03:10 · D4 결정 · DNS 레코드 추가(사용자)
+
+- setup-https.sh로 nginx 사이트·Let's Encrypt 인증서(만료 2027-03-01, certbot 타이머) 적용
+- 발견: 서버에서 자기 공인 주소로의 curl이 돌아오지 않아(헤어핀) 스크립트가 멈춤 → 확인을 --resolve 127.0.0.1로 바꿈
+- 공개 wss로 Swift 클라이언트·iPhone 시뮬레이터 연결과 대화 확인

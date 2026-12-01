@@ -35,4 +35,5 @@ sudo ln -sf "$SITE" /etc/nginx/sites-enabled/$DOMAIN
 sudo nginx -t
 sudo systemctl reload nginx
 sudo certbot --nginx -d "$DOMAIN" --non-interactive --redirect
-curl -fsS "https://$DOMAIN/health" && echo " ← https ok"
+# 서버는 자기 공인 주소로 돌아오지 못하므로(헤어핀) 이 서버의 nginx에 직접 묻는다
+curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/health" && echo " ← https ok"

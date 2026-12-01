@@ -8,10 +8,9 @@
 - [x] T4 M3 오른쪽 칸: 변경·파일·터미널·사이드 채팅·브라우저·탭에서 짚기
 - [x] T5 M4 작업대: 종이, 사람의 표시 저장·전달, 작업대 도구(MCP)
 - [~] T6 M5: CLI·SSH 원격·첫 실행 확인 완료, 업데이트 남음
-- [x] T7 M6 컴패니언: 오라클 릴레이, Noise NK, 페어링, iPhone·iPad 앱 (공개 DNS 남음)
+- [x] T7 M6 컴패니언: 오라클 릴레이, Noise NK, 페어링, iPhone·iPad 앱 (공개 주소 wss 완료)
 - [~] T8 M7: 서명·NOTICE·데몬 이름 완료, 공증 남음
 
 ## 열린 결정
 
 - D2 공증 자격 증명(notarytool keychain profile) — 권장: 프로필 등록
-- D4 DNS A 레코드 apis-relay.projects.ai.kr → 140.245.74.246 — 권장: 추가

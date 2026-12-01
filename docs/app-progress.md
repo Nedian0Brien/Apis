@@ -26,7 +26,7 @@
 ## 남은 것
 
 - **공증**: notarytool 자격 증명(키체인 프로필)이 필요하다. `make-app.sh --notarize <프로필>`로 이어진다.
-- **M6 공개 주소**: 릴레이를 밖에서 쓰려면 DNS에 `apis-relay.projects.ai.kr` A 레코드(→ 140.245.74.246)가 필요하다(hosting.co.kr). 그 뒤 서버에서 `relay/setup-https.sh`를 돌리면 nginx와 Let's Encrypt가 붙는다. Mac 앱의 기본 릴레이 주소가 이것이다.
+- **M6 공개 주소**: 완료. `wss://apis-relay.projects.ai.kr`(nginx → 127.0.0.1:7781, Let's Encrypt, 2027-03-01까지·자동 갱신). 개발 데몬과 iPhone 시뮬레이터가 이 주소로 만나 대화를 주고받는 것을 확인했다. Mac 앱은 「iPhone·iPad 연결…」에서 릴레이를 켤 때 이 주소를 쓴다.
 - **M6 나머지**: 실제 iPhone에 설치(기기 연결과 서명), TestFlight 배포(App Store Connect), 앱이 꺼진 동안의 알림(푸시 서버).
 - **M5 나머지**: 앱·데몬 업데이트(업데이트를 내려받을 배포 주소가 필요하다), 홈 레포·스킬 설치 안내.
 
