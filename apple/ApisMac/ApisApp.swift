@@ -418,6 +418,9 @@ struct ApisApp: App {
                 Button("새 티켓") { model.newTicket() }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(!model.isLive)
+                Button("찾기…") { model.finderOpen ? (model.finderOpen = false) : model.openFinder() }
+                    .keyboardShortcut("k", modifiers: .command)
+                    .disabled(!model.isLive)
                 Button("프로젝트 추가…") { model.addProject() }
                     .keyboardShortcut("o", modifiers: .command)
                     .disabled(!model.isLive)

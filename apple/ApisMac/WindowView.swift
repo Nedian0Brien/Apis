@@ -201,7 +201,7 @@ struct Sidebar: View {
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: model.isLive ? { model.newTicket() } : nil)
                 SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5, action: { model.snap(to: 0) })
-                SideButton(icon: "find", text: "찾기", key: "⌘K")
+                SideButton(icon: "find", text: "찾기", key: "⌘K", action: model.isLive ? { model.openFinder() } : nil)
                 SideButton(icon: "clock", text: "예약 작업")
             }
             // 프로젝트별·상태별
@@ -247,7 +247,7 @@ struct Sidebar: View {
                                 Text("\(mine.count)").foregroundStyle(Tok.muted)
                             }
                             .font(.system(size: 12, weight: .medium)).frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
-                            ForEach(mine) { t in TicketLine(ticket: t, tail: t.project, on: t.name == model.currentName) { model.open(ticketNamed: t.name) } }
+                            ForEach(mine) { t in TicketLine(ticket: t, tail: t.project, on: t.name == model.currentName) { model.open(ticketNamed: t.name) }.contextMenu { TicketMenu(model: model, name: t.name) } }
                         }
                     }
                 } else {
@@ -257,6 +257,7 @@ struct Sidebar: View {
                             .frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
                         ForEach(tickets.filter { $0.project == project }) { t in
                             TicketLine(ticket: t, tail: [.ask: "답을 기다림", .run: "일하는 중", .new: "안 본 결과"][t.state] ?? t.when, on: t.name == model.currentName) { model.open(ticketNamed: t.name) }
+                                .contextMenu { TicketMenu(model: model, name: t.name) }
                         }
                     }
                 }
@@ -642,6 +643,18 @@ struct MiniHex: View {
             p.closeSubpath()
             ctx.fill(p, with: .style(Tok.node))
             ctx.stroke(p, with: .style(Tok.nodeLine), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+        }
+    }
+}
+
+/// 사이드바 티켓의 메뉴
+struct TicketMenu: View {
+    let model: ZoomModel
+    let name: String
+    var body: some View {
+        if model.isLive {
+            Button("이름 바꾸기…") { model.renameTicket(named: name) }
+            Button("보관") { model.archiveTicket(named: name) }
         }
     }
 }

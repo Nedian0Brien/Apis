@@ -29,6 +29,12 @@ struct ZoomScreen: View {
                         y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2))
                 }
 
+                if model.finderOpen, let live = model.live {
+                    TicketFinder(model: model, live: live)
+                        .frame(width: size.width).offset(y: 64)
+                        .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                }
+
                 // 데몬이 돌려준 오류: 제목 줄 아래 가운데에 잠시 선다
                 if let message = model.liveMessage {
                     Text(message)
@@ -65,6 +71,10 @@ struct ZoomScreen: View {
                 case .active(let point): model.hover(at: point, in: size); model.stir()
                 case .ended: model.hover(at: nil, in: size)
                 }
+            }
+            // 그림을 끌어다 놓으면 받침에 붙는다
+            .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
+                model.isLive && LiveImages.drop(providers, model: model)
             }
         }
         .ignoresSafeArea()

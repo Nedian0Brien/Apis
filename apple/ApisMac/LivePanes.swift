@@ -40,6 +40,7 @@ final class PaneData {
         guard cwd != self.cwd else { return }
         self.cwd = cwd
         files = []; selected = nil; dirs = [:]; open = [""]; filePath = nil; fileText = nil
+        note = nil; message = ""
     }
 
     // MARK: 변경

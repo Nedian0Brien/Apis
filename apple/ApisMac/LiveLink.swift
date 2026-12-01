@@ -141,7 +141,8 @@ final class LiveLink {
         for k in seeking {
             rows.insert(TicketRow(name: k.name, state: .run, project: "", when: "방금", line: "홈 레포의 포인터 확인"), at: 0)
         }
-        LiveNotify.update(rows, ids: Dictionary(tickets.map { ($0.title, $0.id) }, uniquingKeysWith: { a, _ in a }))
+        LiveNotify.update(rows, ids: Dictionary(tickets.map { ($0.title, $0.id) }, uniquingKeysWith: { a, _ in a }), model: model)
+        LiveImages.install(model)
         markNew(tickets, model: model)
         model.tickets = tickets
         if rows.map(\.name) != model.boardTickets.map(\.name) || rows.map(\.state) != model.boardTickets.map(\.state)
@@ -323,9 +324,9 @@ final class LiveLink {
     // MARK: 시키기
 
     /// 보낸다. 가지 않으면 쓴 글(restore)을 받침에 되돌려 놓는다.
-    func send(_ text: String, to agentId: String, steer: Bool = false, restore: String? = nil) {
+    func send(_ text: String, to agentId: String, steer: Bool = false, restore: String? = nil, images: [AgentStore.Image] = []) {
         Task {
-            do { try await store.send(agentId, text: text, steer: steer) }
+            do { try await store.send(agentId, text: text, steer: steer, images: images) }
             catch {
                 model?.liveError("보내지 못했다: " + error.localizedDescription)
                 if let restore, let model, model.ticketID == agentId {
@@ -347,6 +348,11 @@ final class LiveLink {
 
     // MARK: 커진 마크에서 고른 값
 
+    /// 고른 모델 이름 → 데몬의 모델 id(데몬 목록을 먼저 본다)
+    func modelId(_ label: String) -> String? {
+        store.models["claude"]?.first { $0.label == label }?.id ?? Self.modelId(label)
+    }
+
     static func modelId(_ label: String) -> String? {
         let parts = label.split(separator: " ")
         guard parts.count == 2, ["Fable", "Opus", "Sonnet", "Haiku"].contains(String(parts[0])) else { return nil }
@@ -360,7 +366,7 @@ final class LiveLink {
         Task {
             do {
                 switch key {
-                case "model": if let id = Self.modelId(value) { try await store.setModel(agentId, model: id) }
+                case "model": if let id = self.modelId(value) { try await store.setModel(agentId, model: id) }
                 case "effort": if let id = Self.effortIds[value] { try await store.setThinking(agentId, option: id) }
                 case "perm": if let id = Self.modeIds[value] { try await store.setMode(agentId, mode: id) }
                 case "speed":
@@ -384,6 +390,8 @@ final class LiveLink {
     /// 판 아래의 마크에게 시킨 새 일: 고른 프로젝트 폴더에서 새 에이전트를 만든다.
     /// 글 앞에 `@이름`을 붙이면 그 이름의 프로젝트(아는 에이전트들의 폴더)에서 만든다.
     func create(_ text: String) {
+        let images = model?.boardImages.map(\.image) ?? []
+        model?.boardImages = []
         var prompt = text
         var cwd = targetProject ?? NSHomeDirectory()
         if prompt.hasPrefix("@"), let space = prompt.firstIndex(of: " ") {
@@ -395,13 +403,13 @@ final class LiveLink {
         }
         // 폴더를 정하지 않았으면 홈 레포의 포인터로 레포를 찾는다(시안의 「레포 찾는 중」)
         if !prompt.hasPrefix("@"), !text.hasPrefix("@"), !targetChosen, let home = Self.homeRepo {
-            seek(prompt, home: home)
+            seek(prompt, home: home, images: images)
             return
         }
-        launch(prompt, cwd: cwd)
+        launch(prompt, cwd: cwd, images: images)
     }
 
-    private func seek(_ prompt: String, home: String) {
+    private func seek(_ prompt: String, home: String, images: [AgentStore.Image]) {
         var name = ZoomModel.titleOf(prompt)
         while store.tickets.contains(where: { TimelineMapper.title(of: $0, timeline: nil) == name }) || seeking.contains(where: { $0.name == name }) { name += " " }
         let k = Seeking(name: name, prompt: prompt)
@@ -410,7 +418,7 @@ final class LiveLink {
         Task {
             let found = await findRepo(prompt, home: home)
             seeking.removeAll { $0.id == k.id }
-            launch(prompt, cwd: found ?? home)
+            launch(prompt, cwd: found ?? home, images: images)
             if found == nil { model?.liveError("홈 레포의 포인터로 레포를 찾지 못해 홈 레포에서 시작했다") }
         }
     }
@@ -442,29 +450,50 @@ final class LiveLink {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue ? path : nil
     }
 
-    private func launch(_ prompt: String, cwd: String) {
+    private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = []) {
         let settings = model?.settings ?? [:]
         let provider = ["Codex": "codex", "OpenCode": "opencode"][settings["provider"] ?? ""] ?? "claude"
         Task {
             do {
                 let claude = provider == "claude"
                 let key = UUID().uuidString.lowercased()
+                let branch = worktreeBranch(for: cwd, prompt: prompt, key: key)
                 let id = try await store.create(
                     cwd: cwd, prompt: prompt, provider: provider,
-                    model: claude ? settings["model"].flatMap(Self.modelId) : nil,
+                    model: claude ? settings["model"].flatMap { self.modelId($0) } : nil,
                     modeId: claude ? settings["perm"].flatMap { Self.modeIds[$0] } : nil,
                     thinking: claude ? settings["effort"].flatMap { Self.effortIds[$0] } : nil,
                     title: nil,
                     mcpServers: Self.benchServer(key: key),
                     labels: ["apisBench": key],
-                    featureValues: claude && settings["speed"] == "빠름" ? ["fast_mode": true] : nil
+                    featureValues: claude && settings["speed"] == "빠름" ? ["fast_mode": true] : nil,
+                    images: images,
+                    worktreeBranch: branch
                 )
                 targetProject = cwd
+                // 함께 보낸 그림은 첫 요청 아래 줄로 남긴다
+                if !id.isEmpty, !images.isEmpty {
+                    model?.sentPicks[id, default: [:]][0] = images.indices.map { CtxLine(icon: "image", text: "그림 \($0 + 1)", addr: "") }
+                }
                 if !id.isEmpty { model?.liveCreated(id) }
             } catch {
                 model?.liveError(error.localizedDescription)
             }
         }
+    }
+
+    /// 같은 레포에서 다른 티켓이 일하는 중이면(또는 설정 ticketWorktreeAlways) 새 티켓은 자기 워크트리에서 일한다.
+    /// 브랜치는 apis/<할 일의 앞 낱말>-<짧은 열쇠>. 혼자 일하는 티켓은 그 체크아웃에서 바로 일한다.
+    func worktreeBranch(for cwd: String, prompt: String, key: String) -> String? {
+        guard FileManager.default.fileExists(atPath: cwd + "/.git") else { return nil }
+        let busy = store.tickets.contains { t in
+            let st = t.snapshot.status
+            guard st == "running" || st == "initializing" || !(store.permissions[t.id] ?? []).isEmpty else { return false }
+            return t.snapshot.cwd == cwd || t.project?.checkout["mainRepoRoot"]?.stringValue == cwd
+        }
+        guard busy || UserDefaults.standard.bool(forKey: "ticketWorktreeAlways") else { return nil }
+        let words = prompt.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.prefix(4).joined(separator: "-")
+        return "apis/" + (words.isEmpty ? "ticket" : String(words.prefix(32))) + "-" + key.prefix(4)
     }
 
     /// 사람이 고른 프로젝트 폴더(앱 설정에 남는다)
@@ -505,6 +534,18 @@ final class LiveLink {
         askingRequest = nil
         collected = [:]
         sync()
+    }
+
+    private var loadingOlder: Set<String> = []
+
+    /// 긴 티켓의 앞부분(400줄씩)
+    func loadOlder(_ agentId: String) {
+        guard store.hasOlder[agentId] == true, !loadingOlder.contains(agentId) else { return }
+        loadingOlder.insert(agentId)
+        Task {
+            await store.loadOlder(agentId)
+            loadingOlder.remove(agentId)
+        }
     }
 
     func finish(_ agentId: String) {

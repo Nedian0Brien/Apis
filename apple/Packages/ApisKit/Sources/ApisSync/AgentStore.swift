@@ -23,6 +23,28 @@ public final class AgentStore {
     public private(set) var revision = 0
     public private(set) var lastError: String?
     public private(set) var serverInfo: ServerInfoStatusPayload?
+    /// 공급자마다 고를 수 있는 모델(데몬의 공급자 목록에서)
+    public private(set) var models: [String: [ProviderModel]] = [:]
+    /// 타임라인 앞부분이 더 있는지(끝부분만 받은 에이전트)
+    public private(set) var hasOlder: [String: Bool] = [:]
+    @ObservationIgnored private var limits: [String: Int] = [:]
+
+    public struct ProviderModel: Sendable, Equatable {
+        public let id: String
+        public let label: String
+        public let isDefault: Bool
+    }
+
+    /// 다른 도구에서 하던 세션(가져올 수 있는 것)
+    public struct ImportableSession: Sendable, Identifiable, Equatable {
+        public let provider: String
+        public let providerLabel: String
+        public let handle: String
+        public let cwd: String
+        public let title: String
+        public let lastActivityAt: String
+        public var id: String { provider + ":" + handle }
+    }
 
     @ObservationIgnored public let conn: DaemonConnection
     @ObservationIgnored private var refetch: [String: Task<Void, Never>] = [:]
@@ -82,6 +104,28 @@ public final class AgentStore {
             note(error)
         }
         await loadAgents()
+        Task { await self.loadProviders() }
+    }
+
+    /// 공급자와 모델 목록. 아직 불러오는 공급자가 있으면 잠시 뒤 다시 묻는다.
+    public func loadProviders() async {
+        for _ in 0..<6 {
+            guard let r = try? await conn.request({ id in ["type": "get_providers_snapshot_request", "requestId": .string(id)] }) else { return }
+            var out: [String: [ProviderModel]] = [:]
+            var loading = false
+            for e in r["payload"]?["entries"]?.arrayValue ?? [] {
+                guard let p = e["provider"]?.stringValue, e["enabled"]?.boolValue != false else { continue }
+                if e["status"]?.stringValue == "loading" { loading = true }
+                let list = (e["models"]?.arrayValue ?? []).compactMap { m -> ProviderModel? in
+                    guard let id = m["id"]?.stringValue, m["isSelectable"]?.boolValue != false else { return nil }
+                    return ProviderModel(id: id, label: m["label"]?.stringValue ?? id, isDefault: m["isDefault"]?.boolValue ?? false)
+                }
+                if !list.isEmpty { out[p] = list }
+            }
+            if !out.isEmpty { models = out; bump() }
+            if !loading { return }
+            try? await Task.sleep(for: .seconds(3))
+        }
     }
 
     public func loadAgents() async {
@@ -214,14 +258,16 @@ public final class AgentStore {
     }
 
     private func fetchTimeline(_ agentId: String) async {
+        let limit = limits[agentId] ?? 400
         do {
             let res = try await conn.request({ id in
                 FetchAgentTimelineRequestMessage(
                     wholeTurns: true, agentId: agentId, requestId: id,
-                    direction: "tail", limit: 400, projection: "projected"
+                    direction: "tail", limit: limit, projection: "projected"
                 )
             }, as: FetchAgentTimelineResponseMessage.self)
             timelines[agentId] = res.payload.entries
+            hasOlder[agentId] = res.payload.hasOlder
             if let a = res.payload.agent { agents[agentId]?.snapshot = a }
             bump()
         } catch {
@@ -229,15 +275,23 @@ public final class AgentStore {
         }
     }
 
+    /// 타임라인의 앞부분을 400줄 더 받는다.
+    public func loadOlder(_ agentId: String) async {
+        guard hasOlder[agentId] == true else { return }
+        limits[agentId] = (limits[agentId] ?? 400) + 400
+        await fetchTimeline(agentId)
+    }
+
     // MARK: 시키기
 
     /// 받침에서 전달. `steer`면 일하는 중인 턴에 지금 끼워 넣는다.
-    public func send(_ agentId: String, text: String, steer: Bool = false) async throws {
+    public func send(_ agentId: String, text: String, steer: Bool = false, images: [Image] = []) async throws {
         let behavior: String? = steer ? "steer" : nil
         _ = try await conn.request { id in
             (try? JSONValue.from(SendAgentMessageRequest(
                 requestId: id, agentId: agentId, text: text,
-                messageId: UUID().uuidString.lowercased(), activeTurnBehavior: behavior
+                messageId: UUID().uuidString.lowercased(), activeTurnBehavior: behavior,
+                images: images.isEmpty ? nil : images.map { CreateAgentRequestMessageImage(data: $0.data, mimeType: $0.mimeType) }
             ))) ?? .null
         }
         watchTimeline(agentId)
@@ -289,7 +343,8 @@ public final class AgentStore {
                        modeId: String? = nil, thinking: String? = nil, title: String? = nil,
                        mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:],
                        attachments: [JSONValue]? = nil, background: Bool = false,
-                       featureValues: [String: JSONValue]? = nil) async throws -> String
+                       featureValues: [String: JSONValue]? = nil, images: [Image] = [],
+                       worktreeBranch: String? = nil) async throws -> String
     {
         var config: [String: JSONValue] = ["provider": .string(provider), "cwd": .string(cwd)]
         if let model { config["model"] = .string(model) }
@@ -300,13 +355,18 @@ public final class AgentStore {
         if let featureValues { config["featureValues"] = .object(featureValues) }
         var allLabels = labels
         if allLabels["apis"] == nil { allLabels["apis"] = "ticket" }
-        let extra: [String: JSONValue] = (attachments.map { ["attachments": .array($0)] } ?? [:]).merging(background ? ["background": true] : [:]) { a, _ in a }
+        var extra: [String: JSONValue] = (attachments.map { ["attachments": .array($0)] } ?? [:]).merging(background ? ["background": true] : [:]) { a, _ in a }
+        if !images.isEmpty { extra["images"] = .array(images.map { ["data": .string($0.data), "mimeType": .string($0.mimeType)] }) }
         let body = config
+        let more = extra
         let labelValue = JSONValue.object(allLabels.mapValues { .string($0) })
+        if let branch = worktreeBranch {
+            return try await createInWorktree(repo: cwd, branch: branch, config: body, prompt: prompt, labels: labelValue, extra: more)
+        }
         let res = try await conn.request({ id in
             var m: [String: JSONValue] = ["type": "create_agent_request", "config": .object(body), "initialPrompt": .string(prompt),
                                           "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labelValue, "requestId": .string(id)]
-            for (k, v) in extra { m[k] = v }
+            for (k, v) in more { m[k] = v }
             return .object(m)
         }, timeout: 60)
         let created = try res["payload"]?["agent"].map { try $0.decode(AgentSnapshot.self) }
@@ -320,6 +380,83 @@ public final class AgentStore {
             return created.id
         }
         return res["payload"]?["agentId"]?.stringValue ?? ""
+    }
+
+    /// 새 워크트리(그 레포에서 갈라진 브랜치)를 만들고 그 안에서 일할 에이전트를 만든다.
+    private func createInWorktree(repo: String, branch: String, config: [String: JSONValue], prompt: String,
+                                  labels: JSONValue, extra: [String: JSONValue]) async throws -> String
+    {
+        var agent: [String: JSONValue] = ["config": .object(config), "initialPrompt": .string(prompt),
+                                          "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labels]
+        for (k, v) in extra where k != "background" { agent[k] = v }
+        let agentValue = JSONValue.object(agent)
+        let res = try await conn.request({ id in
+            ["type": "workspace.create.request", "requestId": .string(id), "idempotencyKey": .string(id),
+             "source": ["kind": "worktree", "cwd": .string(repo), "action": "branch-off", "branchName": .string(branch)],
+             "agent": agentValue]
+        }, timeout: 180)
+        let p = res["payload"]
+        if let err = p?["error"]?.stringValue, p?["agent"] == nil || p?["agent"] == .null {
+            throw DaemonConnection.Failure.rpc(type: "workspace.create.request", message: err, code: p?["errorCode"]?.stringValue)
+        }
+        guard let created = try p?["agent"].flatMap({ $0 == .null ? nil : try $0.decode(AgentSnapshot.self) }) else {
+            throw DaemonConnection.Failure.rpc(type: "workspace.create.request", message: "에이전트를 만들지 못했다", code: nil)
+        }
+        agents[created.id] = agents[created.id] ?? Agent(snapshot: created, project: nil)
+        watchTimeline(created.id)
+        watched.insert(created.id)
+        bump()
+        await updateTimelineSubscription()
+        return created.id
+    }
+
+    /// 보낼 그림(base64, image/png·jpeg·gif·webp)
+    public struct Image: Sendable, Equatable {
+        public let data: String
+        public let mimeType: String
+        public init(data: String, mimeType: String) { self.data = data; self.mimeType = mimeType }
+    }
+
+    // MARK: 티켓 관리
+
+    public func rename(_ agentId: String, to name: String) async throws {
+        let r = try await conn.request { id in ["type": "update_agent_request", "agentId": .string(agentId), "name": .string(name), "requestId": .string(id)] }
+        if let err = r["payload"]?["error"]?.stringValue { throw DaemonConnection.Failure.rpc(type: "update_agent_request", message: err, code: nil) }
+    }
+
+    /// 보관한 티켓을 되살린다.
+    public func unarchive(_ agentId: String) async throws {
+        _ = try await conn.request({ id in ["type": "refresh_agent_request", "agentId": .string(agentId), "requestId": .string(id)] }, timeout: 60)
+        await loadAgents()
+    }
+
+    /// 이 Mac의 다른 도구(Claude Code 등)에서 최근에 하던 세션
+    public func recentSessions(cwd: String? = nil, query: String? = nil) async throws -> [ImportableSession] {
+        let r = try await conn.request({ id in
+            var m: [String: JSONValue] = ["type": "fetch_recent_provider_sessions_request", "requestId": .string(id), "limit": 60]
+            if let cwd { m["cwd"] = .string(cwd) }
+            if let query, !query.isEmpty { m["query"] = .string(query) }
+            return .object(m)
+        }, timeout: 60)
+        return (r["payload"]?["entries"]?.arrayValue ?? []).compactMap { e in
+            guard let p = e["providerId"]?.stringValue, let h = e["providerHandleId"]?.stringValue else { return nil }
+            let title = e["title"]?.stringValue ?? e["firstPromptPreview"]?.stringValue ?? e["lastPromptPreview"]?.stringValue ?? "제목 없음"
+            return ImportableSession(provider: p, providerLabel: e["providerLabel"]?.stringValue ?? p, handle: h,
+                                     cwd: e["cwd"]?.stringValue ?? "", title: title, lastActivityAt: e["lastActivityAt"]?.stringValue ?? "")
+        }
+    }
+
+    /// 그 세션을 티켓으로 가져온다.
+    public func importSession(_ s: ImportableSession) async throws -> String {
+        let r = try await conn.request({ id in
+            ["type": "import_agent_request", "requestId": .string(id), "providerId": .string(s.provider),
+             "providerHandleId": .string(s.handle), "cwd": .string(s.cwd), "labels": ["apis": "ticket"]]
+        }, timeout: 120)
+        if r["payload"]?["status"]?.stringValue == "agent_create_failed" {
+            throw DaemonConnection.Failure.rpc(type: "import_agent_request", message: r["payload"]?["error"]?.stringValue ?? "가져오지 못했다", code: nil)
+        }
+        await loadAgents()
+        return r["payload"]?["agentId"]?.stringValue ?? ""
     }
 
     /// 그 에이전트의 대화를 다른 에이전트에 넘길 첨부로 받는다(사이드 채팅).

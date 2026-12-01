@@ -316,7 +316,12 @@ enum DogfoodCheck {
                     try? await Task.sleep(for: .seconds(2))
                     continue
                 }
-                if st == "idle" && (live.store.permissions[id] ?? []).isEmpty { break }
+                if st == "idle" && (live.store.permissions[id] ?? []).isEmpty {
+                    // 허가를 막 답한 뒤에는 잠깐 쉬는 것으로 보일 수 있다: 한 번 더 본다
+                    try? await Task.sleep(for: .seconds(2))
+                    if live.store.agents[id]?.snapshot.status == "idle", (live.store.permissions[id] ?? []).isEmpty { break }
+                    continue
+                }
                 if Date().timeIntervalSince(lastShot) > 20 { lastShot = Date(); note("일하는 중 · 앱 CPU \(cpu())%"); shot(label + "-working") }
                 try? await Task.sleep(for: .milliseconds(500))
             }
@@ -375,6 +380,47 @@ enum DogfoodCheck {
             m.snap(to: 0)
             try? await Task.sleep(for: .seconds(1.5))
             shot("3-board")
+
+            // 3차: 같은 레포에서 한 티켓이 일하는 동안 새 티켓을 시키면 그 티켓은 워크트리에서 일한다
+            let before2 = Set(live.store.tickets.map(\.id))
+            m.boardDock.text = "Run `sleep 20` in the terminal, then reply: slept."
+            m.boardGive()
+            var busyId: String?
+            for _ in 0..<60 { busyId = live.store.tickets.first { !before2.contains($0.id) }?.id; if busyId != nil { break }; try? await Task.sleep(for: .milliseconds(300)) }
+            try? await Task.sleep(for: .seconds(3))
+            // 그림 한 장을 판 아래 받침에 붙여 함께 보낸다
+            let img = NSImage(size: NSSize(width: 120, height: 80), flipped: false) { r in NSColor.systemTeal.setFill(); r.fill(); return true }
+            m.attachImage(img, name: "teal.png")
+            m.boardDock.text = "Add one line 'Concurrent edit.' to the end of README.md and commit it with message 'docs: concurrent'. Also tell me the main color of the attached image in one word."
+            try? await Task.sleep(for: .seconds(0.8))
+            shot("4-board-image")
+            let before3 = Set(live.store.tickets.map(\.id))
+            m.boardGive()
+            var wtId: String?
+            for _ in 0..<100 { wtId = live.store.tickets.first { !before3.contains($0.id) }?.id; if wtId != nil { break }; try? await Task.sleep(for: .milliseconds(300)) }
+            if let wtId {
+                let a = live.store.agents[wtId]
+                note("동시 티켓: cwd \(a?.snapshot.cwd ?? "-") · 줄 \(a?.project?.projectName ?? "-") · 브랜치 \(a?.project?.checkout["currentBranch"]?.stringValue ?? "-")")
+                m.select(ticket: wtId); m.snap(to: 1)
+                await work(wtId, label: "3차", limit: 240)
+                let ans = (live.store.timelines[wtId] ?? []).reversed().compactMap { e -> String? in if case .assistantMessage(let t) = e.item { return t.text } else { return nil } }.first ?? ""
+                note("3차 답: " + TimelineMapper.firstLine(ans, limit: 120))
+                note("레포 main의 git log: " + git(["log", "--oneline", "-1"]) + " · 워크트리 브랜치: " + git(["log", "--oneline", "-1", a?.project?.checkout["currentBranch"]?.stringValue ?? "HEAD"]))
+                shot("5-worktree-chat")
+            } else { note("FAIL 동시 티켓 없음") }
+            if let busyId { m.select(ticket: busyId); m.snap(to: 1); await work(busyId, label: "sleep 티켓", limit: 120) }
+
+            // 찾기 창
+            m.snap(to: 0)
+            try? await Task.sleep(for: .seconds(1))
+            m.openFinder()
+            try? await Task.sleep(for: .seconds(2.5))
+            note("찾기: 세션 \(m.finderSessions.count)개")
+            shot("6-finder")
+            m.finderQuery = "concurrent"
+            try? await Task.sleep(for: .seconds(0.8))
+            shot("7-finder-query")
+            m.finderOpen = false
             note("끝 · 앱 CPU(쉬는 동안) \(cpu())%")
             exit(0)
         }

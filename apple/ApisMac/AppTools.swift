@@ -75,14 +75,15 @@ enum AppTools {
     }
 
     /// 글 한 줄을 묻는 창
-    static func ask(_ title: String, _ message: String, placeholder: String) -> String? {
+    static func ask(_ title: String, _ message: String, placeholder: String, value: String = "", button: String = "연결") -> String? {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         field.placeholderString = placeholder
+        field.stringValue = value
         alert.accessoryView = field
-        alert.addButton(withTitle: "연결")
+        alert.addButton(withTitle: button)
         alert.addButton(withTitle: "취소")
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }

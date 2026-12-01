@@ -35,14 +35,18 @@ enum TimelineMapper {
         var request: String?
         var turnId = ""
         var metrics: [AgentSnapshotSessionMetric] = []
+        var first: Date?, last: Date?
         func close(done: Bool) {
             guard let req = request else { return }
-            let (time, tokens) = Self.metricText(metrics)
+            var (time, tokens) = Self.metricText(metrics)
+            // 끝난 턴의 걸린 시간이 아직 안 왔으면 처음과 마지막 기록의 시각으로 잰다
+            if done, time.isEmpty, let a = first, let b = last, b > a { time = koreanDuration(String(format: "%.1fs", b.timeIntervalSince(a))) }
             turns.append(Turn(id: turnId, request: req, time: time, tokens: tokens, done: done, drafts))
-            drafts = []; metrics = []; request = nil
+            drafts = []; metrics = []; request = nil; first = nil; last = nil
         }
         for e in entries {
             if let m = e.turnMetrics { metrics = m }
+            let at = parseDate(e.timestamp)
             switch e.item {
             case .userMessage(let m):
                 // 일하는 중에 끼워 넣은 말은 같은 턴의 사람의 말이다
@@ -60,11 +64,42 @@ enum TimelineMapper {
             case .toolCall(let call):
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }
                 if let step = toolStep(call, cwd: cwd) { drafts.append(.tool(step)) }
+            case .reasoning(let r):
+                // 생각: 이어진 생각은 한 장으로 모은다
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                let text = r.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { break }
+                if case .tool(var last)? = drafts.last, last.key == "reasoning" {
+                    last.out = (last.out ?? []) + [CodeLine("", "")] + text.split(separator: "\n").map { CodeLine("", String($0)) }
+                    last.out = Array(last.out!.prefix(60))
+                    drafts[drafts.count - 1] = .tool(last)
+                } else {
+                    var step = ToolStep(kind: .read, glyph: .canvas, name: "생각", target: firstLine(text, limit: 80))
+                    step.key = "reasoning"
+                    step.out = text.split(separator: "\n").prefix(60).map { CodeLine("", String($0)) }
+                    drafts.append(.tool(step))
+                }
+            case .todo(let t):
+                // 할 일 목록: 한 턴에는 마지막 모습 하나만 둔다
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                drafts.removeAll { if case .tool(let x) = $0 { return x.key == "todo" }; return false }
+                let done = t.items.filter(\.completed).count
+                var step = ToolStep(kind: .read, glyph: .canvas, name: "할 일", target: "\(done)/\(t.items.count) 끝")
+                step.key = "todo"
+                step.out = t.items.map { i in
+                    let mark = i.completed ? "☑" : i.status == "in_progress" ? "▸" : "☐"
+                    return CodeLine(i.completed ? "c" : "", mark + " " + (i.status == "in_progress" ? (i.activeForm ?? i.text) : i.text))
+                }
+                drafts.append(.tool(step))
             case .error(let err):
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }
                 drafts.append(.say("오류: " + err.message))
             default:
                 break
+            }
+            if request != nil, let at {
+                if first == nil { first = at }
+                last = at
             }
         }
         let running = agent.status == "running" || agent.status == "initializing"
@@ -103,6 +138,12 @@ enum TimelineMapper {
         return Int(lower) ?? Double(lower).map { Int($0) }
     }
 
+    nonisolated(unsafe) private static let isoFrac: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+    nonisolated(unsafe) private static let isoPlain = ISO8601DateFormatter()
+    static func parseDate(_ s: String) -> Date? { isoFrac.date(from: s) ?? isoPlain.date(from: s) }
+
     static func koreanDuration(_ v: String) -> String {
         // "3.8s", "1m 05s", "2m 10s", "1h 2m"
         var out = v
@@ -111,6 +152,23 @@ enum TimelineMapper {
         out = out.replacingOccurrences(of: #"([\d.]+)ms"#, with: "$1밀리초", options: .regularExpression)
         out = out.replacingOccurrences(of: #"([\d.]+)s"#, with: "$1초", options: .regularExpression)
         return out
+    }
+
+    nonisolated(unsafe) private static var lineCache: [String: Int] = [:]
+
+    /// 바뀐 글이 지금 파일의 몇째 줄에서 시작하는지(이 기기에 그 파일이 있을 때만). 찾지 못하면 nil.
+    static func editLine(path: String?, cwd: String, newString: String?) -> Int? {
+        guard let path, let new = newString, !new.isEmpty else { return nil }
+        let full = path.hasPrefix("/") ? path : (cwd as NSString).appendingPathComponent(path)
+        let key = full + "\u{0}" + new
+        if let hit = lineCache[key] { return hit }
+        var found: Int?
+        if let text = try? String(contentsOfFile: full, encoding: .utf8), let r = text.range(of: new) {
+            found = text[..<r.lowerBound].reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
+        }
+        if lineCache.count > 2000 { lineCache.removeAll() }
+        if let found { lineCache[key] = found }   // 못 찾으면 다음에 다시 본다(파일이 아직 안 써졌을 수 있다)
+        return found
     }
 
     static func relative(_ path: String, cwd: String) -> String {
@@ -172,6 +230,10 @@ enum TimelineMapper {
                     diff.append(CodeLine(s.hasPrefix("@@") ? "h" : s.hasPrefix("+") ? "a" : s.hasPrefix("-") ? "d" : "c", s))
                 }
             } else {
+                // 데몬이 줄 번호 없이 바뀐 글만 줄 때: 지금 파일에서 새 글이 놓인 줄을 찾아 머리줄을 만든다
+                if let line = editLine(path: d.filePath, cwd: cwd, newString: d.newString) {
+                    diff.append(CodeLine("h", "@@ -\(line) +\(line) @@"))
+                }
                 for l in (d.oldString ?? "").split(separator: "\n", omittingEmptySubsequences: false) where d.oldString != nil { diff.append(CodeLine("d", "-" + l)) }
                 for l in (d.newString ?? "").split(separator: "\n", omittingEmptySubsequences: false) where d.newString != nil { diff.append(CodeLine("a", "+" + l)) }
             }

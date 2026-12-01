@@ -92,8 +92,8 @@ extension ZoomModel {
                     }
                 }
             }
-            message = attachPicks(to: message, turn: ticket.turns.count)
-            live.send(message, to: ticketID, restore: text)
+            let attached = attachPicks(to: message, turn: ticket.turns.count)
+            live.send(attached.text, to: ticketID, restore: text, images: attached.images)
             return
         }
         gulps += 1

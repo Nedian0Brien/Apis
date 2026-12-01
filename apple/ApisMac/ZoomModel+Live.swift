@@ -170,7 +170,16 @@ extension ZoomModel {
     /// 커진 마크의 모델 면: 실제 데몬에서는 데몬의 Claude 모델 목록에 있는 것만
     var modelChoices: [String] {
         let provider = setting("provider")
-        if isLive, provider == "Claude Code" { return ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Fable 5.1"] }
+        if isLive, provider == "Claude Code" {
+            // 데몬 목록에서 계열(Opus, Sonnet 등)마다 맨 앞(최신)의 것만. 지금 고른 것이 빠지면 함께 둔다
+            if let list = live?.store.models["claude"], !list.isEmpty {
+                var seen: Set<String> = []
+                var out = list.filter { seen.insert(String($0.label.split(separator: " ").first ?? "")).inserted }.map(\.label)
+                if let cur = settings["model"], !out.contains(cur), list.contains(where: { $0.label == cur }) { out.append(cur) }
+                return out
+            }
+            return ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]
+        }
         return MarkRole.models[provider] ?? []
     }
 

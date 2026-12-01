@@ -96,6 +96,12 @@ final class ZoomModel {
     var liveMessage: String?
     /// 오른쪽 칸의 탭에서 짚은 것(티켓마다)과 요청과 함께 보낸 것(티켓, 턴마다)
     var livePicks: [String: [LivePick]] = [:]
+    /// 판 아래 받침에 붙인 그림(새 티켓과 함께 간다)
+    var boardImages: [BoardImage] = []
+    /// 찾기 창(⌘K)
+    var finderOpen = false
+    var finderQuery = ""
+    var finderSessions: [FinderItem] = []
     var sentPicks: [String: [Int: [CtxLine]]] = [:]
     /// 티켓마다 에이전트가 쓸 수 있는 명령(이름, 설명)
     var liveCommands: [String: [(String, String)]] = [:]
@@ -614,6 +620,8 @@ final class ZoomModel {
         } else if let first = layout.turns.first {
             anchor = .turn(id: first.id, y: -next)
         }
+        // 맨 위에서 더 올리면 앞부분을 받아 온다(지금 보던 턴은 제자리에 둔다)
+        if next <= 0, delta < 0, let live { live.loadOlder(ticketID) }
         return true
     }
 

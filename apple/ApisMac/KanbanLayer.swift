@@ -133,6 +133,9 @@ struct KanbanLayer: View {
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 22 / max(1, size.height - 44 - dockH))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             // 판 아래: Apis 마크가 받침을 내밀어 묻는다. 새 티켓이 여기서 생긴다
             KanbanDock(model: model, now: t, width: dockW)
+                .overlay(alignment: .topLeading) {
+                    if !model.boardImages.isEmpty { BoardImageStrip(model: model).offset(y: -64) }
+                }
                 .padding(.top, 6).padding(.bottom, 16).padding(.horizontal, 18)
                 .frame(width: min(760, size.width))
                 .frame(maxWidth: .infinity)
