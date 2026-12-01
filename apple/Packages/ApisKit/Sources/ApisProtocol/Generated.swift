@@ -2758,3 +2758,1901 @@ public struct SetAgentThinkingRequestMessage: Codable, Sendable, Equatable {
     }
 }
 
+public struct UpdateAgentRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "update_agent_request"
+    public var agentId: String
+    public var name: String?
+    public var labels: [String: String]?
+    public var requestId: String
+
+    public init(agentId: String, name: String? = nil, labels: [String: String]? = nil, requestId: String) {
+        self.agentId = agentId
+        self.name = name
+        self.labels = labels
+        self.requestId = requestId
+    }
+}
+
+public struct UpdateAgentResponseMessagePayloadNoticeInfo: Codable, Sendable, Equatable {
+    public var type: String = "info"
+    public var message: String
+
+    public init(message: String) {
+        self.message = message
+    }
+}
+
+public struct UpdateAgentResponseMessagePayloadNoticeWarning: Codable, Sendable, Equatable {
+    public var type: String = "warning"
+    public var message: String
+
+    public init(message: String) {
+        self.message = message
+    }
+}
+
+public enum UpdateAgentResponseMessagePayloadNotice: Codable, Sendable, Equatable {
+    case info(UpdateAgentResponseMessagePayloadNoticeInfo)
+    case warning(UpdateAgentResponseMessagePayloadNoticeWarning)
+    case error(TimelineItemError)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "type"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["type"]?.stringValue {
+        case "info":
+            if let v = try? UpdateAgentResponseMessagePayloadNoticeInfo(from: decoder) { self = .info(v) } else { self = .unrecognized(raw) }
+        case "warning":
+            if let v = try? UpdateAgentResponseMessagePayloadNoticeWarning(from: decoder) { self = .warning(v) } else { self = .unrecognized(raw) }
+        case "error":
+            if let v = try? TimelineItemError(from: decoder) { self = .error(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .info(let v): try v.encode(to: encoder)
+        case .warning(let v): try v.encode(to: encoder)
+        case .error(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
+public struct UpdateAgentResponseMessagePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var agentId: String
+    public var accepted: Bool
+    public var error: String?
+    public var notice: UpdateAgentResponseMessagePayloadNotice?
+
+    public init(requestId: String, agentId: String, accepted: Bool, error: String? = nil, notice: UpdateAgentResponseMessagePayloadNotice? = nil) {
+        self.requestId = requestId
+        self.agentId = agentId
+        self.accepted = accepted
+        self.error = error
+        self.notice = notice
+    }
+}
+
+public struct UpdateAgentResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "update_agent_response"
+    public var payload: UpdateAgentResponseMessagePayload
+
+    public init(payload: UpdateAgentResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct RefreshAgentRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "refresh_agent_request"
+    public var agentId: String
+    public var requestId: String
+
+    public init(agentId: String, requestId: String) {
+        self.agentId = agentId
+        self.requestId = requestId
+    }
+}
+
+public struct ImportAgentRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "import_agent_request"
+    public var provider: String?
+    public var providerId: String?
+    public var sessionId: String?
+    public var providerHandleId: String?
+    public var cwd: String?
+    public var workspaceId: String?
+    public var labels: [String: String]?
+    public var requestId: String
+
+    public init(provider: String? = nil, providerId: String? = nil, sessionId: String? = nil, providerHandleId: String? = nil, cwd: String? = nil, workspaceId: String? = nil, labels: [String: String]? = nil, requestId: String) {
+        self.provider = provider
+        self.providerId = providerId
+        self.sessionId = sessionId
+        self.providerHandleId = providerHandleId
+        self.cwd = cwd
+        self.workspaceId = workspaceId
+        self.labels = labels
+        self.requestId = requestId
+    }
+}
+
+public struct DeleteAgentRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "delete_agent_request"
+    public var agentId: String
+    public var requestId: String
+
+    public init(agentId: String, requestId: String) {
+        self.agentId = agentId
+        self.requestId = requestId
+    }
+}
+
+public struct ClearAgentAttentionMessage: Codable, Sendable, Equatable {
+    public var type: String = "clear_agent_attention"
+    public var agentId: JSONValue
+    public var requestId: String?
+
+    public init(agentId: JSONValue, requestId: String? = nil) {
+        self.agentId = agentId
+        self.requestId = requestId
+    }
+}
+
+public struct SetAgentFeatureRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "set_agent_feature_request"
+    public var agentId: String
+    public var featureId: String
+    public var value: JSONValue
+    public var requestId: String
+
+    public init(agentId: String, featureId: String, value: JSONValue, requestId: String) {
+        self.agentId = agentId
+        self.featureId = featureId
+        self.value = value
+        self.requestId = requestId
+    }
+}
+
+public struct SetAgentFeatureResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "set_agent_feature_response"
+    public var payload: UpdateAgentResponseMessagePayload
+
+    public init(payload: UpdateAgentResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ListCommandsRequestDraftConfig: Codable, Sendable, Equatable {
+    public var provider: String
+    public var cwd: String
+    public var modeId: String?
+    public var model: String?
+    public var thinkingOptionId: String?
+    public var featureValues: [String: JSONValue]?
+    public var providerOptions: [String: JSONValue]?
+
+    public init(provider: String, cwd: String, modeId: String? = nil, model: String? = nil, thinkingOptionId: String? = nil, featureValues: [String: JSONValue]? = nil, providerOptions: [String: JSONValue]? = nil) {
+        self.provider = provider
+        self.cwd = cwd
+        self.modeId = modeId
+        self.model = model
+        self.thinkingOptionId = thinkingOptionId
+        self.featureValues = featureValues
+        self.providerOptions = providerOptions
+    }
+}
+
+public struct ListCommandsRequest: Codable, Sendable, Equatable {
+    public var type: String = "list_commands_request"
+    public var agentId: String
+    public var draftConfig: ListCommandsRequestDraftConfig?
+    public var requestId: String
+
+    public init(agentId: String, draftConfig: ListCommandsRequestDraftConfig? = nil, requestId: String) {
+        self.agentId = agentId
+        self.draftConfig = draftConfig
+        self.requestId = requestId
+    }
+}
+
+public struct ListCommandsResponsePayloadCommand: Codable, Sendable, Equatable {
+    public var name: String
+    public var description: String
+    public var argumentHint: String
+    public var kind: String?
+
+    public init(name: String, description: String, argumentHint: String, kind: String? = nil) {
+        self.name = name
+        self.description = description
+        self.argumentHint = argumentHint
+        self.kind = kind
+    }
+}
+
+public struct ListCommandsResponsePayload: Codable, Sendable, Equatable {
+    public var agentId: String
+    public var commands: [ListCommandsResponsePayloadCommand]
+    public var error: String?
+    public var requestId: String
+
+    public init(agentId: String, commands: [ListCommandsResponsePayloadCommand], error: String? = nil, requestId: String) {
+        self.agentId = agentId
+        self.commands = commands
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct ListCommandsResponse: Codable, Sendable, Equatable {
+    public var type: String = "list_commands_response"
+    public var payload: ListCommandsResponsePayload
+
+    public init(payload: ListCommandsResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct AgentForkContextRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "agent.fork_context.request"
+    public var agentId: String
+    public var boundaryCursor: FetchAgentTimelineRequestMessageCursor?
+    public var boundaryMessageId: String?
+    public var requestId: String
+
+    public init(agentId: String, boundaryCursor: FetchAgentTimelineRequestMessageCursor? = nil, boundaryMessageId: String? = nil, requestId: String) {
+        self.agentId = agentId
+        self.boundaryCursor = boundaryCursor
+        self.boundaryMessageId = boundaryMessageId
+        self.requestId = requestId
+    }
+}
+
+public struct AgentForkContextResponseMessagePayloadAttachmentExternalResource: Codable, Sendable, Equatable {
+    public var provider: String
+    public var providerLabel: String
+    public var resourceType: String
+    public var id: String
+    public var identifier: String
+    public var title: String
+    public var url: String
+
+    public init(provider: String, providerLabel: String, resourceType: String, id: String, identifier: String, title: String, url: String) {
+        self.provider = provider
+        self.providerLabel = providerLabel
+        self.resourceType = resourceType
+        self.id = id
+        self.identifier = identifier
+        self.title = title
+        self.url = url
+    }
+}
+
+public struct AgentForkContextResponseMessagePayloadAttachment: Codable, Sendable, Equatable {
+    public var type: String = "text"
+    public var mimeType: String = "text/plain"
+    public var contextKind: String?
+    public var title: String?
+    public var text: String
+    public var externalResource: AgentForkContextResponseMessagePayloadAttachmentExternalResource?
+
+    public init(contextKind: String? = nil, title: String? = nil, text: String, externalResource: AgentForkContextResponseMessagePayloadAttachmentExternalResource? = nil) {
+        self.contextKind = contextKind
+        self.title = title
+        self.text = text
+        self.externalResource = externalResource
+    }
+}
+
+public struct AgentForkContextResponseMessagePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var agentId: String
+    public var attachment: AgentForkContextResponseMessagePayloadAttachment?
+    public var itemCount: Int
+    public var boundaryMessageId: String?
+    public var boundaryCursor: FetchAgentTimelineRequestMessageCursor?
+    public var error: String?
+
+    public init(requestId: String, agentId: String, attachment: AgentForkContextResponseMessagePayloadAttachment? = nil, itemCount: Int, boundaryMessageId: String? = nil, boundaryCursor: FetchAgentTimelineRequestMessageCursor? = nil, error: String? = nil) {
+        self.requestId = requestId
+        self.agentId = agentId
+        self.attachment = attachment
+        self.itemCount = itemCount
+        self.boundaryMessageId = boundaryMessageId
+        self.boundaryCursor = boundaryCursor
+        self.error = error
+    }
+}
+
+public struct AgentForkContextResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "agent.fork_context.response"
+    public var payload: AgentForkContextResponseMessagePayload
+
+    public init(payload: AgentForkContextResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct GetProvidersSnapshotRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "get_providers_snapshot_request"
+    public var cwd: String?
+    public var ifNoneMatch: String?
+    public var requestId: String
+
+    public init(cwd: String? = nil, ifNoneMatch: String? = nil, requestId: String) {
+        self.cwd = cwd
+        self.ifNoneMatch = ifNoneMatch
+        self.requestId = requestId
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessagePayloadEntryModel: Codable, Sendable, Equatable {
+    public var provider: String
+    public var id: String
+    public var aliases: [String]?
+    public var isSelectable: Bool?
+    public var label: String
+    public var description: String?
+    public var isDefault: Bool?
+    public var metadata: [String: JSONValue]?
+    public var contextWindowMaxTokens: Double?
+    public var thinkingOptions: [AgentSnapshotFeatureSelectOption]?
+    public var defaultThinkingOptionId: String?
+
+    public init(provider: String, id: String, aliases: [String]? = nil, isSelectable: Bool? = nil, label: String, description: String? = nil, isDefault: Bool? = nil, metadata: [String: JSONValue]? = nil, contextWindowMaxTokens: Double? = nil, thinkingOptions: [AgentSnapshotFeatureSelectOption]? = nil, defaultThinkingOptionId: String? = nil) {
+        self.provider = provider
+        self.id = id
+        self.aliases = aliases
+        self.isSelectable = isSelectable
+        self.label = label
+        self.description = description
+        self.isDefault = isDefault
+        self.metadata = metadata
+        self.contextWindowMaxTokens = contextWindowMaxTokens
+        self.thinkingOptions = thinkingOptions
+        self.defaultThinkingOptionId = defaultThinkingOptionId
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessagePayloadEntry: Codable, Sendable, Equatable {
+    public var provider: String
+    public var status: String
+    public var enabled: Bool?
+    public var source: String?
+    public var error: String?
+    public var models: [GetProvidersSnapshotResponseMessagePayloadEntryModel]?
+    public var modes: [AgentSnapshotAvailableMode]?
+    public var fetchedAt: String?
+    public var label: String?
+    public var description: String?
+    public var iconSvg: String?
+    public var docsUrl: String?
+    public var defaultModeId: String?
+    public var launchWrap: Bool?
+
+    public init(provider: String, status: String, enabled: Bool? = nil, source: String? = nil, error: String? = nil, models: [GetProvidersSnapshotResponseMessagePayloadEntryModel]? = nil, modes: [AgentSnapshotAvailableMode]? = nil, fetchedAt: String? = nil, label: String? = nil, description: String? = nil, iconSvg: String? = nil, docsUrl: String? = nil, defaultModeId: String? = nil, launchWrap: Bool? = nil) {
+        self.provider = provider
+        self.status = status
+        self.enabled = enabled
+        self.source = source
+        self.error = error
+        self.models = models
+        self.modes = modes
+        self.fetchedAt = fetchedAt
+        self.label = label
+        self.description = description
+        self.iconSvg = iconSvg
+        self.docsUrl = docsUrl
+        self.defaultModeId = defaultModeId
+        self.launchWrap = launchWrap
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryModel: Codable, Sendable, Equatable {
+    public var id: String
+    public var aliases: [String]?
+    public var isSelectable: Bool?
+    public var label: String
+    public var description: String?
+    public var isDefault: Bool?
+    public var metadata: [String: JSONValue]?
+    public var contextWindowMaxTokens: Double?
+    public var defaultThinkingOptionId: String?
+    public var thinkingSet: Int?
+
+    public init(id: String, aliases: [String]? = nil, isSelectable: Bool? = nil, label: String, description: String? = nil, isDefault: Bool? = nil, metadata: [String: JSONValue]? = nil, contextWindowMaxTokens: Double? = nil, defaultThinkingOptionId: String? = nil, thinkingSet: Int? = nil) {
+        self.id = id
+        self.aliases = aliases
+        self.isSelectable = isSelectable
+        self.label = label
+        self.description = description
+        self.isDefault = isDefault
+        self.metadata = metadata
+        self.contextWindowMaxTokens = contextWindowMaxTokens
+        self.defaultThinkingOptionId = defaultThinkingOptionId
+        self.thinkingSet = thinkingSet
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntry: Codable, Sendable, Equatable {
+    public var provider: String
+    public var status: String
+    public var enabled: Bool?
+    public var source: String?
+    public var error: String?
+    public var modes: [AgentSnapshotAvailableMode]?
+    public var fetchedAt: String?
+    public var label: String?
+    public var description: String?
+    public var iconSvg: String?
+    public var docsUrl: String?
+    public var defaultModeId: String?
+    public var launchWrap: Bool?
+    public var models: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryModel]?
+
+    public init(provider: String, status: String, enabled: Bool? = nil, source: String? = nil, error: String? = nil, modes: [AgentSnapshotAvailableMode]? = nil, fetchedAt: String? = nil, label: String? = nil, description: String? = nil, iconSvg: String? = nil, docsUrl: String? = nil, defaultModeId: String? = nil, launchWrap: Bool? = nil, models: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryModel]? = nil) {
+        self.provider = provider
+        self.status = status
+        self.enabled = enabled
+        self.source = source
+        self.error = error
+        self.modes = modes
+        self.fetchedAt = fetchedAt
+        self.label = label
+        self.description = description
+        self.iconSvg = iconSvg
+        self.docsUrl = docsUrl
+        self.defaultModeId = defaultModeId
+        self.launchWrap = launchWrap
+        self.models = models
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshotThinkingSet: Codable, Sendable, Equatable {
+    public var options: [AgentSnapshotFeatureSelectOption]
+    public var defaultOptionId: String?
+
+    public init(options: [AgentSnapshotFeatureSelectOption], defaultOptionId: String? = nil) {
+        self.options = options
+        self.defaultOptionId = defaultOptionId
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshot: Codable, Sendable, Equatable {
+    public var entries: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntry]
+    public var thinkingSets: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotThinkingSet]
+
+    public init(entries: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntry], thinkingSets: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotThinkingSet]) {
+        self.entries = entries
+        self.thinkingSets = thinkingSets
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessagePayload: Codable, Sendable, Equatable {
+    public var cwd: String?
+    public var entries: [GetProvidersSnapshotResponseMessagePayloadEntry]
+    public var compactSnapshot: GetProvidersSnapshotResponseMessagePayloadCompactSnapshot?
+    public var snapshotHash: String?
+    public var fetchedAt: [String: String]?
+    public var notModified: Bool?
+    public var generatedAt: String
+    public var requestId: String
+
+    public init(cwd: String? = nil, entries: [GetProvidersSnapshotResponseMessagePayloadEntry], compactSnapshot: GetProvidersSnapshotResponseMessagePayloadCompactSnapshot? = nil, snapshotHash: String? = nil, fetchedAt: [String: String]? = nil, notModified: Bool? = nil, generatedAt: String, requestId: String) {
+        self.cwd = cwd
+        self.entries = entries
+        self.compactSnapshot = compactSnapshot
+        self.snapshotHash = snapshotHash
+        self.fetchedAt = fetchedAt
+        self.notModified = notModified
+        self.generatedAt = generatedAt
+        self.requestId = requestId
+    }
+}
+
+public struct GetProvidersSnapshotResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "get_providers_snapshot_response"
+    public var payload: GetProvidersSnapshotResponseMessagePayload
+
+    public init(payload: GetProvidersSnapshotResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct FetchRecentProviderSessionsRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "fetch_recent_provider_sessions_request"
+    public var requestId: String
+    public var cwd: String?
+    public var providers: [String]?
+    public var since: String?
+    public var limit: Int?
+    public var query: String?
+
+    public init(requestId: String, cwd: String? = nil, providers: [String]? = nil, since: String? = nil, limit: Int? = nil, query: String? = nil) {
+        self.requestId = requestId
+        self.cwd = cwd
+        self.providers = providers
+        self.since = since
+        self.limit = limit
+        self.query = query
+    }
+}
+
+public struct FetchRecentProviderSessionsResponseMessagePayloadEntry: Codable, Sendable, Equatable {
+    public var providerId: String
+    public var providerLabel: String
+    public var providerHandleId: String
+    public var cwd: String
+    public var title: String?
+    public var firstPromptPreview: String?
+    public var lastPromptPreview: String?
+    public var lastActivityAt: String
+
+    public init(providerId: String, providerLabel: String, providerHandleId: String, cwd: String, title: String? = nil, firstPromptPreview: String? = nil, lastPromptPreview: String? = nil, lastActivityAt: String) {
+        self.providerId = providerId
+        self.providerLabel = providerLabel
+        self.providerHandleId = providerHandleId
+        self.cwd = cwd
+        self.title = title
+        self.firstPromptPreview = firstPromptPreview
+        self.lastPromptPreview = lastPromptPreview
+        self.lastActivityAt = lastActivityAt
+    }
+}
+
+public struct FetchRecentProviderSessionsResponseMessagePayloadProviderError: Codable, Sendable, Equatable {
+    public var provider: String
+    public var message: String
+
+    public init(provider: String, message: String) {
+        self.provider = provider
+        self.message = message
+    }
+}
+
+public struct FetchRecentProviderSessionsResponseMessagePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var entries: [FetchRecentProviderSessionsResponseMessagePayloadEntry]
+    public var filteredAlreadyImportedCount: Int?
+    public var providerErrors: [FetchRecentProviderSessionsResponseMessagePayloadProviderError]?
+
+    public init(requestId: String, entries: [FetchRecentProviderSessionsResponseMessagePayloadEntry], filteredAlreadyImportedCount: Int? = nil, providerErrors: [FetchRecentProviderSessionsResponseMessagePayloadProviderError]? = nil) {
+        self.requestId = requestId
+        self.entries = entries
+        self.filteredAlreadyImportedCount = filteredAlreadyImportedCount
+        self.providerErrors = providerErrors
+    }
+}
+
+public struct FetchRecentProviderSessionsResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "fetch_recent_provider_sessions_response"
+    public var payload: FetchRecentProviderSessionsResponseMessagePayload
+
+    public init(payload: FetchRecentProviderSessionsResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentForgeChangeRequest: Codable, Sendable, Equatable {
+    public var type: String = "forge_change_request"
+    public var mimeType: String = "application/paseo-forge-change-request"
+    public var forge: String?
+    public var number: Int
+    public var title: String
+    public var url: String
+    public var body: String?
+    public var projectPath: String?
+    public var baseRefName: String?
+    public var headRefName: String?
+
+    public init(forge: String? = nil, number: Int, title: String, url: String, body: String? = nil, projectPath: String? = nil, baseRefName: String? = nil, headRefName: String? = nil) {
+        self.forge = forge
+        self.number = number
+        self.title = title
+        self.url = url
+        self.body = body
+        self.projectPath = projectPath
+        self.baseRefName = baseRefName
+        self.headRefName = headRefName
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentForgeIssue: Codable, Sendable, Equatable {
+    public var type: String = "forge_issue"
+    public var mimeType: String = "application/paseo-forge-issue"
+    public var forge: String?
+    public var number: Int
+    public var title: String
+    public var url: String
+    public var body: String?
+    public var projectPath: String?
+
+    public init(forge: String? = nil, number: Int, title: String, url: String, body: String? = nil, projectPath: String? = nil) {
+        self.forge = forge
+        self.number = number
+        self.title = title
+        self.url = url
+        self.body = body
+        self.projectPath = projectPath
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentGithubPr: Codable, Sendable, Equatable {
+    public var type: String = "github_pr"
+    public var mimeType: String = "application/github-pr"
+    public var number: Int
+    public var title: String
+    public var url: String
+    public var body: String?
+    public var baseRefName: String?
+    public var headRefName: String?
+
+    public init(number: Int, title: String, url: String, body: String? = nil, baseRefName: String? = nil, headRefName: String? = nil) {
+        self.number = number
+        self.title = title
+        self.url = url
+        self.body = body
+        self.baseRefName = baseRefName
+        self.headRefName = headRefName
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentGithubIssue: Codable, Sendable, Equatable {
+    public var type: String = "github_issue"
+    public var mimeType: String = "application/github-issue"
+    public var number: Int
+    public var title: String
+    public var url: String
+    public var body: String?
+
+    public init(number: Int, title: String, url: String, body: String? = nil) {
+        self.number = number
+        self.title = title
+        self.url = url
+        self.body = body
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentReviewCommentContextTargetLine: Codable, Sendable, Equatable {
+    public var oldLineNumber: Int?
+    public var newLineNumber: Int?
+    public var type: String
+    public var content: String
+
+    public init(oldLineNumber: Int? = nil, newLineNumber: Int? = nil, type: String, content: String) {
+        self.oldLineNumber = oldLineNumber
+        self.newLineNumber = newLineNumber
+        self.type = type
+        self.content = content
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentReviewCommentContext: Codable, Sendable, Equatable {
+    public var hunkHeader: String
+    public var targetLine: WorkspaceCreateRequestAgentAttachmentReviewCommentContextTargetLine
+    public var lines: [WorkspaceCreateRequestAgentAttachmentReviewCommentContextTargetLine]
+
+    public init(hunkHeader: String, targetLine: WorkspaceCreateRequestAgentAttachmentReviewCommentContextTargetLine, lines: [WorkspaceCreateRequestAgentAttachmentReviewCommentContextTargetLine]) {
+        self.hunkHeader = hunkHeader
+        self.targetLine = targetLine
+        self.lines = lines
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentReviewComment: Codable, Sendable, Equatable {
+    public var filePath: String
+    public var side: String
+    public var lineNumber: Int
+    public var body: String
+    public var context: WorkspaceCreateRequestAgentAttachmentReviewCommentContext
+
+    public init(filePath: String, side: String, lineNumber: Int, body: String, context: WorkspaceCreateRequestAgentAttachmentReviewCommentContext) {
+        self.filePath = filePath
+        self.side = side
+        self.lineNumber = lineNumber
+        self.body = body
+        self.context = context
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentReview: Codable, Sendable, Equatable {
+    public var type: String = "review"
+    public var mimeType: String = "application/paseo-review"
+    public var cwd: String
+    public var mode: String
+    public var baseRef: String?
+    public var comments: [WorkspaceCreateRequestAgentAttachmentReviewComment]
+
+    public init(cwd: String, mode: String, baseRef: String? = nil, comments: [WorkspaceCreateRequestAgentAttachmentReviewComment]) {
+        self.cwd = cwd
+        self.mode = mode
+        self.baseRef = baseRef
+        self.comments = comments
+    }
+}
+
+public struct WorkspaceCreateRequestAgentAttachmentUploadedFile: Codable, Sendable, Equatable {
+    public var type: String = "uploaded_file"
+    public var id: String
+    public var fileName: String
+    public var mimeType: String
+    public var size: Int
+    public var path: String
+
+    public init(id: String, fileName: String, mimeType: String, size: Int, path: String) {
+        self.id = id
+        self.fileName = fileName
+        self.mimeType = mimeType
+        self.size = size
+        self.path = path
+    }
+}
+
+public enum WorkspaceCreateRequestAgentAttachment: Codable, Sendable, Equatable {
+    case forgeChangeRequest(WorkspaceCreateRequestAgentAttachmentForgeChangeRequest)
+    case forgeIssue(WorkspaceCreateRequestAgentAttachmentForgeIssue)
+    case githubPr(WorkspaceCreateRequestAgentAttachmentGithubPr)
+    case githubIssue(WorkspaceCreateRequestAgentAttachmentGithubIssue)
+    case text(AgentForkContextResponseMessagePayloadAttachment)
+    case review(WorkspaceCreateRequestAgentAttachmentReview)
+    case uploadedFile(WorkspaceCreateRequestAgentAttachmentUploadedFile)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "type"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["type"]?.stringValue {
+        case "forge_change_request":
+            if let v = try? WorkspaceCreateRequestAgentAttachmentForgeChangeRequest(from: decoder) { self = .forgeChangeRequest(v) } else { self = .unrecognized(raw) }
+        case "forge_issue":
+            if let v = try? WorkspaceCreateRequestAgentAttachmentForgeIssue(from: decoder) { self = .forgeIssue(v) } else { self = .unrecognized(raw) }
+        case "github_pr":
+            if let v = try? WorkspaceCreateRequestAgentAttachmentGithubPr(from: decoder) { self = .githubPr(v) } else { self = .unrecognized(raw) }
+        case "github_issue":
+            if let v = try? WorkspaceCreateRequestAgentAttachmentGithubIssue(from: decoder) { self = .githubIssue(v) } else { self = .unrecognized(raw) }
+        case "text":
+            if let v = try? AgentForkContextResponseMessagePayloadAttachment(from: decoder) { self = .text(v) } else { self = .unrecognized(raw) }
+        case "review":
+            if let v = try? WorkspaceCreateRequestAgentAttachmentReview(from: decoder) { self = .review(v) } else { self = .unrecognized(raw) }
+        case "uploaded_file":
+            if let v = try? WorkspaceCreateRequestAgentAttachmentUploadedFile(from: decoder) { self = .uploadedFile(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .forgeChangeRequest(let v): try v.encode(to: encoder)
+        case .forgeIssue(let v): try v.encode(to: encoder)
+        case .githubPr(let v): try v.encode(to: encoder)
+        case .githubIssue(let v): try v.encode(to: encoder)
+        case .text(let v): try v.encode(to: encoder)
+        case .review(let v): try v.encode(to: encoder)
+        case .uploadedFile(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
+public struct WorkspaceCreateRequestAgent: Codable, Sendable, Equatable {
+    public var config: CreateAgentRequestMessageConfig
+    public var env: [String: String]?
+    public var callerAgentId: String?
+    public var initialPrompt: String?
+    public var clientMessageId: String?
+    public var outputSchema: [String: JSONValue]?
+    public var images: [CreateAgentRequestMessageImage]?
+    public var attachments: [WorkspaceCreateRequestAgentAttachment]?
+    public var autoArchive: Bool?
+    public var `internal`: Bool?
+    public var background: Bool?
+    public var labels: [String: String]?
+    public var metadata: [String: JSONValue]?
+    public var agentId: String?
+
+    public init(config: CreateAgentRequestMessageConfig, env: [String: String]? = nil, callerAgentId: String? = nil, initialPrompt: String? = nil, clientMessageId: String? = nil, outputSchema: [String: JSONValue]? = nil, images: [CreateAgentRequestMessageImage]? = nil, attachments: [WorkspaceCreateRequestAgentAttachment]? = nil, autoArchive: Bool? = nil, `internal`: Bool? = nil, background: Bool? = nil, labels: [String: String]? = nil, metadata: [String: JSONValue]? = nil, agentId: String? = nil) {
+        self.config = config
+        self.env = env
+        self.callerAgentId = callerAgentId
+        self.initialPrompt = initialPrompt
+        self.clientMessageId = clientMessageId
+        self.outputSchema = outputSchema
+        self.images = images
+        self.attachments = attachments
+        self.autoArchive = autoArchive
+        self.`internal` = `internal`
+        self.background = background
+        self.labels = labels
+        self.metadata = metadata
+        self.agentId = agentId
+    }
+}
+
+public struct WorkspaceCreateRequestFirstAgentContext: Codable, Sendable, Equatable {
+    public var prompt: String?
+    public var attachments: JSONValue?
+
+    public init(prompt: String? = nil, attachments: JSONValue? = nil) {
+        self.prompt = prompt
+        self.attachments = attachments
+    }
+}
+
+public struct WorkspaceCreateRequestSourceDirectory: Codable, Sendable, Equatable {
+    public var kind: String = "directory"
+    public var path: String
+    public var projectId: String?
+
+    public init(path: String, projectId: String? = nil) {
+        self.path = path
+        self.projectId = projectId
+    }
+}
+
+public struct WorkspaceCreateRequestSourceWorktree: Codable, Sendable, Equatable {
+    public var kind: String = "worktree"
+    public var cwd: String?
+    public var projectId: String?
+    public var action: String?
+    public var refName: String?
+    public var baseBranch: String?
+    public var branchName: String?
+    public var checkoutSource: CreateAgentRequestMessageGitCheckoutSource?
+    public var githubPrNumber: Int?
+    public var worktreeSlug: String?
+
+    public init(cwd: String? = nil, projectId: String? = nil, action: String? = nil, refName: String? = nil, baseBranch: String? = nil, branchName: String? = nil, checkoutSource: CreateAgentRequestMessageGitCheckoutSource? = nil, githubPrNumber: Int? = nil, worktreeSlug: String? = nil) {
+        self.cwd = cwd
+        self.projectId = projectId
+        self.action = action
+        self.refName = refName
+        self.baseBranch = baseBranch
+        self.branchName = branchName
+        self.checkoutSource = checkoutSource
+        self.githubPrNumber = githubPrNumber
+        self.worktreeSlug = worktreeSlug
+    }
+}
+
+public enum WorkspaceCreateRequestSource: Codable, Sendable, Equatable {
+    case directory(WorkspaceCreateRequestSourceDirectory)
+    case worktree(WorkspaceCreateRequestSourceWorktree)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "kind"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["kind"]?.stringValue {
+        case "directory":
+            if let v = try? WorkspaceCreateRequestSourceDirectory(from: decoder) { self = .directory(v) } else { self = .unrecognized(raw) }
+        case "worktree":
+            if let v = try? WorkspaceCreateRequestSourceWorktree(from: decoder) { self = .worktree(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .directory(let v): try v.encode(to: encoder)
+        case .worktree(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
+public struct WorkspaceCreateRequest: Codable, Sendable, Equatable {
+    public var type: String = "workspace.create.request"
+    public var workspaceId: String?
+    public var agent: WorkspaceCreateRequestAgent?
+    public var subscribe: Bool?
+    public var requestId: String
+    public var idempotencyKey: String?
+    public var title: String?
+    public var metadata: [String: JSONValue]?
+    public var firstAgentContext: WorkspaceCreateRequestFirstAgentContext?
+    public var `internal`: Bool?
+    public var background: Bool?
+    public var callerAgentId: String?
+    public var source: WorkspaceCreateRequestSource
+
+    public init(workspaceId: String? = nil, agent: WorkspaceCreateRequestAgent? = nil, subscribe: Bool? = nil, requestId: String, idempotencyKey: String? = nil, title: String? = nil, metadata: [String: JSONValue]? = nil, firstAgentContext: WorkspaceCreateRequestFirstAgentContext? = nil, `internal`: Bool? = nil, background: Bool? = nil, callerAgentId: String? = nil, source: WorkspaceCreateRequestSource) {
+        self.workspaceId = workspaceId
+        self.agent = agent
+        self.subscribe = subscribe
+        self.requestId = requestId
+        self.idempotencyKey = idempotencyKey
+        self.title = title
+        self.metadata = metadata
+        self.firstAgentContext = firstAgentContext
+        self.`internal` = `internal`
+        self.background = background
+        self.callerAgentId = callerAgentId
+        self.source = source
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceDiffStat: Codable, Sendable, Equatable {
+    public var additions: Double
+    public var deletions: Double
+
+    public init(additions: Double, deletions: Double) {
+        self.additions = additions
+        self.deletions = deletions
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceScript: Codable, Sendable, Equatable {
+    public var scriptName: String
+    public var type: String?
+    public var hostname: String
+    public var port: Int?
+    public var localProxyUrl: String?
+    public var publicProxyUrl: String?
+    public var proxyUrl: String?
+    public var lifecycle: String
+    public var health: String?
+    public var exitCode: Double?
+    public var terminalId: String?
+
+    public init(scriptName: String, type: String? = nil, hostname: String, port: Int? = nil, localProxyUrl: String? = nil, publicProxyUrl: String? = nil, proxyUrl: String? = nil, lifecycle: String, health: String? = nil, exitCode: Double? = nil, terminalId: String? = nil) {
+        self.scriptName = scriptName
+        self.type = type
+        self.hostname = hostname
+        self.port = port
+        self.localProxyUrl = localProxyUrl
+        self.publicProxyUrl = publicProxyUrl
+        self.proxyUrl = proxyUrl
+        self.lifecycle = lifecycle
+        self.health = health
+        self.exitCode = exitCode
+        self.terminalId = terminalId
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntimeAheadBehind: Codable, Sendable, Equatable {
+    public var ahead: Double
+    public var behind: Double
+
+    public init(ahead: Double, behind: Double) {
+        self.ahead = ahead
+        self.behind = behind
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntime: Codable, Sendable, Equatable {
+    public var currentBranch: String?
+    public var remoteUrl: String?
+    public var isPaseoOwnedWorktree: Bool?
+    public var isDirty: Bool?
+    public var aheadBehind: WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntimeAheadBehind?
+    public var aheadOfOrigin: Double?
+    public var behindOfOrigin: Double?
+
+    public init(currentBranch: String? = nil, remoteUrl: String? = nil, isPaseoOwnedWorktree: Bool? = nil, isDirty: Bool? = nil, aheadBehind: WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntimeAheadBehind? = nil, aheadOfOrigin: Double? = nil, behindOfOrigin: Double? = nil) {
+        self.currentBranch = currentBranch
+        self.remoteUrl = remoteUrl
+        self.isPaseoOwnedWorktree = isPaseoOwnedWorktree
+        self.isDirty = isDirty
+        self.aheadBehind = aheadBehind
+        self.aheadOfOrigin = aheadOfOrigin
+        self.behindOfOrigin = behindOfOrigin
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimePullRequestCheck: Codable, Sendable, Equatable {
+    public var name: String
+    public var status: String
+    public var url: String?
+    public var workflow: String?
+    public var duration: String?
+    public var traits: [String]?
+
+    public init(name: String, status: String, url: String? = nil, workflow: String? = nil, duration: String? = nil, traits: [String]? = nil) {
+        self.name = name
+        self.status = status
+        self.url = url
+        self.workflow = workflow
+        self.duration = duration
+        self.traits = traits
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimePullRequest: Codable, Sendable, Equatable {
+    public var number: Double?
+    public var url: String
+    public var title: String
+    public var state: String
+    public var baseRefName: String
+    public var headRefName: String
+    public var isMerged: Bool
+    public var isDraft: Bool?
+    public var mergeable: String?
+    public var checks: [WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimePullRequestCheck]?
+    public var checksStatus: String?
+    public var reviewDecision: String?
+    public var repoOwner: String?
+    public var repoName: String?
+    public var github: JSONValue?
+
+    public init(number: Double? = nil, url: String, title: String, state: String, baseRefName: String, headRefName: String, isMerged: Bool, isDraft: Bool? = nil, mergeable: String? = nil, checks: [WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimePullRequestCheck]? = nil, checksStatus: String? = nil, reviewDecision: String? = nil, repoOwner: String? = nil, repoName: String? = nil, github: JSONValue? = nil) {
+        self.number = number
+        self.url = url
+        self.title = title
+        self.state = state
+        self.baseRefName = baseRefName
+        self.headRefName = headRefName
+        self.isMerged = isMerged
+        self.isDraft = isDraft
+        self.mergeable = mergeable
+        self.checks = checks
+        self.checksStatus = checksStatus
+        self.reviewDecision = reviewDecision
+        self.repoOwner = repoOwner
+        self.repoName = repoName
+        self.github = github
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimeError: Codable, Sendable, Equatable {
+    public var message: String
+
+    public init(message: String) {
+        self.message = message
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntime: Codable, Sendable, Equatable {
+    public var featuresEnabled: Bool?
+    public var pullRequest: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimePullRequest?
+    public var error: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimeError?
+    public var refreshedAt: String?
+
+    public init(featuresEnabled: Bool? = nil, pullRequest: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimePullRequest? = nil, error: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntimeError? = nil, refreshedAt: String? = nil) {
+        self.featuresEnabled = featuresEnabled
+        self.pullRequest = pullRequest
+        self.error = error
+        self.refreshedAt = refreshedAt
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceForgeWeb: Codable, Sendable, Equatable {
+    public var host: String
+    public var referenceRepository: String?
+
+    public init(host: String, referenceRepository: String? = nil) {
+        self.host = host
+        self.referenceRepository = referenceRepository
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreationWorkspace: Codable, Sendable, Equatable {
+    public var parentWorkspaceId: String?
+    public var id: String
+    public var projectId: String
+    public var projectDisplayName: String
+    public var projectCustomName: String?
+    public var projectCustomIconRevision: String?
+    public var projectRootPath: String
+    public var workspaceDirectory: String?
+    public var setupStatus: String?
+    public var worktreeSlug: String?
+    public var projectKind: String
+    public var workspaceKind: String
+    public var name: String
+    public var title: String?
+    public var pinnedAt: String?
+    public var labels: [String]?
+    public var metadata: [String: JSONValue]?
+    public var `internal`: Bool?
+    public var background: Bool?
+    public var archivingAt: String?
+    public var status: String
+    public var statusEnteredAt: String?
+    public var activityAt: String?
+    public var createdAt: String?
+    public var lastUserMessageAt: String?
+    public var diffStat: WorkspaceCreateResponsePayloadCreationWorkspaceDiffStat?
+    public var scripts: [WorkspaceCreateResponsePayloadCreationWorkspaceScript]?
+    public var gitRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntime?
+    public var githubRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntime?
+    public var forge: String?
+    public var forgeWeb: WorkspaceCreateResponsePayloadCreationWorkspaceForgeWeb?
+    public var project: AgentEntryProject?
+    public var syncSeq: Int?
+
+    public init(parentWorkspaceId: String? = nil, id: String, projectId: String, projectDisplayName: String, projectCustomName: String? = nil, projectCustomIconRevision: String? = nil, projectRootPath: String, workspaceDirectory: String? = nil, setupStatus: String? = nil, worktreeSlug: String? = nil, projectKind: String, workspaceKind: String, name: String, title: String? = nil, pinnedAt: String? = nil, labels: [String]? = nil, metadata: [String: JSONValue]? = nil, `internal`: Bool? = nil, background: Bool? = nil, archivingAt: String? = nil, status: String, statusEnteredAt: String? = nil, activityAt: String? = nil, createdAt: String? = nil, lastUserMessageAt: String? = nil, diffStat: WorkspaceCreateResponsePayloadCreationWorkspaceDiffStat? = nil, scripts: [WorkspaceCreateResponsePayloadCreationWorkspaceScript]? = nil, gitRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntime? = nil, githubRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntime? = nil, forge: String? = nil, forgeWeb: WorkspaceCreateResponsePayloadCreationWorkspaceForgeWeb? = nil, project: AgentEntryProject? = nil, syncSeq: Int? = nil) {
+        self.parentWorkspaceId = parentWorkspaceId
+        self.id = id
+        self.projectId = projectId
+        self.projectDisplayName = projectDisplayName
+        self.projectCustomName = projectCustomName
+        self.projectCustomIconRevision = projectCustomIconRevision
+        self.projectRootPath = projectRootPath
+        self.workspaceDirectory = workspaceDirectory
+        self.setupStatus = setupStatus
+        self.worktreeSlug = worktreeSlug
+        self.projectKind = projectKind
+        self.workspaceKind = workspaceKind
+        self.name = name
+        self.title = title
+        self.pinnedAt = pinnedAt
+        self.labels = labels
+        self.metadata = metadata
+        self.`internal` = `internal`
+        self.background = background
+        self.archivingAt = archivingAt
+        self.status = status
+        self.statusEnteredAt = statusEnteredAt
+        self.activityAt = activityAt
+        self.createdAt = createdAt
+        self.lastUserMessageAt = lastUserMessageAt
+        self.diffStat = diffStat
+        self.scripts = scripts
+        self.gitRuntime = gitRuntime
+        self.githubRuntime = githubRuntime
+        self.forge = forge
+        self.forgeWeb = forgeWeb
+        self.project = project
+        self.syncSeq = syncSeq
+    }
+}
+
+public struct WorkspaceCreateResponsePayloadCreation: Codable, Sendable, Equatable {
+    public var kind: String
+    public var idempotencyKey: String
+    public var revision: Int
+    public var phase: String
+    public var workspaceId: String?
+    public var agentId: String?
+    public var workspace: WorkspaceCreateResponsePayloadCreationWorkspace?
+    public var agent: AgentSnapshot?
+    public var error: String?
+    public var setupSkippedReason: String?
+    public var errorCode: String?
+    public var failedStage: String?
+    public var outcomeUnknown: Bool?
+
+    public init(kind: String, idempotencyKey: String, revision: Int, phase: String, workspaceId: String? = nil, agentId: String? = nil, workspace: WorkspaceCreateResponsePayloadCreationWorkspace? = nil, agent: AgentSnapshot? = nil, error: String? = nil, setupSkippedReason: String? = nil, errorCode: String? = nil, failedStage: String? = nil, outcomeUnknown: Bool? = nil) {
+        self.kind = kind
+        self.idempotencyKey = idempotencyKey
+        self.revision = revision
+        self.phase = phase
+        self.workspaceId = workspaceId
+        self.agentId = agentId
+        self.workspace = workspace
+        self.agent = agent
+        self.error = error
+        self.setupSkippedReason = setupSkippedReason
+        self.errorCode = errorCode
+        self.failedStage = failedStage
+        self.outcomeUnknown = outcomeUnknown
+    }
+}
+
+public struct WorkspaceCreateResponsePayload: Codable, Sendable, Equatable {
+    public var agent: AgentSnapshot?
+    public var creation: WorkspaceCreateResponsePayloadCreation?
+    public var workspace: WorkspaceCreateResponsePayloadCreationWorkspace?
+    public var setupTerminalId: String?
+    public var setupSkippedReason: String?
+    public var error: String?
+    public var errorCode: String?
+    public var requestId: String
+
+    public init(agent: AgentSnapshot? = nil, creation: WorkspaceCreateResponsePayloadCreation? = nil, workspace: WorkspaceCreateResponsePayloadCreationWorkspace? = nil, setupTerminalId: String? = nil, setupSkippedReason: String? = nil, error: String? = nil, errorCode: String? = nil, requestId: String) {
+        self.agent = agent
+        self.creation = creation
+        self.workspace = workspace
+        self.setupTerminalId = setupTerminalId
+        self.setupSkippedReason = setupSkippedReason
+        self.error = error
+        self.errorCode = errorCode
+        self.requestId = requestId
+    }
+}
+
+public struct WorkspaceCreateResponse: Codable, Sendable, Equatable {
+    public var type: String = "workspace.create.response"
+    public var payload: WorkspaceCreateResponsePayload
+
+    public init(payload: WorkspaceCreateResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct DaemonGetPairingOfferRequest: Codable, Sendable, Equatable {
+    public var type: String = "daemon.get_pairing_offer.request"
+    public var requestId: String
+
+    public init(requestId: String) {
+        self.requestId = requestId
+    }
+}
+
+public struct DaemonGetPairingOfferResponsePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var url: String
+    public var qr: String?
+    public var relayEnabled: Bool
+
+    public init(requestId: String, url: String, qr: String? = nil, relayEnabled: Bool) {
+        self.requestId = requestId
+        self.url = url
+        self.qr = qr
+        self.relayEnabled = relayEnabled
+    }
+}
+
+public struct DaemonGetPairingOfferResponse: Codable, Sendable, Equatable {
+    public var type: String = "daemon.get_pairing_offer.response"
+    public var payload: DaemonGetPairingOfferResponsePayload
+
+    public init(payload: DaemonGetPairingOfferResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ListTerminalsRequest: Codable, Sendable, Equatable {
+    public var type: String = "list_terminals_request"
+    public var cwd: String?
+    public var workspaceId: String?
+    public var requestId: String
+
+    public init(cwd: String? = nil, workspaceId: String? = nil, requestId: String) {
+        self.cwd = cwd
+        self.workspaceId = workspaceId
+        self.requestId = requestId
+    }
+}
+
+public struct ListTerminalsResponsePayloadTerminalActivity: Codable, Sendable, Equatable {
+    public var state: String?
+    public var attentionReason: String?
+    public var changedAt: Double
+
+    public init(state: String? = nil, attentionReason: String? = nil, changedAt: Double) {
+        self.state = state
+        self.attentionReason = attentionReason
+        self.changedAt = changedAt
+    }
+}
+
+public struct ListTerminalsResponsePayloadTerminal: Codable, Sendable, Equatable {
+    public var createdAt: String?
+    public var isScript: Bool?
+    public var id: String
+    public var name: String
+    public var cwd: String?
+    public var workspaceId: String?
+    public var title: String?
+    public var activity: ListTerminalsResponsePayloadTerminalActivity?
+
+    public init(createdAt: String? = nil, isScript: Bool? = nil, id: String, name: String, cwd: String? = nil, workspaceId: String? = nil, title: String? = nil, activity: ListTerminalsResponsePayloadTerminalActivity? = nil) {
+        self.createdAt = createdAt
+        self.isScript = isScript
+        self.id = id
+        self.name = name
+        self.cwd = cwd
+        self.workspaceId = workspaceId
+        self.title = title
+        self.activity = activity
+    }
+}
+
+public struct ListTerminalsResponsePayload: Codable, Sendable, Equatable {
+    public var cwd: String?
+    public var terminals: [ListTerminalsResponsePayloadTerminal]
+    public var requestId: String
+
+    public init(cwd: String? = nil, terminals: [ListTerminalsResponsePayloadTerminal], requestId: String) {
+        self.cwd = cwd
+        self.terminals = terminals
+        self.requestId = requestId
+    }
+}
+
+public struct ListTerminalsResponse: Codable, Sendable, Equatable {
+    public var type: String = "list_terminals_response"
+    public var payload: ListTerminalsResponsePayload
+
+    public init(payload: ListTerminalsResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CreateTerminalRequestSize: Codable, Sendable, Equatable {
+    public var rows: Int
+    public var cols: Int
+
+    public init(rows: Int, cols: Int) {
+        self.rows = rows
+        self.cols = cols
+    }
+}
+
+public struct CreateTerminalRequest: Codable, Sendable, Equatable {
+    public var type: String = "create_terminal_request"
+    public var cwd: String
+    public var workspaceId: String?
+    public var name: String?
+    public var agentId: String?
+    public var command: String?
+    public var args: [String]?
+    public var size: CreateTerminalRequestSize?
+    public var requestId: String
+
+    public init(cwd: String, workspaceId: String? = nil, name: String? = nil, agentId: String? = nil, command: String? = nil, args: [String]? = nil, size: CreateTerminalRequestSize? = nil, requestId: String) {
+        self.cwd = cwd
+        self.workspaceId = workspaceId
+        self.name = name
+        self.agentId = agentId
+        self.command = command
+        self.args = args
+        self.size = size
+        self.requestId = requestId
+    }
+}
+
+public struct CreateTerminalResponsePayloadTerminal: Codable, Sendable, Equatable {
+    public var createdAt: String?
+    public var isScript: Bool?
+    public var id: String
+    public var name: String
+    public var cwd: String
+    public var workspaceId: String?
+    public var title: String?
+    public var activity: ListTerminalsResponsePayloadTerminalActivity?
+
+    public init(createdAt: String? = nil, isScript: Bool? = nil, id: String, name: String, cwd: String, workspaceId: String? = nil, title: String? = nil, activity: ListTerminalsResponsePayloadTerminalActivity? = nil) {
+        self.createdAt = createdAt
+        self.isScript = isScript
+        self.id = id
+        self.name = name
+        self.cwd = cwd
+        self.workspaceId = workspaceId
+        self.title = title
+        self.activity = activity
+    }
+}
+
+public struct CreateTerminalResponsePayload: Codable, Sendable, Equatable {
+    public var terminal: CreateTerminalResponsePayloadTerminal?
+    public var error: String?
+    public var requestId: String
+
+    public init(terminal: CreateTerminalResponsePayloadTerminal? = nil, error: String? = nil, requestId: String) {
+        self.terminal = terminal
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct CreateTerminalResponse: Codable, Sendable, Equatable {
+    public var type: String = "create_terminal_response"
+    public var payload: CreateTerminalResponsePayload
+
+    public init(payload: CreateTerminalResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct SubscribeTerminalRequestRestore: Codable, Sendable, Equatable {
+    public var mode: String
+    public var scrollbackLines: Int?
+    public var size: CreateTerminalRequestSize?
+
+    public init(mode: String, scrollbackLines: Int? = nil, size: CreateTerminalRequestSize? = nil) {
+        self.mode = mode
+        self.scrollbackLines = scrollbackLines
+        self.size = size
+    }
+}
+
+public struct SubscribeTerminalRequest: Codable, Sendable, Equatable {
+    public var type: String = "subscribe_terminal_request"
+    public var terminalId: String
+    public var requestId: String
+    public var restore: SubscribeTerminalRequestRestore?
+
+    public init(terminalId: String, requestId: String, restore: SubscribeTerminalRequestRestore? = nil) {
+        self.terminalId = terminalId
+        self.requestId = requestId
+        self.restore = restore
+    }
+}
+
+public struct SubscribeTerminalResponse: Codable, Sendable, Equatable {
+    public var type: String = "subscribe_terminal_response"
+    public var payload: JSONValue
+
+    public init(payload: JSONValue) {
+        self.payload = payload
+    }
+}
+
+public struct UnsubscribeTerminalRequest: Codable, Sendable, Equatable {
+    public var type: String = "unsubscribe_terminal_request"
+    public var terminalId: String
+
+    public init(terminalId: String) {
+        self.terminalId = terminalId
+    }
+}
+
+public struct TerminalInputMessageInput: Codable, Sendable, Equatable {
+    public var type: String = "input"
+    public var data: String
+
+    public init(data: String) {
+        self.data = data
+    }
+}
+
+public struct TerminalInputMessageResize: Codable, Sendable, Equatable {
+    public var type: String = "resize"
+    public var rows: Double
+    public var cols: Double
+    public var intent: String?
+
+    public init(rows: Double, cols: Double, intent: String? = nil) {
+        self.rows = rows
+        self.cols = cols
+        self.intent = intent
+    }
+}
+
+public struct TerminalInputMessageMouse: Codable, Sendable, Equatable {
+    public var type: String = "mouse"
+    public var row: Double
+    public var col: Double
+    public var button: Double
+    public var action: String
+
+    public init(row: Double, col: Double, button: Double, action: String) {
+        self.row = row
+        self.col = col
+        self.button = button
+        self.action = action
+    }
+}
+
+public enum TerminalInputMessage: Codable, Sendable, Equatable {
+    case input(TerminalInputMessageInput)
+    case resize(TerminalInputMessageResize)
+    case mouse(TerminalInputMessageMouse)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "type"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["type"]?.stringValue {
+        case "input":
+            if let v = try? TerminalInputMessageInput(from: decoder) { self = .input(v) } else { self = .unrecognized(raw) }
+        case "resize":
+            if let v = try? TerminalInputMessageResize(from: decoder) { self = .resize(v) } else { self = .unrecognized(raw) }
+        case "mouse":
+            if let v = try? TerminalInputMessageMouse(from: decoder) { self = .mouse(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .input(let v): try v.encode(to: encoder)
+        case .resize(let v): try v.encode(to: encoder)
+        case .mouse(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
+public struct TerminalInput: Codable, Sendable, Equatable {
+    public var type: String = "terminal_input"
+    public var terminalId: String
+    public var message: TerminalInputMessage
+
+    public init(terminalId: String, message: TerminalInputMessage) {
+        self.terminalId = terminalId
+        self.message = message
+    }
+}
+
+public struct CaptureTerminalRequest: Codable, Sendable, Equatable {
+    public var type: String = "capture_terminal_request"
+    public var terminalId: String
+    public var start: Int?
+    public var end: Int?
+    public var stripAnsi: Bool?
+    public var requestId: String
+
+    public init(terminalId: String, start: Int? = nil, end: Int? = nil, stripAnsi: Bool? = nil, requestId: String) {
+        self.terminalId = terminalId
+        self.start = start
+        self.end = end
+        self.stripAnsi = stripAnsi
+        self.requestId = requestId
+    }
+}
+
+public struct CaptureTerminalResponsePayload: Codable, Sendable, Equatable {
+    public var terminalId: String
+    public var lines: [String]
+    public var totalLines: Int
+    public var requestId: String
+
+    public init(terminalId: String, lines: [String], totalLines: Int, requestId: String) {
+        self.terminalId = terminalId
+        self.lines = lines
+        self.totalLines = totalLines
+        self.requestId = requestId
+    }
+}
+
+public struct CaptureTerminalResponse: Codable, Sendable, Equatable {
+    public var type: String = "capture_terminal_response"
+    public var payload: CaptureTerminalResponsePayload
+
+    public init(payload: CaptureTerminalResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct KillTerminalRequest: Codable, Sendable, Equatable {
+    public var type: String = "kill_terminal_request"
+    public var terminalId: String
+    public var requestId: String
+
+    public init(terminalId: String, requestId: String) {
+        self.terminalId = terminalId
+        self.requestId = requestId
+    }
+}
+
+public struct KillTerminalResponsePayload: Codable, Sendable, Equatable {
+    public var terminalId: String
+    public var success: Bool
+    public var requestId: String
+
+    public init(terminalId: String, success: Bool, requestId: String) {
+        self.terminalId = terminalId
+        self.success = success
+        self.requestId = requestId
+    }
+}
+
+public struct KillTerminalResponse: Codable, Sendable, Equatable {
+    public var type: String = "kill_terminal_response"
+    public var payload: KillTerminalResponsePayload
+
+    public init(payload: KillTerminalResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct FileExplorerRequest: Codable, Sendable, Equatable {
+    public var type: String = "file_explorer_request"
+    public var cwd: String
+    public var path: String?
+    public var mode: String
+    public var requestId: String
+    public var acceptBinary: Bool?
+    public var maxBytes: Int?
+
+    public init(cwd: String, path: String? = nil, mode: String, requestId: String, acceptBinary: Bool? = nil, maxBytes: Int? = nil) {
+        self.cwd = cwd
+        self.path = path
+        self.mode = mode
+        self.requestId = requestId
+        self.acceptBinary = acceptBinary
+        self.maxBytes = maxBytes
+    }
+}
+
+public struct FileExplorerResponsePayloadDirectoryEntry: Codable, Sendable, Equatable {
+    public var name: String
+    public var path: String
+    public var kind: String
+    public var size: Double
+    public var modifiedAt: String
+
+    public init(name: String, path: String, kind: String, size: Double, modifiedAt: String) {
+        self.name = name
+        self.path = path
+        self.kind = kind
+        self.size = size
+        self.modifiedAt = modifiedAt
+    }
+}
+
+public struct FileExplorerResponsePayloadDirectory: Codable, Sendable, Equatable {
+    public var path: String
+    public var entries: [FileExplorerResponsePayloadDirectoryEntry]
+
+    public init(path: String, entries: [FileExplorerResponsePayloadDirectoryEntry]) {
+        self.path = path
+        self.entries = entries
+    }
+}
+
+public struct FileExplorerResponsePayloadFile: Codable, Sendable, Equatable {
+    public var path: String
+    public var kind: String
+    public var encoding: String
+    public var content: String?
+    public var mimeType: String?
+    public var size: Double
+    public var modifiedAt: String
+    public var revision: String?
+
+    public init(path: String, kind: String, encoding: String, content: String? = nil, mimeType: String? = nil, size: Double, modifiedAt: String, revision: String? = nil) {
+        self.path = path
+        self.kind = kind
+        self.encoding = encoding
+        self.content = content
+        self.mimeType = mimeType
+        self.size = size
+        self.modifiedAt = modifiedAt
+        self.revision = revision
+    }
+}
+
+public struct FileExplorerResponsePayload: Codable, Sendable, Equatable {
+    public var cwd: String
+    public var path: String
+    public var mode: String
+    public var directory: FileExplorerResponsePayloadDirectory?
+    public var file: FileExplorerResponsePayloadFile?
+    public var error: String?
+    public var requestId: String
+
+    public init(cwd: String, path: String, mode: String, directory: FileExplorerResponsePayloadDirectory? = nil, file: FileExplorerResponsePayloadFile? = nil, error: String? = nil, requestId: String) {
+        self.cwd = cwd
+        self.path = path
+        self.mode = mode
+        self.directory = directory
+        self.file = file
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct FileExplorerResponse: Codable, Sendable, Equatable {
+    public var type: String = "file_explorer_response"
+    public var payload: FileExplorerResponsePayload
+
+    public init(payload: FileExplorerResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutDiffGetRequestCompare: Codable, Sendable, Equatable {
+    public var mode: String
+    public var baseRef: String?
+    public var ignoreWhitespace: Bool?
+
+    public init(mode: String, baseRef: String? = nil, ignoreWhitespace: Bool? = nil) {
+        self.mode = mode
+        self.baseRef = baseRef
+        self.ignoreWhitespace = ignoreWhitespace
+    }
+}
+
+public struct CheckoutDiffGetRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout.diff.get.request"
+    public var cwd: String
+    public var compare: CheckoutDiffGetRequestCompare
+    public var requestId: String
+
+    public init(cwd: String, compare: CheckoutDiffGetRequestCompare, requestId: String) {
+        self.cwd = cwd
+        self.compare = compare
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutDiffGetResponsePayloadFileHunkLineToken: Codable, Sendable, Equatable {
+    public var text: String
+    public var style: String?
+
+    public init(text: String, style: String? = nil) {
+        self.text = text
+        self.style = style
+    }
+}
+
+public struct CheckoutDiffGetResponsePayloadFileHunkLine: Codable, Sendable, Equatable {
+    public var type: String
+    public var content: String
+    public var tokens: [CheckoutDiffGetResponsePayloadFileHunkLineToken]?
+
+    public init(type: String, content: String, tokens: [CheckoutDiffGetResponsePayloadFileHunkLineToken]? = nil) {
+        self.type = type
+        self.content = content
+        self.tokens = tokens
+    }
+}
+
+public struct CheckoutDiffGetResponsePayloadFileHunk: Codable, Sendable, Equatable {
+    public var oldStart: Double
+    public var oldCount: Double
+    public var newStart: Double
+    public var newCount: Double
+    public var lines: [CheckoutDiffGetResponsePayloadFileHunkLine]
+
+    public init(oldStart: Double, oldCount: Double, newStart: Double, newCount: Double, lines: [CheckoutDiffGetResponsePayloadFileHunkLine]) {
+        self.oldStart = oldStart
+        self.oldCount = oldCount
+        self.newStart = newStart
+        self.newCount = newCount
+        self.lines = lines
+    }
+}
+
+public struct CheckoutDiffGetResponsePayloadFile: Codable, Sendable, Equatable {
+    public var path: String
+    public var oldPath: String?
+    public var isNew: Bool
+    public var isDeleted: Bool
+    public var additions: Double
+    public var deletions: Double
+    public var hunks: [CheckoutDiffGetResponsePayloadFileHunk]
+    public var status: String?
+
+    public init(path: String, oldPath: String? = nil, isNew: Bool, isDeleted: Bool, additions: Double, deletions: Double, hunks: [CheckoutDiffGetResponsePayloadFileHunk], status: String? = nil) {
+        self.path = path
+        self.oldPath = oldPath
+        self.isNew = isNew
+        self.isDeleted = isDeleted
+        self.additions = additions
+        self.deletions = deletions
+        self.hunks = hunks
+        self.status = status
+    }
+}
+
+public struct CheckoutDiffGetResponsePayloadError: Codable, Sendable, Equatable {
+    public var code: String
+    public var message: String
+
+    public init(code: String, message: String) {
+        self.code = code
+        self.message = message
+    }
+}
+
+public struct CheckoutDiffGetResponsePayload: Codable, Sendable, Equatable {
+    public var cwd: String
+    public var files: [CheckoutDiffGetResponsePayloadFile]
+    public var error: CheckoutDiffGetResponsePayloadError?
+    public var diffTooLarge: Bool?
+    public var requestId: String
+
+    public init(cwd: String, files: [CheckoutDiffGetResponsePayloadFile], error: CheckoutDiffGetResponsePayloadError? = nil, diffTooLarge: Bool? = nil, requestId: String) {
+        self.cwd = cwd
+        self.files = files
+        self.error = error
+        self.diffTooLarge = diffTooLarge
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutDiffGetResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout.diff.get.response"
+    public var payload: CheckoutDiffGetResponsePayload
+
+    public init(payload: CheckoutDiffGetResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutCommitRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout_commit_request"
+    public var cwd: String
+    public var message: String?
+    public var addAll: Bool?
+    public var requestId: String
+
+    public init(cwd: String, message: String? = nil, addAll: Bool? = nil, requestId: String) {
+        self.cwd = cwd
+        self.message = message
+        self.addAll = addAll
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutCommitResponsePayload: Codable, Sendable, Equatable {
+    public var cwd: String
+    public var success: Bool
+    public var error: CheckoutDiffGetResponsePayloadError?
+    public var requestId: String
+
+    public init(cwd: String, success: Bool, error: CheckoutDiffGetResponsePayloadError? = nil, requestId: String) {
+        self.cwd = cwd
+        self.success = success
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutCommitResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout_commit_response"
+    public var payload: CheckoutCommitResponsePayload
+
+    public init(payload: CheckoutCommitResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutPushRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout_push_request"
+    public var cwd: String
+    public var requestId: String
+
+    public init(cwd: String, requestId: String) {
+        self.cwd = cwd
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutPushResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout_push_response"
+    public var payload: CheckoutCommitResponsePayload
+
+    public init(payload: CheckoutCommitResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutPrCreateRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout_pr_create_request"
+    public var cwd: String
+    public var title: String?
+    public var body: String?
+    public var baseRef: String?
+    public var requestId: String
+
+    public init(cwd: String, title: String? = nil, body: String? = nil, baseRef: String? = nil, requestId: String) {
+        self.cwd = cwd
+        self.title = title
+        self.body = body
+        self.baseRef = baseRef
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutPrCreateResponsePayload: Codable, Sendable, Equatable {
+    public var cwd: String
+    public var url: String?
+    public var number: Double?
+    public var error: CheckoutDiffGetResponsePayloadError?
+    public var requestId: String
+
+    public init(cwd: String, url: String? = nil, number: Double? = nil, error: CheckoutDiffGetResponsePayloadError? = nil, requestId: String) {
+        self.cwd = cwd
+        self.url = url
+        self.number = number
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutPrCreateResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout_pr_create_response"
+    public var payload: CheckoutPrCreateResponsePayload
+
+    public init(payload: CheckoutPrCreateResponsePayload) {
+        self.payload = payload
+    }
+}
+

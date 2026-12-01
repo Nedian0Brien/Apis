@@ -110,17 +110,15 @@ public final class AgentStore {
     /// 공급자와 모델 목록. 아직 불러오는 공급자가 있으면 잠시 뒤 다시 묻는다.
     public func loadProviders() async {
         for _ in 0..<6 {
-            guard let r = try? await conn.request({ id in ["type": "get_providers_snapshot_request", "requestId": .string(id)] }) else { return }
+            guard let r = try? await conn.request({ id in GetProvidersSnapshotRequestMessage(requestId: id) },
+                                                  as: GetProvidersSnapshotResponseMessage.self) else { return }
             var out: [String: [ProviderModel]] = [:]
             var loading = false
-            for e in r["payload"]?["entries"]?.arrayValue ?? [] {
-                guard let p = e["provider"]?.stringValue, e["enabled"]?.boolValue != false else { continue }
-                if e["status"]?.stringValue == "loading" { loading = true }
-                let list = (e["models"]?.arrayValue ?? []).compactMap { m -> ProviderModel? in
-                    guard let id = m["id"]?.stringValue, m["isSelectable"]?.boolValue != false else { return nil }
-                    return ProviderModel(id: id, label: m["label"]?.stringValue ?? id, isDefault: m["isDefault"]?.boolValue ?? false)
-                }
-                if !list.isEmpty { out[p] = list }
+            for e in r.payload.entries where e.enabled != false {
+                if e.status == "loading" { loading = true }
+                let list = (e.models ?? []).filter { $0.isSelectable != false }
+                    .map { ProviderModel(id: $0.id, label: $0.label, isDefault: $0.isDefault ?? false) }
+                if !list.isEmpty { out[e.provider] = list }
             }
             if !out.isEmpty { models = out; bump() }
             if !loading { return }
@@ -307,7 +305,7 @@ public final class AgentStore {
     public func clearAttention(_ agentId: String) async {
         guard agents[agentId]?.snapshot.requiresAttention == true else { return }
         _ = try? await conn.request { id in
-            ["type": "clear_agent_attention", "agentId": .string(agentId), "requestId": .string(id)]
+            (try? JSONValue.from(ClearAgentAttentionMessage(agentId: .string(agentId), requestId: id))) ?? .null
         }
     }
 
@@ -322,17 +320,21 @@ public final class AgentStore {
                        updatedInput: [String: JSONValue]? = nil, updatedPermissions: [[String: JSONValue]]? = nil,
                        message: String? = nil) async throws
     {
-        var response: JSONValue = ["behavior": .string(allow ? "allow" : "deny")]
-        if case .object(var o) = response {
-            if let actionId { o["selectedActionId"] = .string(actionId) }
-            if let updatedInput { o["updatedInput"] = .object(updatedInput) }
-            if let updatedPermissions, allow { o["updatedPermissions"] = .array(updatedPermissions.map { .object($0) }) }
-            if let message, !allow { o["message"] = .string(message) }
-            response = .object(o)
+        var response: PermissionResolution
+        if allow {
+            var a = PermissionResolutionAllow()
+            a.selectedActionId = actionId
+            a.updatedInput = updatedInput
+            a.updatedPermissions = updatedPermissions
+            response = .allow(a)
+        } else {
+            var d = PermissionResolutionDeny()
+            d.selectedActionId = actionId
+            d.message = message
+            response = .deny(d)
         }
         // 데몬은 같은 requestId의 agent_permission_resolved로 답한다. 기다리지 않고 보낸다.
-        try await conn.send(["type": "agent_permission_response", "agentId": .string(agentId),
-                             "requestId": .string(request.id), "response": response])
+        try await conn.send(try JSONValue.from(AgentPermissionResponseMessage(agentId: agentId, requestId: request.id, response: response)))
         permissions[agentId]?.removeAll { $0.id == request.id }
         bump()
     }
@@ -341,66 +343,58 @@ public final class AgentStore {
     /// `mcpServers`는 데몬이 에이전트에 그대로 넘기는 MCP 서버 설정이다(작업대 도구 등).
     public func create(cwd: String, prompt: String, provider: String = "claude", model: String? = nil,
                        modeId: String? = nil, thinking: String? = nil, title: String? = nil,
-                       mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:],
+                       mcpServers: [String: CreateAgentRequestMessageConfigMcpServersValue]? = nil, labels: [String: String] = [:],
                        attachments: [JSONValue]? = nil, background: Bool = false,
                        featureValues: [String: JSONValue]? = nil, images: [Image] = [],
                        worktreeBranch: String? = nil) async throws -> String
     {
-        var config: [String: JSONValue] = ["provider": .string(provider), "cwd": .string(cwd)]
-        if let model { config["model"] = .string(model) }
-        if let modeId { config["modeId"] = .string(modeId) }
-        if let thinking { config["thinkingOptionId"] = .string(thinking) }
-        if let title { config["title"] = .string(title) }
-        if let mcpServers { config["mcpServers"] = .object(mcpServers) }
-        if let featureValues { config["featureValues"] = .object(featureValues) }
+        let config = CreateAgentRequestMessageConfig(
+            provider: provider, cwd: cwd, modeId: modeId, model: model, thinkingOptionId: thinking, featureValues: featureValues,
+            title: title, mcpServers: mcpServers
+        )
         var allLabels = labels
         if allLabels["apis"] == nil { allLabels["apis"] = "ticket" }
-        var extra: [String: JSONValue] = (attachments.map { ["attachments": .array($0)] } ?? [:]).merging(background ? ["background": true] : [:]) { a, _ in a }
-        if !images.isEmpty { extra["images"] = .array(images.map { ["data": .string($0.data), "mimeType": .string($0.mimeType)] }) }
-        let body = config
-        let more = extra
-        let labelValue = JSONValue.object(allLabels.mapValues { .string($0) })
+        let labelsNow = allLabels
+        let imageList = images.isEmpty ? nil : images.map { CreateAgentRequestMessageImage(data: $0.data, mimeType: $0.mimeType) }
+        let clientMessageId = UUID().uuidString.lowercased()
         if let branch = worktreeBranch {
-            return try await createInWorktree(repo: cwd, branch: branch, config: body, prompt: prompt, labels: labelValue, extra: more)
+            let agent = WorkspaceCreateRequestAgent(
+                config: config, initialPrompt: prompt, clientMessageId: clientMessageId, images: imageList,
+                attachments: try attachments.map { try JSONValue.array($0).decode([WorkspaceCreateRequestAgentAttachment].self) },
+                labels: labelsNow
+            )
+            return try await createInWorktree(repo: cwd, branch: branch, agent: agent)
         }
         let res = try await conn.request({ id in
-            var m: [String: JSONValue] = ["type": "create_agent_request", "config": .object(body), "initialPrompt": .string(prompt),
-                                          "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labelValue, "requestId": .string(id)]
-            for (k, v) in more { m[k] = v }
-            return .object(m)
+            (try? JSONValue.from(CreateAgentRequestMessage(
+                config: config, initialPrompt: prompt, clientMessageId: clientMessageId, images: imageList,
+                attachments: attachments.map { .array($0) }, background: background ? true : nil, labels: labelsNow, requestId: id
+            ))) ?? .null
         }, timeout: 60)
-        let created = try res["payload"]?["agent"].map { try $0.decode(AgentSnapshot.self) }
-        if let created {
-            agents[created.id] = agents[created.id] ?? Agent(snapshot: created, project: nil)
-            watchTimeline(created.id)
-            bump()
-            // 만든 에이전트의 스트림을 바로 받는다(일하는 동안 대화 줄이 차오르게)
-            watched.insert(created.id)
-            await updateTimelineSubscription()
-            return created.id
+        if res["payload"]?["status"]?.stringValue == "agent_create_failed", let failed = try? res["payload"]?.decode(AgentCreateFailedStatusPayload.self) {
+            throw DaemonConnection.Failure.rpc(type: "create_agent_request", message: failed.error, code: failed.errorCode)
         }
-        return res["payload"]?["agentId"]?.stringValue ?? ""
+        guard let payload = res["payload"] else { throw DaemonConnection.Failure.rpc(type: "create_agent_request", message: "응답이 비었다", code: nil) }
+        let created = try payload.decode(AgentCreatedStatusPayload.self).agent
+        agents[created.id] = agents[created.id] ?? Agent(snapshot: created, project: nil)
+        watchTimeline(created.id)
+        bump()
+        // 만든 에이전트의 스트림을 바로 받는다(일하는 동안 대화 줄이 차오르게)
+        watched.insert(created.id)
+        await updateTimelineSubscription()
+        return created.id
     }
 
     /// 새 워크트리(그 레포에서 갈라진 브랜치)를 만들고 그 안에서 일할 에이전트를 만든다.
-    private func createInWorktree(repo: String, branch: String, config: [String: JSONValue], prompt: String,
-                                  labels: JSONValue, extra: [String: JSONValue]) async throws -> String
-    {
-        var agent: [String: JSONValue] = ["config": .object(config), "initialPrompt": .string(prompt),
-                                          "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labels]
-        for (k, v) in extra where k != "background" { agent[k] = v }
-        let agentValue = JSONValue.object(agent)
+    private func createInWorktree(repo: String, branch: String, agent: WorkspaceCreateRequestAgent) async throws -> String {
         let res = try await conn.request({ id in
-            ["type": "workspace.create.request", "requestId": .string(id), "idempotencyKey": .string(id),
-             "source": ["kind": "worktree", "cwd": .string(repo), "action": "branch-off", "branchName": .string(branch)],
-             "agent": agentValue]
-        }, timeout: 180)
-        let p = res["payload"]
-        if let err = p?["error"]?.stringValue, p?["agent"] == nil || p?["agent"] == .null {
-            throw DaemonConnection.Failure.rpc(type: "workspace.create.request", message: err, code: p?["errorCode"]?.stringValue)
-        }
-        guard let created = try p?["agent"].flatMap({ $0 == .null ? nil : try $0.decode(AgentSnapshot.self) }) else {
-            throw DaemonConnection.Failure.rpc(type: "workspace.create.request", message: "에이전트를 만들지 못했다", code: nil)
+            WorkspaceCreateRequest(
+                agent: agent, requestId: id, idempotencyKey: id,
+                source: .worktree(WorkspaceCreateRequestSourceWorktree(cwd: repo, action: "branch-off", branchName: branch))
+            )
+        }, as: WorkspaceCreateResponse.self, timeout: 180)
+        guard let created = res.payload.agent else {
+            throw DaemonConnection.Failure.rpc(type: "workspace.create.request", message: res.payload.error ?? "에이전트를 만들지 못했다", code: res.payload.errorCode)
         }
         agents[created.id] = agents[created.id] ?? Agent(snapshot: created, project: nil)
         watchTimeline(created.id)
@@ -420,40 +414,41 @@ public final class AgentStore {
     // MARK: 티켓 관리
 
     public func rename(_ agentId: String, to name: String) async throws {
-        let r = try await conn.request { id in ["type": "update_agent_request", "agentId": .string(agentId), "name": .string(name), "requestId": .string(id)] }
-        if let err = r["payload"]?["error"]?.stringValue { throw DaemonConnection.Failure.rpc(type: "update_agent_request", message: err, code: nil) }
+        let r = try await conn.request({ id in UpdateAgentRequestMessage(agentId: agentId, name: name, requestId: id) }, as: UpdateAgentResponseMessage.self)
+        if let err = r.payload.error { throw DaemonConnection.Failure.rpc(type: "update_agent_request", message: err, code: nil) }
+    }
+
+    /// 에이전트를 지운다(도우미 에이전트 정리, 시험 정리).
+    public func delete(_ agentId: String) async {
+        _ = try? await conn.request { id in (try? JSONValue.from(DeleteAgentRequestMessage(agentId: agentId, requestId: id))) ?? .null }
     }
 
     /// 보관한 티켓을 되살린다.
     public func unarchive(_ agentId: String) async throws {
-        _ = try await conn.request({ id in ["type": "refresh_agent_request", "agentId": .string(agentId), "requestId": .string(id)] }, timeout: 60)
+        _ = try await conn.request({ id in (try? JSONValue.from(RefreshAgentRequestMessage(agentId: agentId, requestId: id))) ?? .null }, timeout: 60)
         await loadAgents()
     }
 
     /// 이 Mac의 다른 도구(Claude Code 등)에서 최근에 하던 세션
     public func recentSessions(cwd: String? = nil, query: String? = nil) async throws -> [ImportableSession] {
+        let q = query?.isEmpty == false ? query : nil
         let r = try await conn.request({ id in
-            var m: [String: JSONValue] = ["type": "fetch_recent_provider_sessions_request", "requestId": .string(id), "limit": 60]
-            if let cwd { m["cwd"] = .string(cwd) }
-            if let query, !query.isEmpty { m["query"] = .string(query) }
-            return .object(m)
-        }, timeout: 60)
-        return (r["payload"]?["entries"]?.arrayValue ?? []).compactMap { e in
-            guard let p = e["providerId"]?.stringValue, let h = e["providerHandleId"]?.stringValue else { return nil }
-            let title = e["title"]?.stringValue ?? e["firstPromptPreview"]?.stringValue ?? e["lastPromptPreview"]?.stringValue ?? "제목 없음"
-            return ImportableSession(provider: p, providerLabel: e["providerLabel"]?.stringValue ?? p, handle: h,
-                                     cwd: e["cwd"]?.stringValue ?? "", title: title, lastActivityAt: e["lastActivityAt"]?.stringValue ?? "")
+            FetchRecentProviderSessionsRequestMessage(requestId: id, cwd: cwd, limit: 60, query: q)
+        }, as: FetchRecentProviderSessionsResponseMessage.self, timeout: 60)
+        return r.payload.entries.map { e in
+            ImportableSession(provider: e.providerId, providerLabel: e.providerLabel, handle: e.providerHandleId, cwd: e.cwd,
+                              title: e.title ?? e.firstPromptPreview ?? e.lastPromptPreview ?? "제목 없음", lastActivityAt: e.lastActivityAt)
         }
     }
 
     /// 그 세션을 티켓으로 가져온다.
     public func importSession(_ s: ImportableSession) async throws -> String {
         let r = try await conn.request({ id in
-            ["type": "import_agent_request", "requestId": .string(id), "providerId": .string(s.provider),
-             "providerHandleId": .string(s.handle), "cwd": .string(s.cwd), "labels": ["apis": "ticket"]]
+            (try? JSONValue.from(ImportAgentRequestMessage(providerId: s.provider, providerHandleId: s.handle, cwd: s.cwd,
+                                                          labels: ["apis": "ticket"], requestId: id))) ?? .null
         }, timeout: 120)
-        if r["payload"]?["status"]?.stringValue == "agent_create_failed" {
-            throw DaemonConnection.Failure.rpc(type: "import_agent_request", message: r["payload"]?["error"]?.stringValue ?? "가져오지 못했다", code: nil)
+        if r["payload"]?["status"]?.stringValue == "agent_create_failed", let failed = try? r["payload"]?.decode(AgentCreateFailedStatusPayload.self) {
+            throw DaemonConnection.Failure.rpc(type: "import_agent_request", message: failed.error, code: failed.errorCode)
         }
         await loadAgents()
         return r["payload"]?["agentId"]?.stringValue ?? ""
@@ -461,10 +456,9 @@ public final class AgentStore {
 
     /// 그 에이전트의 대화를 다른 에이전트에 넘길 첨부로 받는다(사이드 채팅).
     public func forkContext(_ agentId: String) async throws -> JSONValue? {
-        let raw = try await conn.request { id in ["type": "agent.fork_context.request", "agentId": .string(agentId), "requestId": .string(id)] }
-        if let err = raw["payload"]?["error"]?.stringValue { throw DaemonConnection.Failure.rpc(type: "agent.fork_context.request", message: err, code: nil) }
-        let att = raw["payload"]?["attachment"]
-        return att == .null ? nil : att
+        let r = try await conn.request({ id in AgentForkContextRequestMessage(agentId: agentId, requestId: id) }, as: AgentForkContextResponseMessage.self)
+        if let err = r.payload.error { throw DaemonConnection.Failure.rpc(type: "agent.fork_context.request", message: err, code: nil) }
+        return try r.payload.attachment.map { try JSONValue.from($0) }
     }
 
     public func setModel(_ agentId: String, model: String) async throws {

@@ -1,4 +1,5 @@
 import AppKit
+import ApisProtocol
 import Foundation
 import Testing
 @testable import ApisSync
@@ -38,7 +39,9 @@ struct LiveFeatureTests {
         // 그림과 함께 새 티켓
         let a = try await store.create(cwd: "/tmp/apis-feat", prompt: "What single color fills this image? Reply with one lowercase word.",
                                        model: "claude-haiku-5-5", modeId: "default", images: [redSquare()])
+        _ = await wait(10) { store.agents[a]?.snapshot.status == "running" }
         let okA = await wait(90) { store.agents[a]?.snapshot.status == "idle" }
+        _ = await wait(5) { (store.timelines[a] ?? []).contains { if case .assistantMessage = $0.item { return true }; return false } }
         let answer = (store.timelines[a] ?? []).reversed().compactMap { if case .assistantMessage(let m) = $0.item { return m.text } else { return nil } }.first ?? ""
         print("그림 답:", okA, answer)
         #expect(answer.lowercased().contains("red"))
@@ -82,5 +85,37 @@ struct LiveFeatureTests {
         if ProcessInfo.processInfo.environment["APIS_KEEP"] != "1" {
             for id in [a, b] { _ = try? await store.raw { rid in ["type": "delete_agent_request", "agentId": .string(id), "requestId": .string(rid)] } }
         }
+    }
+    /// 터미널·파일·checkout·페어링 요청(생성된 타입)
+    @Test func panes() async throws {
+        let store = await connected()
+        let t = try await store.terminals.create(cwd: "/tmp/apis-feat", rows: 24, cols: 80)
+        var got = ""
+        let stop = try await store.terminals.subscribe(t.id, rows: 24, cols: 80) { _ in got += "." }
+        store.terminals.input(t.id, "echo apis-typed\n")
+        store.terminals.resize(t.id, rows: 30, cols: 100)
+        try? await Task.sleep(for: .seconds(1.5))
+        let lines = await store.terminals.capture(t.id)
+        let listed = try await store.terminals.list(cwd: "/tmp/apis-feat")
+        print("터미널:", lines.contains { $0.contains("apis-typed") }, listed.contains { $0.id == t.id }, got.count)
+        #expect(lines.contains { $0.contains("apis-typed") })
+        stop()
+        await store.terminals.kill(t.id)
+
+        let dir = try await store.conn.request({ id in FileExplorerRequest(cwd: "/tmp/apis-feat", path: "", mode: "list", requestId: id) }, as: FileExplorerResponse.self)
+        let file = try await store.conn.request({ id in FileExplorerRequest(cwd: "/tmp/apis-feat", path: "a.txt", mode: "file", requestId: id) }, as: FileExplorerResponse.self)
+        print("파일:", dir.payload.directory?.entries.map(\.name) ?? [], file.payload.file?.content ?? "-")
+        #expect(file.payload.file?.content == "hello\n")
+
+        try "changed\n".write(toFile: "/tmp/apis-feat/a.txt", atomically: true, encoding: .utf8)
+        let diff = try await store.conn.request({ id in CheckoutDiffGetRequest(cwd: "/tmp/apis-feat", compare: CheckoutDiffGetRequestCompare(mode: "uncommitted"), requestId: id) }, as: CheckoutDiffGetResponse.self)
+        print("diff:", diff.payload.files.map { "\($0.path) +\(Int($0.additions)) -\(Int($0.deletions))" })
+        #expect(diff.payload.files.count == 1)
+        let commit = try await store.conn.request({ id in CheckoutCommitRequest(cwd: "/tmp/apis-feat", message: "typed commit", addAll: true, requestId: id) }, as: CheckoutCommitResponse.self)
+        print("커밋:", commit.payload.success, commit.payload.error?.message ?? "-")
+        #expect(commit.payload.success)
+
+        let offer = try await store.conn.request({ id in DaemonGetPairingOfferRequest(requestId: id) }, as: DaemonGetPairingOfferResponse.self)
+        print("페어링:", offer.payload.relayEnabled, offer.payload.url.prefix(30))
     }
 }

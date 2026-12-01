@@ -51,76 +51,75 @@ final class PaneData {
         defer { loadingDiff = false }
         let cwd = self.cwd
         do {
-            let raw = try await store.raw { id in
-                ["type": "checkout.diff.get.request", "cwd": .string(cwd), "compare": ["mode": "uncommitted"], "requestId": .string(id)]
-            }
-            let p = raw["payload"]
-            diffError = p?["error"]?["message"]?.stringValue
-            files = (p?["files"]?.arrayValue ?? []).map(Self.parseFile)
+            let r = try await store.conn.request({ id in
+                CheckoutDiffGetRequest(cwd: cwd, compare: CheckoutDiffGetRequestCompare(mode: "uncommitted"), requestId: id)
+            }, as: CheckoutDiffGetResponse.self)
+            diffError = r.payload.error?.message
+            files = r.payload.files.map(Self.parseFile)
             if selected == nil || !files.contains(where: { $0.path == selected }) { selected = files.first?.path }
         } catch {
             diffError = error.localizedDescription
         }
     }
 
-    static func parseFile(_ f: JSONValue) -> DiffFile {
+    static func parseFile(_ f: CheckoutDiffGetResponsePayloadFile) -> DiffFile {
         var rows: [DiffRow] = []
-        for h in f["hunks"]?.arrayValue ?? [] {
-            var o = Int(h["oldStart"]?.numberValue ?? 0), n = Int(h["newStart"]?.numberValue ?? 0)
-            rows.append(DiffRow(mark: "@", old: "", new: "", text: "@@ -\(o),\(Int(h["oldCount"]?.numberValue ?? 0)) +\(n),\(Int(h["newCount"]?.numberValue ?? 0)) @@"))
-            for l in h["lines"]?.arrayValue ?? [] {
-                let text = l["content"]?.stringValue ?? ""
-                switch l["type"]?.stringValue {
-                case "add": rows.append(DiffRow(mark: "+", old: "", new: String(n), text: text)); n += 1
-                case "remove": rows.append(DiffRow(mark: "-", old: String(o), new: "", text: text)); o += 1
+        for h in f.hunks {
+            var o = Int(h.oldStart), n = Int(h.newStart)
+            rows.append(DiffRow(mark: "@", old: "", new: "", text: "@@ -\(o),\(Int(h.oldCount)) +\(n),\(Int(h.newCount)) @@"))
+            for l in h.lines {
+                switch l.type {
+                case "add": rows.append(DiffRow(mark: "+", old: "", new: String(n), text: l.content)); n += 1
+                case "remove": rows.append(DiffRow(mark: "-", old: String(o), new: "", text: l.content)); o += 1
                 case "header": continue
-                default: rows.append(DiffRow(mark: " ", old: String(o), new: String(n), text: text)); o += 1; n += 1
+                default: rows.append(DiffRow(mark: " ", old: String(o), new: String(n), text: l.content)); o += 1; n += 1
                 }
             }
         }
-        return DiffFile(path: f["path"]?.stringValue ?? "", added: Int(f["additions"]?.numberValue ?? 0),
-                        removed: Int(f["deletions"]?.numberValue ?? 0), isNew: f["isNew"]?.boolValue ?? false,
-                        isDeleted: f["isDeleted"]?.boolValue ?? false, lines: rows)
+        return DiffFile(path: f.path, added: Int(f.additions), removed: Int(f.deletions), isNew: f.isNew, isDeleted: f.isDeleted, lines: rows)
     }
 
     func commit() async {
         let msg = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !msg.isEmpty, !cwd.isEmpty else { note = "커밋 메시지를 적으세요"; return }
-        await run("커밋") { cwd in
-            ["type": "checkout_commit_request", "cwd": .string(cwd), "message": .string(msg), "addAll": true]
+        await run("커밋") { store, cwd in
+            let r = try await store.conn.request({ id in CheckoutCommitRequest(cwd: cwd, message: msg, addAll: true, requestId: id) },
+                                                 as: CheckoutCommitResponse.self, timeout: 120)
+            return (r.payload.error?.message, nil)
         }
         if note?.contains("실패") != true { message = "" }
         await loadDiff()
     }
 
     func push() async {
-        await run("푸시") { cwd in ["type": "checkout_push_request", "cwd": .string(cwd)] }
+        await run("푸시", Self.pushing)
     }
 
     func createPR() async {
-        await run("푸시") { cwd in ["type": "checkout_push_request", "cwd": .string(cwd)] }
-        guard note == nil else { return }
-        await run("PR 만들기") { cwd in ["type": "checkout_pr_create_request", "cwd": .string(cwd)] }
+        await run("푸시", Self.pushing)
+        guard note?.contains("실패") != true else { return }
+        await run("PR 만들기") { store, cwd in
+            let r = try await store.conn.request({ id in CheckoutPrCreateRequest(cwd: cwd, requestId: id) },
+                                                 as: CheckoutPrCreateResponse.self, timeout: 120)
+            return (r.payload.error?.message, r.payload.url)
+        }
     }
 
-    private func run(_ what: String, _ body: @escaping @Sendable (String) -> JSONValue) async {
+    private static let pushing: @Sendable (AgentStore, String) async throws -> (error: String?, url: String?) = { store, cwd in
+        let r = try await store.conn.request({ id in CheckoutPushRequest(cwd: cwd, requestId: id) }, as: CheckoutPushResponse.self, timeout: 120)
+        return (r.payload.error?.message, nil)
+    }
+
+    /// 커밋·푸시·PR: 결과(오류, 주소)를 알림 줄에 남긴다
+    private func run(_ what: String, _ body: @escaping @Sendable (AgentStore, String) async throws -> (error: String?, url: String?)) async {
         busy = what
         note = nil
         defer { busy = nil }
-        let cwd = self.cwd
         do {
-            let raw = try await store.raw({ id in
-                var m = body(cwd)
-                if case .object(var o) = m { o["requestId"] = .string(id); m = .object(o) }
-                return m
-            }, timeout: 120)
-            if let err = raw["payload"]?["error"], err != .null {
-                note = "\(what) 실패: " + (err["message"]?.stringValue ?? err.stringValue ?? "\(err)")
-            } else if let url = raw["payload"]?["url"]?.stringValue ?? raw["payload"]?["pr"]?["url"]?.stringValue {
-                note = "\(what): \(url)"
-            } else {
-                note = "\(what) 완료"
-            }
+            let result = try await body(store, cwd)
+            if let err = result.error { note = "\(what) 실패: " + err }
+            else if let url = result.url { note = "\(what): \(url)" }
+            else { note = "\(what) 완료" }
         } catch {
             note = "\(what) 실패: " + error.localizedDescription
         }
@@ -132,12 +131,9 @@ final class PaneData {
         guard !cwd.isEmpty else { return }
         let cwd = self.cwd
         do {
-            let raw = try await store.raw { id in
-                ["type": "file_explorer_request", "cwd": .string(cwd), "path": .string(path), "mode": "list", "requestId": .string(id)]
-            }
-            let entries = (raw["payload"]?["directory"]?["entries"]?.arrayValue ?? []).map {
-                Entry(name: $0["name"]?.stringValue ?? "", path: $0["path"]?.stringValue ?? "", dir: $0["kind"]?.stringValue == "directory")
-            }
+            let r = try await store.conn.request({ id in FileExplorerRequest(cwd: cwd, path: path, mode: "list", requestId: id) },
+                                                 as: FileExplorerResponse.self)
+            let entries = (r.payload.directory?.entries ?? []).map { Entry(name: $0.name, path: $0.path, dir: $0.kind == "directory") }
             dirs[path] = entries.filter { !$0.name.hasPrefix(".") || $0.name == ".github" }
                 .sorted { ($0.dir ? 0 : 1, $0.name.lowercased()) < ($1.dir ? 0 : 1, $1.name.lowercased()) }
         } catch {
@@ -155,12 +151,13 @@ final class PaneData {
         fileNote = nil
         let cwd = self.cwd
         do {
-            let raw = try await store.raw { id in
-                ["type": "file_explorer_request", "cwd": .string(cwd), "path": .string(e.path), "mode": "file", "maxBytes": 400_000, "requestId": .string(id)]
+            let r = try await store.conn.request({ id in FileExplorerRequest(cwd: cwd, path: e.path, mode: "file", requestId: id, maxBytes: 400_000) },
+                                                 as: FileExplorerResponse.self)
+            if let f = r.payload.file {
+                if f.kind == "text" { fileText = f.content ?? "" } else { fileNote = "글이 아닌 파일" }
+            } else {
+                fileNote = r.payload.error ?? "열 수 없는 파일"
             }
-            let f = raw["payload"]?["file"]
-            if f?["kind"]?.stringValue == "text" { fileText = f?["content"]?.stringValue ?? "" }
-            else { fileNote = f == nil || f == .null ? (raw["payload"]?["error"]?.stringValue ?? "열 수 없는 파일") : "글이 아닌 파일" }
         } catch {
             fileNote = error.localizedDescription
         }

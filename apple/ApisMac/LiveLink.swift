@@ -42,10 +42,11 @@ final class LiveLink {
     static func benchKey(_ s: AgentSnapshot) -> String { s.labels?["apisBench"] ?? s.id }
 
     /// 작업대 도구(MCP) 설정: 앱에 실은 Node로 앱에 실은 스크립트를 띄운다
-    static func benchServer(key: String) -> [String: JSONValue]? {
+    static func benchServer(key: String) -> [String: CreateAgentRequestMessageConfigMcpServersValue]? {
         guard let node = DaemonHost.nodeBinary(), let script = Bundle.main.url(forResource: "bench-mcp", withExtension: "mjs") else { return nil }
-        return ["apis-bench": ["type": "stdio", "command": .string(node.path), "args": [.string(script.path)],
-                               "env": ["APIS_BENCH_FILE": .string(LiveBench.eventsFile(key).path)]]]
+        return ["apis-bench": .stdio(CreateAgentRequestMessageConfigMcpServersValueStdio(
+            command: node.path, args: [script.path], env: ["APIS_BENCH_FILE": LiveBench.eventsFile(key).path]
+        ))]
     }
     static let alwaysLabel = "이런 작업은 늘 허락"
 
@@ -371,13 +372,13 @@ final class LiveLink {
                 case "perm": if let id = Self.modeIds[value] { try await store.setMode(agentId, mode: id) }
                 case "speed":
                     // Claude의 빠른 모드(controls의 fast_mode)
-                    let r = try await store.raw { rid in
-                        ["type": "set_agent_feature_request", "agentId": .string(agentId), "featureId": "fast_mode",
-                         "value": .bool(value == "빠름"), "requestId": .string(rid)]
-                    }
-                    if r["payload"]?["accepted"]?.boolValue == false {
+                    let on = value == "빠름"
+                    let r = try await store.conn.request({ rid in
+                        SetAgentFeatureRequestMessage(agentId: agentId, featureId: "fast_mode", value: .bool(on), requestId: rid)
+                    }, as: SetAgentFeatureResponseMessage.self)
+                    if !r.payload.accepted {
                         model?.settings["speed"] = "표준"
-                        model?.liveError(r["payload"]?["error"]?.stringValue ?? "빠른 모드를 켜지 못했다")
+                        model?.liveError(r.payload.error ?? "빠른 모드를 켜지 못했다")
                     }
                 default: break
                 }
@@ -432,7 +433,7 @@ final class LiveLink {
         """
         guard let id = try? await store.create(cwd: home, prompt: ask, model: "claude-haiku-5-5", modeId: "default",
                                                labels: ["apis": "finder"], background: true), !id.isEmpty else { return nil }
-        defer { Task { _ = try? await store.raw { rid in ["type": "delete_agent_request", "agentId": .string(id), "requestId": .string(rid)] } } }
+        defer { Task { await store.delete(id) } }
         let end = Date().addingTimeInterval(120)
         while Date() < end {
             try? await Task.sleep(for: .seconds(1))
@@ -517,11 +518,8 @@ final class LiveLink {
     /// 그 티켓의 에이전트가 쓸 수 있는 명령과 스킬(커진 마크의 명령 면)
     func loadCommands(_ agentId: String) {
         Task {
-            guard let raw = try? await store.raw({ rid in ["type": "list_commands_request", "agentId": .string(agentId), "requestId": .string(rid)] }) else { return }
-            let list = (raw["payload"]?["commands"]?.arrayValue ?? []).compactMap { c -> (String, String)? in
-                guard let name = c["name"]?.stringValue else { return nil }
-                return ((name.hasPrefix("/") ? name : "/" + name), c["description"]?.stringValue ?? "")
-            }
+            guard let r = try? await store.conn.request({ rid in ListCommandsRequest(agentId: agentId, requestId: rid) }, as: ListCommandsResponse.self) else { return }
+            let list = r.payload.commands.map { c in ((c.name.hasPrefix("/") ? c.name : "/" + c.name), c.description) }
             if !list.isEmpty { model?.liveCommands[agentId] = list }
         }
     }

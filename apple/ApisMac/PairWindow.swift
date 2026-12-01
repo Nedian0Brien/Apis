@@ -62,9 +62,9 @@ struct PairWindow: View {
             try? await Task.sleep(for: .milliseconds(500))
         }
         do {
-            let raw = try await live.store.raw { id in ["type": "daemon.get_pairing_offer.request", "requestId": .string(id)] }
-            if raw["payload"]?["relayEnabled"]?.boolValue == true, let u = raw["payload"]?["url"]?.stringValue {
-                url = u
+            let r = try await live.store.conn.request({ id in DaemonGetPairingOfferRequest(requestId: id) }, as: DaemonGetPairingOfferResponse.self)
+            if r.payload.relayEnabled {
+                url = r.payload.url
                 note = nil
             } else {
                 url = nil
