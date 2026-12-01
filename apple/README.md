@@ -12,9 +12,9 @@
   - `LiveBench` · `bench-mcp.mjs` — 작업대: 도구 기록에서 만든 종이, 티켓마다 저장하는 사람의 표시, 앱에 실은 작업대 도구(MCP).
   - `LiveSideChat` — 사이드 채팅: 본 대화를 넘겨받은 배경 에이전트.
   - `AppTools` — 명령줄 도구 설치(`~/.local/bin/apis`), 원격 데몬(SSH 터널).
-  - 예시 데이터(`SampleData`, `Scenario`, `TicketChats`)는 `-sample`과 화면 대조용 실행 인자에서 쓴다.
+  - `Demo/` — 데몬 없이 시안의 예시로 움직이는 데모 모드: 예시 데이터(`SampleData`, `Scenario`, `TicketChats`, `PanePicks`), 새 턴 재생(`DemoScript`, 작업대의 `BenchRun`·`Flyer`), 받침과 판의 데모 동작, 화면 대조용 실행 인자(`DesignChecks`). Debug 빌드에만 들어간다(`APIS_DEMO`). 실제 모드의 동작 함수는 맨 앞에서 `live`로 갈라지고, 데모 갈래는 `#if APIS_DEMO` 안에서만 부른다.
 - `ApisPhone/` — iPhone·iPad 앱. 릴레이(Apis 릴레이, `relay/`)를 거쳐 Mac의 데몬에 붙는다. 타임라인 변환(`TimelineMapper`)과 대화 데이터(`ChatData`)는 Mac과 함께 쓴다.
-- `Packages/ApisKit/` — `ApisProtocol`(생성한 메시지 타입), `ApisConnection`, `ApisSync`(`AgentStore`).
+- `Packages/ApisKit/` — `ApisProtocol`(생성한 메시지 타입), `ApisConnection`, `ApisSync`(`AgentStore`). 데몬에 보내는 요청은 모두 생성한 타입으로 짠다. 새 요청을 쓰려면 `Tools/protocol-gen/messages.txt`에 스키마 이름을 더하고 `Tools/protocol-gen/generate.sh`로 다시 만든다.
 - `Tools/` — 프로토콜 생성기, 데몬 꾸리기, 배포 스크립트.
 
 ## 만들고 실행하기

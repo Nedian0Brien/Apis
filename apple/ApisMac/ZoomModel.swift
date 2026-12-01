@@ -43,7 +43,7 @@ final class ZoomModel {
     }
 
     var zoom: Double = 0
-    var ticketID: String
+    var ticketID = ""
     /// 클릭으로 접거나 펼친 턴. 여기 없는 턴은 확대 단계의 기준을 따른다.
     var pins: [String: FoldPin] = [:]
     /// 접고 펼치는 움직임이 진행 중인지. 참인 동안 화면이 프레임마다 다시 그린다.
@@ -79,11 +79,7 @@ final class ZoomModel {
     @ObservationIgnored var boardRun = 0
     /// 작업대(무한 캔버스)
     /// 티켓마다의 작업대
-    @ObservationIgnored var benches: [String: BenchModel] = Dictionary(uniqueKeysWithValues: SampleData.tickets.map { t in
-        let b = BenchModel()
-        if t.id != "summary-api" { b.labels = t.turns.map(\.request) }
-        return (t.id, b)
-    })
+    @ObservationIgnored var benches: [String: BenchModel] = [:]
     var bench: BenchModel {
         if let b = benches[ticketID] { return b }
         let b = BenchModel()
@@ -109,18 +105,18 @@ final class ZoomModel {
     @ObservationIgnored var liveDrafts: [String: (text: String, queue: [DockState.Item])] = [:]
     @ObservationIgnored var previousTicket: String?
     /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
-    var liveAnswerFromCanvas = false
+    var demoAnswerFromCanvas = false
     /// 확인용으로 고정한 받침(`-bench work`)
     var dockPin: DockState?
 
     /// 티켓 목록: 예시 티켓에 판 아래의 마크에게 시켜 생긴 티켓이 붙는다
-    var tickets = SampleData.tickets
+    var tickets: [Ticket] = []
     @ObservationIgnored private var pinchBase: Double?
     @ObservationIgnored private var animation: Task<Void, Never>?
-    @ObservationIgnored private var goal = 0.0
+    @ObservationIgnored var goal = 0.0
     @ObservationIgnored private var velocity = 0.0
     /// 마지막으로 향한 확대 단계. 단계가 바뀌면 턴마다 접고 펼친 것을 기본으로 되돌린다.
-    @ObservationIgnored private var level = 0.0
+    @ObservationIgnored var level = 0.0
     @ObservationIgnored private var foldTimer: Task<Void, Never>?
     @ObservationIgnored private var wheelStart: Double?
     @ObservationIgnored private var wheelTarget = 0.0
@@ -145,71 +141,9 @@ final class ZoomModel {
             Task { @MainActor [weak self] in self.map { live.attach($0) } }
             return
         }
-        let first = defaults.string(forKey: "ticket").flatMap { id in SampleData.tickets.first { $0.id == id } }
-            ?? SampleData.tickets.first { $0.id == "summary-api" }
-            ?? SampleData.tickets[0]
-        ticketID = first.id
-        if defaults.object(forKey: "zoom") != nil {
-            zoom = min(3, max(0, defaults.double(forKey: "zoom")))
-            pinned = true
-        }
-        if defaults.object(forKey: "depth") != nil {
-            depthOverride = min(2, max(0, defaults.double(forKey: "depth")))
-        }
-        if defaults.string(forKey: "scroll") == "top", let id = first.turns.first?.id {
-            anchor = .turn(id: id, y: 0)
-        }
-        // 실행 인자 `-right <탭|none>`, `-group state`, `-sidebar off`: 창 틀을 그 모습으로 연다(시안 layout.html의 같은 상태와 견줄 때).
-        if let right = defaults.string(forKey: "right") {
-            if right == "none" { rightShown = false } else { rightTab = right }
-        }
-        if defaults.string(forKey: "group") == "state" { groupByState = true }
-        if defaults.string(forKey: "rail") == "mini" { railMini = true }
-        if defaults.string(forKey: "sidebar") == "off" { sidebarShown = false }
-        // 실행 인자 `-bench work|ask|pin|back`: 작업대를 시안 화면 구성의 장면(일하는 중, 답을 기다림, 고정한 것, 이전 턴)으로 연다.
-        // 일하는 중과 답을 기다림은 새 턴 재생을 그 시각(8.5초, 13초)에 멈춘 모습이다. 일하는 중에는 사람이 받침을 꺼내 덧붙일 말 하나를 쌓아 둔 모습이다.
-        if let scene = defaults.string(forKey: "bench") {
-            rightTab = "bench"
-            switch scene {
-            case "work", "ask":
-                liveStart = 0; liveTicket = ticketID
-                frozenTime = Date(timeIntervalSinceReferenceDate: scene == "work" ? 8.5 : 13.8)
-                pins = first.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
-                if scene == "work" {
-                    var d = DockState(); d.working = true; d.trayShown = true; d.question = "덧붙일 말이 있나요?"; d.soft = true
-                    d.queue = [.init(id: 1, text: "단추 옆 안내 문구도 같은 말로 맞춰 줘.", born: -100)]
-                    dockPin = d
-                }
-            case "pin":
-                // 작업대 시안의 #pin: 둘째 턴까지 있을 때 보고 있던 턴(둘째)의 첫 종이(server/summary.py)를 고정했다
-                bench.edit { s in if let id = s.order.first(where: { s.items[$0]?.turn == 1 && s.items[$0]?.made == "mark" }) { s.items[id]?.pinned = true } }
-            case "back":
-                bench.shownOverride = 0; bench.shownAt = 1e9
-                bench.camMove = nil
-            default: break
-            }
-        }
-        goal = zoom
-        level = zoom.rounded()
-        resetFolding()
-        // 실행 인자 `-hover <턴>`: 포인터가 그 턴의 작업 줄 위에 있는 모습으로 그린다. `-hoverat bracket`이면 꺾쇠 위다.
-        // 화면을 찍어 확인할 때 쓴다.
-        if let id = defaults.string(forKey: "hover") {
-            hovered = defaults.string(forKey: "hoverat") == "bracket" ? .bracket(id) : .work(id)
-        }
-        // 실행 인자 `-full <걸음,...>`: 그 카드의 내용을 다 펼친 모습으로 그린다.
-        if let ids = defaults.string(forKey: "full") { fullCards = Set(ids.split(separator: ",").map(String.init)) }
-        // 실행 인자 `-ticket <id>`로 연 티켓의 받침(일하는 중, 묻는 중)
-        if first.id != "summary-api" { select(ticket: first.id) }
-        // 졸기: 아홉 초 동안 아무 일도 없으면 레일 마크가 잠든다(입력 영역 시안)
-        Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard let self else { return }
-                if !self.asleep, !self.dock.working, !self.overlayOpen, !self.livePlaying, self.frozenTime == nil,
-                   self.now - self.stirredAt > 9 { self.asleep = true }
-            }
-        }
+        #if APIS_DEMO
+        demoInit(defaults)
+        #endif
     }
 
     var ticket: Ticket { tickets.first { $0.id == ticketID } ?? tickets.first ?? .empty }
@@ -224,102 +158,71 @@ final class ZoomModel {
 
     /// 화면을 그릴 시각. 움직이지 않을 때는 먼 미래를 주어 모든 값이 끝난 자리에 있게 한다.
     /// 멈춘 `TimelineView`가 건네는 시각은 움직임이 끝나기 직전의 것일 수 있다.
-    func frame(_ date: Date) -> Date { frozenTime ?? (folding || livePlaying || dockBusy || benchBusy || boardBusy ? date : .distantFuture) }
+    func frame(_ date: Date) -> Date { frozenTime ?? (folding || demoPlaying || dockBusy || benchBusy || boardBusy ? date : .distantFuture) }
     /// 작업대에 움직임(카메라가 미끄러짐, 끌기)이 남아 있는지
     var benchBusy: Bool { bench.busyUntil > 0 }
 
     // MARK: 새 턴 재생
 
     /// 재생을 시작한 시각(절대 초). 없으면 예시 대화 그대로다.
-    var liveStart: Double?
+    var demoStart: Double?
     /// 재생하는 동안 화면이 프레임마다 다시 그린다.
-    var livePlaying = false
+    var demoPlaying = false
     /// 재생 중 물음에 받침에서 답한 것(재생 뒤의 초, 고른 것, 글). 없으면 캔버스 쪽에서 「이 화면만」으로 답한 것으로 둔다.
-    var liveAnswer: (at: Double, choice: Int, label: String)?
-    @ObservationIgnored private var liveTimer: Task<Void, Never>?
+    var demoAnswer: (at: Double, choice: Int, label: String)?
+    @ObservationIgnored var demoTimer: Task<Void, Never>?
 
     /// 재생을 시작한 티켓. 다른 티켓으로 가면 재생은 그친다.
-    var liveTicket: String?
+    var demoTicket: String?
 
-    var liveScript: LiveScript? {
-        guard liveStart != nil, liveTicket == ticketID, let three = ticket.turns.last else { return nil }
-        guard let a = liveAnswer else { return LiveScript(base: three) }
-        return LiveScript(base: three, answerAt: a.at, choice: a.choice, label: a.label)
+    /// 데모의 재생이 받침을 쓰는 중인지(그동안 사람의 입력을 받지 않는다). 배포 빌드에서는 늘 거짓.
+    var demoHoldsDock: Bool {
+        #if APIS_DEMO
+        demoScript != nil && demoPlaying
+        #else
+        false
+        #endif
     }
-
-    /// 셋째 턴(요약 API의 500 오류 티켓)을 새 턴처럼 다시 재생한다(시안 작업대의 「다시 보내기」).
-    func startLive(at start: Double? = nil) {
-        guard ticket.turns.count == Scenario.turns.count else { return }
-        liveStart = start ?? clock.timeIntervalSinceReferenceDate
-        liveTicket = ticketID
-        liveAnswer = nil
-        liveAnswerFromCanvas = false
-        bench.shownOverride = nil
-        bench.camMove = nil
-        bench.uncheck = false
-        sent[ticketID] = nil
-        // 받침에서 하던 일은 거둔다(재생은 받침을 시각표대로 쓴다)
-        dockRun += 1
-        dock = DockState()
-        anchor = .bottom
-        // 마지막 턴은 펼친 채로 둔다(시안의 levels(): 마지막 턴은 과정 전부)
-        pins = ticket.turns.last.map { [$0.id: .settled(.full)] } ?? [:]
-        playLive()
-    }
-
-    private func playLive() {
-        guard let script = liveScript, let start = liveStart else { return }
-        livePlaying = true
-        liveTimer?.cancel()
-        let left = max(0, start + script.duration - clock.timeIntervalSinceReferenceDate)
-        liveTimer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(left))
-            guard !Task.isCancelled else { return }
-            self?.livePlaying = false
-        }
-    }
-
-    /// 재생 중 받침에서 물음에 답한다: 받침이 싣고 감기고, 고른 갈래로 이어진다.
-    func answerLive(choice: Int, label: String, fromCanvas: Bool = false) {
-        guard let start = liveStart else { return }
-        let tau = clock.timeIntervalSinceReferenceDate - start
-        guard tau >= LiveScript.askAt, tau < LiveScript.autoAnswerAt, liveAnswer == nil else { return }
-        liveAnswer = (tau, choice, label)
-        liveAnswerFromCanvas = fromCanvas
-        playLive()
-    }
-
-    private func tau(_ now: Date) -> Double? { liveStart.map { now.timeIntervalSinceReferenceDate - $0 } }
 
     /// 그 시각의 턴들: 재생 중이면 마지막 턴이 그때까지의 걸음만 가진다. 받침에서 전달해 생긴 턴이 뒤에 붙는다.
     func turns(at now: Date) -> [Turn] {
         var list = ticket.turns
-        if let script = liveScript, let tau = tau(now) { list = Array(list.dropLast()) + [script.turn(at: tau)] }
+        #if APIS_DEMO
+        if let script = demoScript, let tau = tau(now) { list = Array(list.dropLast()) + [script.turn(at: tau)] }
+        #endif
         return list + (sent[ticketID] ?? [])
     }
 
     /// 줄이 나타나는 움직임: 재생 중의 턴과 받침에서 전달한 턴.
     func motion(at now: Date) -> ChatMotion? {
         var m = ChatMotion(now: now.timeIntervalSinceReferenceDate)
-        if let script = liveScript, let start = liveStart, tau(now) != nil {
+        #if APIS_DEMO
+        if let script = demoScript, let start = demoStart, tau(now) != nil {
             m = script.motion(start: start, now: now.timeIntervalSinceReferenceDate)
         }
+        #endif
         for (k, v) in sentBorn { m.born[k] = v }
         return m.born.isEmpty ? nil : m
     }
 
     /// 레일 마크를 시각표대로 그리는 일(재생 중일 때만).
     var railDrive: ((CreatureModel, Double) -> Void)? {
-        guard livePlaying || frozenTime != nil, let script = liveScript, let start = liveStart else { return nil }
+        #if APIS_DEMO
+        guard demoPlaying || frozenTime != nil, let script = demoScript, let start = demoStart else { return nil }
         return { c, now in script.drive(c, start: start, now: now) }
+        #else
+        return nil
+        #endif
     }
 
     /// 그 시각의 받침: 재생 중이면 시각표의 받침, 아니면 사람이 다루는 받침.
     func dockState(at now: Date) -> DockState {
         if let dockPin { return dockPin }
-        if let script = liveScript, let start = liveStart, let tau = tau(now), tau < script.endAt {
-            return script.dock(start: start, tau: tau, answeredInDock: liveAnswer != nil && !liveAnswerFromCanvas)
+        #if APIS_DEMO
+        if let script = demoScript, let start = demoStart, let tau = tau(now), tau < script.endAt {
+            return script.dock(start: start, tau: tau, answeredInDock: demoAnswer != nil && !demoAnswerFromCanvas)
         }
+        #endif
         return dock
     }
 
@@ -366,8 +269,12 @@ final class ZoomModel {
             return tabs + (rightShown && rightTab == "bench" ? benchPending(size, at: now) : [])
         }
         guard rightShown else { return [] }
+        #if APIS_DEMO
         // 탭에서 짚은 예시(PANE_PICKS)는 예시 대화의 티켓 것이다
         return rightTab == "bench" ? benchPending(size, at: now) : ticketID == "summary-api" ? PanePicks.lines[rightTab] ?? [] : []
+        #else
+        return rightTab == "bench" ? benchPending(size, at: now) : []
+        #endif
     }
 
     /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
@@ -487,15 +394,17 @@ final class ZoomModel {
             return
         }
         // 재생과 받침에서 하던 일은 그 티켓에만 있다
-        if liveTicket != id { liveStart = nil; liveTicket = nil; livePlaying = false }
+        if demoTicket != id { demoStart = nil; demoTicket = nil; demoPlaying = false }
         dockRun += 1
         dock = DockState()
         // 끝나지 않은 턴이 있는 티켓: 일하는 중이면 받침이 들어가 있고, 묻는 중이면 받침에 그 물음이 있다
+        #if APIS_DEMO
         if let last = ticket.turns.last, !last.done, id != "summary-api" {
             dock.working = true
             if let ask = TicketChats.chat(ticket.title)?.ask { dock.asking = ask; dock.question = ask.question; dock.trayShown = true }
             else { dock.trayShown = false; dock.question = "" }
         }
+        #endif
     }
 
     /// 지금 보는 티켓의 이름
@@ -509,7 +418,7 @@ final class ZoomModel {
     }
 
     /// 티켓에 들어왔을 때의 상태: 마지막 턴만 펼치고 그 위는 접는다. 목록의 끝이 보이게 둔다.
-    private func resetFolding() {
+    func resetFolding() {
         foldTimer?.cancel()
         foldTimer = nil
         folding = false

@@ -1,5 +1,7 @@
 import Foundation
 
+#if APIS_DEMO
+
 /// 다른 티켓의 예시 대화(design `src/scenario.js`의 TICKET_CHATS). 칸반과 사이드바의 어느 티켓이든 눌러 들어갈 수 있다(사용자 결정 2026-12-01).
 /// live가 있으면 끝나지 않은 턴이다: 그만큼의 걸음만 놓여 있고, ask가 있으면 받침에 그 물음이 있다.
 enum TicketChats {
@@ -73,3 +75,5 @@ enum TicketChats {
 
     static func chat(_ name: String) -> Chat? { byName[name] }
 }
+
+#endif

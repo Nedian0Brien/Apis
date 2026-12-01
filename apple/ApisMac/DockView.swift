@@ -487,8 +487,10 @@ extension DockState {
         case "more":
             s.working = true; s.question = more; s.soft = true
             s.queue = [Item(id: 1, text: "단추 옆 안내 문구도 같은 말로 맞춰 줘.", born: -10)]
+        #if APIS_DEMO
         case "pick":
             s.working = true; s.asking = Scenario.askPick; s.question = Scenario.askPick.question
+        #endif
         case "perm":
             s.working = true
             s.asking = AskSpec(kind: "perm", question: "이 명령을 실행해도 될까요?", place: "~/project/summary-api", code: "./scripts/publish-docs.sh --prod")

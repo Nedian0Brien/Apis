@@ -120,7 +120,9 @@ struct WindowView: View {
         .frame(width: size.width, height: size.height)
         .background(Tok.panel)
         // 작은 마크: 레일 마크에서 갈라져 나와 작업대로 갔다가 돌아온다(재생 중)
+        #if APIS_DEMO
         .overlay(alignment: .topLeading) { if e >= 1 { Flyer(model: model, size: size, now: now).allowsHitTesting(true) } }
+        #endif
     }
 }
 

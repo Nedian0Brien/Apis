@@ -14,3 +14,10 @@ stage: plan
 6. `APIS_DEMO`: `project.yml` Debug 조건, `#if` 감싸기. Release 빌드가 데모 없이 성공할 때까지.
 7. 검증: Debug·Release·iPhone 빌드, `-sample -shot` 캡처 비교, `-dogfood`, `LiveFeatureTests`.
 8. 커밋(단계마다), 푸시, main 빨리감기, 설치.
+
+## 구현하며 달라진 것
+
+- 데모의 상태 값(`demoStart`, `demoPlaying`, `sent` 등)은 `ZoomModel`에 남겼다. 화면 여러 곳이 읽는 값이라, 값은 두고 그 값을 만드는 데모 함수만 `Demo/`로 옮겼다. 배포 빌드에서는 늘 비어 있다.
+- 작업대의 데모 재생 타입 `BenchRun`은 배포 빌드에서 빈 구조체로 둔다(`Bench.state(run:)`이 받는 자리를 그대로 두려고).
+- 화면 대조용 실행 인자(`-snapshot`, `-film`, `-marksheet` 등)도 `Demo/DesignChecks.swift`로 옮겼다.
+- 검증: 리팩터링 전 커밋(`a4d803dcc`)과 시안 화면 8장을 같은 실행 인자로 찍어 픽셀이 모두 같았다.

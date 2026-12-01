@@ -17,7 +17,7 @@ struct RailMark: View {
             settles: model.landings, gulps: model.gulps, hops: model.hops, pointer: model.railPointer,
             backCorner: trayShown ? Tok.card : nil,
             clock: drive == nil ? nil : now.timeIntervalSinceReferenceDate,
-            drive: drive, driveStart: model.liveStart ?? 0
+            drive: drive, driveStart: model.demoStart ?? 0
         )
         .scaleEffect(hover ? 1.07 : 1)
         .animation(.timingCurve(0.34, 1.36, 0.64, 1, duration: 0.32), value: hover)
@@ -64,7 +64,7 @@ struct DockField: View {
                 .foregroundStyle(Tok.fg)
                 .padding(.top, top - 1).padding(.leading, 9).padding(.trailing, 9).padding(.bottom, DockMetrics.textBottom)
                 .focused($focused)
-                .disabled(model.livePlaying && model.liveScript != nil)
+                .disabled(model.demoHoldsDock)
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     if press.modifiers.contains(.shift) { return .ignored }
                     if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.hasMarkedText() { return .ignored }

@@ -210,7 +210,11 @@ extension ZoomModel {
     /// 제목 줄의 브랜치
     var branchName: String? {
         if let live { return live.branch(ticketID) }
+        #if APIS_DEMO
         if ticketID == "summary-api" { return "fix/empty-summary" }
         return TicketChats.chat(currentName)?.branch
+        #else
+        return nil
+        #endif
     }
 }

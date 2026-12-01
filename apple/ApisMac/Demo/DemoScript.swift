@@ -1,16 +1,18 @@
 import Foundation
 
+#if APIS_DEMO
+
 /// 새 턴 재생. 시안 작업대 장면(design `src/canvas.js`의 run)의 시각표를 그대로 따른다.
 /// 예시 대화의 셋째 턴을 걸음마다 그 시각에 대화 줄에 놓는다. 12.66초에 마크가 묻고(받침에서도), 답에 따라 두 갈래로 끝난다:
 /// 「이 화면만」(시안 주소 `#answer1`, 답이 없으면 13.86초에 캔버스 쪽에서 이렇게 답한 것으로 둔다)과 「같이 바꾸기」(기록 화면도 고친다).
-struct LiveScript {
+struct DemoScript {
     /// 물음 전까지의 걸음 시각: 캔버스 읽기, 말, 브라우저, 읽기, 수정, 브라우저.
     static let lead: [Double] = [0.5, 2.95, 3.4, 7.0, 8.8, 10.85]
     /// 마크가 묻는 시각(방금의 도구를 끝낸다)과, 답이 없을 때 캔버스 쪽에서 답하는 시각.
     static let askAt = 12.66, autoAnswerAt = 13.86
 
     /// 답한 시각, 고른 것(0 같이 바꾸기, 1 이 화면만), 대화 줄에 남는 답의 글.
-    var answerAt = LiveScript.autoAnswerAt
+    var answerAt = DemoScript.autoAnswerAt
     var choice = 1
     var label = "이 화면만"
 
@@ -18,7 +20,7 @@ struct LiveScript {
     let stepTimes: [Double]
     let endAt: Double
 
-    init?(base three: Turn, answerAt: Double = LiveScript.autoAnswerAt, choice: Int = 1, label: String = "이 화면만") {
+    init?(base three: Turn, answerAt: Double = DemoScript.autoAnswerAt, choice: Int = 1, label: String = "이 화면만") {
         // 예시 대화의 셋째 턴(캔버스 표시 걸음이 있는 턴)만 재생한다
         guard let check = Scenario.step(three, "check") else { return nil }
         self.answerAt = answerAt; self.choice = choice; self.label = label
@@ -127,3 +129,5 @@ struct LiveScript {
         return s
     }
 }
+
+#endif

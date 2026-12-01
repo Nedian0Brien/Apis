@@ -9,7 +9,7 @@ struct ZoomScreen: View {
             let size = proxy.size
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(Tok.bg)
-                TimelineView(.animation(paused: !(model.folding || model.livePlaying || model.dockBusy || model.benchBusy || model.boardBusy))) { context in
+                TimelineView(.animation(paused: !(model.folding || model.demoPlaying || model.dockBusy || model.benchBusy || model.boardBusy))) { context in
                     let now = model.frame(context.date)
                     // 들어가기와 나오기(시안 layout.html의 enter, leave): 확대 값 0~1이 전환의 진행이다.
                     // 칸반은 사이드바 아래의 뷰라 사이드바는 그대로 있고, 본문에서 대화가 지금 보는 티켓 카드의 자리에서 잘라 보이기로 넓어지며 판은 뒤에서 옅어진다.
