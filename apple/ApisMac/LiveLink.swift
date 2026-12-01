@@ -449,10 +449,6 @@ final class LiveLink {
             do {
                 let claude = provider == "claude"
                 let key = UUID().uuidString.lowercased()
-                // 설정 ticketWorktree가 켜져 있고 git 레포면 티켓마다 자기 워크트리(apis/<이름> 브랜치)에서 일한다.
-                // 기본은 꺼짐: 티켓의 변경이 사람이 연 체크아웃에 바로 보인다.
-                let worktree: (name: String, branch: String)? = Self.isGitRepo(cwd) && UserDefaults.standard.bool(forKey: "ticketWorktree")
-                    ? Self.worktreeName(prompt, key: key) : nil
                 let id = try await store.create(
                     cwd: cwd, prompt: prompt, provider: provider,
                     model: claude ? settings["model"].flatMap(Self.modelId) : nil,
@@ -461,8 +457,7 @@ final class LiveLink {
                     title: nil,
                     mcpServers: Self.benchServer(key: key),
                     labels: ["apisBench": key],
-                    featureValues: claude && settings["speed"] == "빠름" ? ["fast_mode": true] : nil,
-                    worktree: worktree
+                    featureValues: claude && settings["speed"] == "빠름" ? ["fast_mode": true] : nil
                 )
                 targetProject = cwd
                 if !id.isEmpty { model?.liveCreated(id) }
@@ -470,17 +465,6 @@ final class LiveLink {
                 model?.liveError(error.localizedDescription)
             }
         }
-    }
-
-    static func isGitRepo(_ path: String) -> Bool {
-        FileManager.default.fileExists(atPath: path + "/.git")
-    }
-
-    /// 워크트리 이름과 브랜치: 할 일의 앞 낱말(영문·숫자) + 짧은 열쇠
-    static func worktreeName(_ prompt: String, key: String) -> (name: String, branch: String) {
-        let words = prompt.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.prefix(4).joined(separator: "-")
-        let slug = (words.isEmpty ? "ticket" : String(words.prefix(32))) + "-" + key.prefix(4)
-        return (slug, "apis/" + slug)
     }
 
     /// 사람이 고른 프로젝트 폴더(앱 설정에 남는다)

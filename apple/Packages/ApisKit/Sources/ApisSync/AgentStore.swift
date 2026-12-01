@@ -289,8 +289,7 @@ public final class AgentStore {
                        modeId: String? = nil, thinking: String? = nil, title: String? = nil,
                        mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:],
                        attachments: [JSONValue]? = nil, background: Bool = false,
-                       featureValues: [String: JSONValue]? = nil,
-                       worktree: (name: String, branch: String)? = nil) async throws -> String
+                       featureValues: [String: JSONValue]? = nil) async throws -> String
     {
         var config: [String: JSONValue] = ["provider": .string(provider), "cwd": .string(cwd)]
         if let model { config["model"] = .string(model) }
@@ -308,10 +307,6 @@ public final class AgentStore {
             var m: [String: JSONValue] = ["type": "create_agent_request", "config": .object(body), "initialPrompt": .string(prompt),
                                           "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labelValue, "requestId": .string(id)]
             for (k, v) in extra { m[k] = v }
-            if let worktree {
-                m["worktreeName"] = .string(worktree.name)
-                m["worktree"] = ["mode": "branch-off", "newBranch": .string(worktree.branch)]
-            }
             return .object(m)
         }, timeout: 60)
         let created = try res["payload"]?["agent"].map { try $0.decode(AgentSnapshot.self) }
