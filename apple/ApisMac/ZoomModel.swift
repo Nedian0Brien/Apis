@@ -97,6 +97,8 @@ final class ZoomModel {
     /// 오른쪽 칸의 탭에서 짚은 것(티켓마다)과 요청과 함께 보낸 것(티켓, 턴마다)
     var livePicks: [String: [LivePick]] = [:]
     var sentPicks: [String: [Int: [CtxLine]]] = [:]
+    /// 티켓마다 에이전트가 쓸 수 있는 명령(이름, 설명)
+    var liveCommands: [String: [(String, String)]] = [:]
     /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
     var liveAnswerFromCanvas = false
     /// 확인용으로 고정한 받침(`-bench work`)

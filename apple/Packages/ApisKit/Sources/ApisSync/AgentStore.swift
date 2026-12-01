@@ -271,7 +271,8 @@ public final class AgentStore {
     public func create(cwd: String, prompt: String, provider: String = "claude", model: String? = nil,
                        modeId: String? = nil, thinking: String? = nil, title: String? = nil,
                        mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:],
-                       attachments: [JSONValue]? = nil, background: Bool = false) async throws -> String
+                       attachments: [JSONValue]? = nil, background: Bool = false,
+                       featureValues: [String: JSONValue]? = nil) async throws -> String
     {
         var config: [String: JSONValue] = ["provider": .string(provider), "cwd": .string(cwd)]
         if let model { config["model"] = .string(model) }
@@ -279,6 +280,7 @@ public final class AgentStore {
         if let thinking { config["thinkingOptionId"] = .string(thinking) }
         if let title { config["title"] = .string(title) }
         if let mcpServers { config["mcpServers"] = .object(mcpServers) }
+        if let featureValues { config["featureValues"] = .object(featureValues) }
         var allLabels = labels
         if allLabels["apis"] == nil { allLabels["apis"] = "ticket" }
         let extra: [String: JSONValue] = (attachments.map { ["attachments": .array($0)] } ?? [:]).merging(background ? ["background": true] : [:]) { a, _ in a }

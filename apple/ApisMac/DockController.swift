@@ -331,7 +331,6 @@ extension ZoomModel {
     func choose(_ key: String, _ value: String) {
         settings[key] = value
         if let live {
-            if key == "speed" { settings[key] = "표준"; liveError("속도(빠른 모드)는 아직 바꿀 수 없다"); return }
             if !ticketID.isEmpty { live.apply(key, value, to: ticketID) }
         }
         if key == "provider" { settings["model"] = modelChoices.first ?? "" }

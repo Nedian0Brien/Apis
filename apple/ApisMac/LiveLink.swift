@@ -334,6 +334,16 @@ final class LiveLink {
                 case "model": if let id = Self.modelId(value) { try await store.setModel(agentId, model: id) }
                 case "effort": if let id = Self.effortIds[value] { try await store.setThinking(agentId, option: id) }
                 case "perm": if let id = Self.modeIds[value] { try await store.setMode(agentId, mode: id) }
+                case "speed":
+                    // Claude의 빠른 모드(controls의 fast_mode)
+                    let r = try await store.raw { rid in
+                        ["type": "set_agent_feature_request", "agentId": .string(agentId), "featureId": "fast_mode",
+                         "value": .bool(value == "빠름"), "requestId": .string(rid)]
+                    }
+                    if r["payload"]?["accepted"]?.boolValue == false {
+                        model?.settings["speed"] = "표준"
+                        model?.liveError(r["payload"]?["error"]?.stringValue ?? "빠른 모드를 켜지 못했다")
+                    }
                 default: break
                 }
             } catch {
@@ -417,7 +427,8 @@ final class LiveLink {
                     thinking: claude ? settings["effort"].flatMap { Self.effortIds[$0] } : nil,
                     title: nil,
                     mcpServers: Self.benchServer(key: key),
-                    labels: ["apisBench": key]
+                    labels: ["apisBench": key],
+                    featureValues: claude && settings["speed"] == "빠름" ? ["fast_mode": true] : nil
                 )
                 targetProject = cwd
                 if !id.isEmpty { model?.liveCreated(id) }
@@ -445,7 +456,20 @@ final class LiveLink {
         return out
     }
 
+    /// 그 티켓의 에이전트가 쓸 수 있는 명령과 스킬(커진 마크의 명령 면)
+    func loadCommands(_ agentId: String) {
+        Task {
+            guard let raw = try? await store.raw({ rid in ["type": "list_commands_request", "agentId": .string(agentId), "requestId": .string(rid)] }) else { return }
+            let list = (raw["payload"]?["commands"]?.arrayValue ?? []).compactMap { c -> (String, String)? in
+                guard let name = c["name"]?.stringValue else { return nil }
+                return ((name.hasPrefix("/") ? name : "/" + name), c["description"]?.stringValue ?? "")
+            }
+            if !list.isEmpty { model?.liveCommands[agentId] = list }
+        }
+    }
+
     func open(_ agentId: String) {
+        loadCommands(agentId)
         store.watchTimeline(agentId)
         Task { await store.clearAttention(agentId) }
         lastStatus[agentId] = store.agents[agentId]?.snapshot.status
