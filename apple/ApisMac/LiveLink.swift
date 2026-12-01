@@ -45,7 +45,11 @@ final class LiveLink {
         self.store = store
         panes = PaneData(store: store)
         terminal = TerminalPaneData(hub: store.terminals)
+        side = SideChatData(store: store)
     }
+
+    /// 오른쪽 칸의 사이드 채팅(지금 보는 티켓의 곁의 마크)
+    let side: SideChatData
 
     func attach(_ model: ZoomModel) {
         self.model = model
@@ -115,6 +119,8 @@ final class LiveLink {
         }
         syncDock(model)
         if let cwd = store.agents[model.ticketID]?.snapshot.cwd { panes.use(cwd: cwd); terminal.use(cwd: cwd) }
+        side.model = model
+        side.use(ticket: model.ticketID)
         if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first ?? agents.first?.snapshot.cwd }
         model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
     }

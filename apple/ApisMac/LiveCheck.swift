@@ -203,3 +203,36 @@ enum LiveBenchCheck {
         }
     }
 }
+
+/// 사이드 채팅 확인: 지금 티켓의 곁의 마크에게 묻고 답을 받는다. `-daemon … -sidecheck <폴더> -shotticket <제목 일부>`
+@MainActor
+enum SideChatCheck {
+    static func run(_ m: ZoomModel) {
+        let d = UserDefaults.standard
+        guard let dir = d.string(forKey: "sidecheck"), let live = m.live else { return }
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            var log: [String] = []
+            func note(_ s: String) { print(s); log.append(s); try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8) }
+            let end0 = Date().addingTimeInterval(15)
+            while Date() < end0, live.store.tickets.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
+            if let name = d.string(forKey: "shotticket"), let t = m.tickets.first(where: { $0.title.contains(name) }) { m.select(ticket: t.id) }
+            m.snap(to: 1)
+            m.rightShown = true; m.rightTab = "chat"
+            try? await Task.sleep(for: .seconds(1))
+            live.side.draft = "What does the greet function in app.py return now? Answer in one short sentence. Do not edit files."
+            live.side.send()
+            let end = Date().addingTimeInterval(120)
+            try? await Task.sleep(for: .seconds(3))
+            while Date() < end {
+                if let id = live.side.sideId, live.store.agents[id]?.snapshot.status == "idle", live.side.turns.last?.answer != nil { break }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            note("곁의 에이전트: \(live.side.sideId ?? "없음"), 턴 \(live.side.turns.count), 답: \(live.side.turns.last?.answer ?? "-")")
+            note("티켓 목록에 곁의 에이전트가 보이지 않음: \(!live.store.tickets.contains { $0.id == live.side.sideId })")
+            try? await Task.sleep(for: .seconds(1))
+            WindowShot.write(dir + "/side.png")
+            exit(0)
+        }
+    }
+}

@@ -457,7 +457,7 @@ struct TitleBar: View {
                     // 탭이 칸보다 넓으면 탭 줄이 오른쪽에서 잘리고, 칸 단추는 늘 보인다
                     HStack(spacing: 2) {
                         ForEach(model.isLive ? Self.liveTabs(model) : Self.tabs, id: \.0) { tab in
-                            let off = model.isLive && ["browser", "chat"].contains(tab.0)
+                            let off = model.isLive && tab.0 == "browser"
                             TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
                                 .opacity(off ? 0.4 : 1)
                                 .allowsHitTesting(!off)

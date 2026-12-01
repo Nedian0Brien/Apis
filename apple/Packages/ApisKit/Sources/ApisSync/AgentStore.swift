@@ -83,7 +83,7 @@ public final class AgentStore {
             let res = try await conn.request({ id in
                 FetchAgentsRequestMessage(
                     requestId: id,
-                    filter: FetchAgentsRequestMessageFilter(includeArchived: true),
+                    filter: FetchAgentsRequestMessageFilter(includeArchived: true, includeBackground: true),
                     page: FetchAgentsRequestMessagePage(limit: 200),
                     subscribe: FetchAgentsRequestMessageSubscribe()
                 )
@@ -102,7 +102,8 @@ public final class AgentStore {
     }
 
     private func updateTimelineSubscription() async {
-        let ids = tickets.map(\.id)
+        // 티켓과 곁의 에이전트(사이드 채팅)의 타임라인
+        let ids = agents.values.filter { $0.snapshot.internal != true }.map(\.id)
         watched = Set(ids)
         do {
             _ = try await conn.request { id in
@@ -128,7 +129,7 @@ public final class AgentStore {
                 let isNew = agents[up.agent.id] == nil
                 agents[up.agent.id] = Agent(snapshot: up.agent, project: up.project ?? agents[up.agent.id]?.project)
                 permissions[up.agent.id] = up.agent.pendingPermissions.isEmpty ? nil : up.agent.pendingPermissions
-                if isNew, up.agent.internal != true, up.agent.background != true {
+                if isNew, up.agent.internal != true {
                     Task { await self.updateTimelineSubscription() }
                 }
                 if timelines[up.agent.id] != nil { scheduleRefetch(up.agent.id) }
@@ -263,7 +264,8 @@ public final class AgentStore {
     /// `mcpServers`는 데몬이 에이전트에 그대로 넘기는 MCP 서버 설정이다(작업대 도구 등).
     public func create(cwd: String, prompt: String, provider: String = "claude", model: String? = nil,
                        modeId: String? = nil, thinking: String? = nil, title: String? = nil,
-                       mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:]) async throws -> String
+                       mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:],
+                       attachments: [JSONValue]? = nil, background: Bool = false) async throws -> String
     {
         var config: [String: JSONValue] = ["provider": .string(provider), "cwd": .string(cwd)]
         if let model { config["model"] = .string(model) }
@@ -272,12 +274,15 @@ public final class AgentStore {
         if let title { config["title"] = .string(title) }
         if let mcpServers { config["mcpServers"] = .object(mcpServers) }
         var allLabels = labels
-        allLabels["apis"] = "ticket"
+        if allLabels["apis"] == nil { allLabels["apis"] = "ticket" }
+        let extra: [String: JSONValue] = (attachments.map { ["attachments": .array($0)] } ?? [:]).merging(background ? ["background": true] : [:]) { a, _ in a }
         let body = config
         let labelValue = JSONValue.object(allLabels.mapValues { .string($0) })
         let res = try await conn.request({ id in
-            ["type": "create_agent_request", "config": .object(body), "initialPrompt": .string(prompt),
-             "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labelValue, "requestId": .string(id)]
+            var m: [String: JSONValue] = ["type": "create_agent_request", "config": .object(body), "initialPrompt": .string(prompt),
+                                          "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labelValue, "requestId": .string(id)]
+            for (k, v) in extra { m[k] = v }
+            return .object(m)
         }, timeout: 60)
         let created = try res["payload"]?["agent"].map { try $0.decode(AgentSnapshot.self) }
         if let created {
@@ -287,6 +292,14 @@ public final class AgentStore {
             return created.id
         }
         return res["payload"]?["agentId"]?.stringValue ?? ""
+    }
+
+    /// 그 에이전트의 대화를 다른 에이전트에 넘길 첨부로 받는다(사이드 채팅).
+    public func forkContext(_ agentId: String) async throws -> JSONValue? {
+        let raw = try await conn.request { id in ["type": "agent.fork_context.request", "agentId": .string(agentId), "requestId": .string(id)] }
+        if let err = raw["payload"]?["error"]?.stringValue { throw DaemonConnection.Failure.rpc(type: "agent.fork_context.request", message: err, code: nil) }
+        let att = raw["payload"]?["attachment"]
+        return att == .null ? nil : att
     }
 
     public func setModel(_ agentId: String, model: String) async throws {
