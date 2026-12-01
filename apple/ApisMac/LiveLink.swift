@@ -19,6 +19,18 @@ final class LiveLink {
     private var askingRequest: (agent: String, request: PermissionRequest, questions: [Question])?
     /// 판 아래에서 새 티켓을 만들 때 쓸 폴더
     var targetProject: String?
+    /// 사람이 「프로젝트 추가」로 고른 폴더인지(고르지 않았으면 홈 레포의 포인터로 찾는다)
+    var targetChosen = false
+    /// 홈 레포의 포인터로 레포를 찾는 중인 새 티켓(칸반의 「레포 찾는 중」 줄)
+    struct Seeking { let id = UUID(); let name: String; let prompt: String }
+    private(set) var seeking: [Seeking] = []
+
+    /// 홈 레포: 지침(AGENTS.md)과 분야 포인터(areas/)가 있는 레포
+    static var homeRepo: String? {
+        let path = UserDefaults.standard.string(forKey: "homeRepo") ?? NSHomeDirectory() + "/home"
+        let fm = FileManager.default
+        return fm.fileExists(atPath: path + "/AGENTS.md") && fm.fileExists(atPath: path + "/areas") ? path : nil
+    }
 
     struct Question { let header: String; let spec: AskSpec }
     /// 티켓마다 처음 읽은 작업대 저장본
@@ -117,6 +129,9 @@ final class LiveLink {
             let mark: MarkState = state == .ask ? .needsInput : state == .run ? .running : state == .new ? .done : .idle
             tickets.append(Ticket(id: a.id, title: name, repo: project, state: mark, column: .working, lastLine: rows.last!.line, turns: turns))
         }
+        for k in seeking {
+            rows.insert(TicketRow(name: k.name, state: .run, project: "", when: "방금", line: "홈 레포의 포인터 확인"), at: 0)
+        }
         markNew(tickets, model: model)
         model.tickets = tickets
         if rows.map(\.name) != model.boardTickets.map(\.name) || rows.map(\.state) != model.boardTickets.map(\.state)
@@ -132,7 +147,11 @@ final class LiveLink {
         side.model = model
         side.use(ticket: model.ticketID)
         if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first ?? agents.first?.snapshot.cwd }
-        model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
+        if !targetChosen, Self.homeRepo != nil {
+            model.boardDock.captionRest = " · 홈 레포에서 레포 찾기"
+        } else {
+            model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
+        }
     }
 
     /// 새로 생긴 턴과 걸음에 나타나는 시각을 준다. 처음 받은 타임라인은 움직이지 않는다.
@@ -335,6 +354,56 @@ final class LiveLink {
                 prompt = String(prompt[space...]).trimmingCharacters(in: .whitespaces)
             }
         }
+        // 폴더를 정하지 않았으면 홈 레포의 포인터로 레포를 찾는다(시안의 「레포 찾는 중」)
+        if !prompt.hasPrefix("@"), !text.hasPrefix("@"), !targetChosen, let home = Self.homeRepo {
+            seek(prompt, home: home)
+            return
+        }
+        launch(prompt, cwd: cwd)
+    }
+
+    private func seek(_ prompt: String, home: String) {
+        var name = ZoomModel.titleOf(prompt)
+        while store.tickets.contains(where: { TimelineMapper.title(of: $0, timeline: nil) == name }) || seeking.contains(where: { $0.name == name }) { name += " " }
+        let k = Seeking(name: name, prompt: prompt)
+        seeking.append(k)
+        sync()
+        Task {
+            let found = await findRepo(prompt, home: home)
+            seeking.removeAll { $0.id == k.id }
+            launch(prompt, cwd: found ?? home)
+            if found == nil { model?.liveError("홈 레포의 포인터로 레포를 찾지 못해 홈 레포에서 시작했다") }
+        }
+    }
+
+    /// 작은 모델이 홈 레포의 포인터(AGENTS.md의 분야 표, areas/*.md)를 읽고 할 일의 레포 경로 하나를 답한다.
+    private func findRepo(_ prompt: String, home: String) async -> String? {
+        let ask = """
+        아래 할 일을 할 레포의 절대 경로 하나만 답한다. 홈 레포의 AGENTS.md에 있는 분야 표와 areas/*.md의 포인터를 읽고 정한다.         ~는 \(NSHomeDirectory())로 풀어 쓴다. 경로 말고 다른 말은 쓰지 않는다. 맞는 레포가 없으면 NONE이라고만 답한다.
+
+        할 일: \(prompt)
+        """
+        guard let id = try? await store.create(cwd: home, prompt: ask, model: "claude-haiku-5-5", modeId: "default",
+                                               labels: ["apis": "finder"], background: true), !id.isEmpty else { return nil }
+        defer { Task { _ = try? await store.raw { rid in ["type": "delete_agent_request", "agentId": .string(id), "requestId": .string(rid)] } } }
+        let end = Date().addingTimeInterval(120)
+        while Date() < end {
+            try? await Task.sleep(for: .seconds(1))
+            let st = store.agents[id]?.snapshot.status
+            if st == "idle" || st == "error" || st == "closed" { break }
+            // 읽기 말고 허가를 물으면 거절한다(찾기만 한다)
+            if let p = store.permissions[id]?.first { try? await store.answer(id, request: p, allow: false, message: "레포 경로만 답한다") }
+        }
+        let answer = (store.timelines[id] ?? []).reversed().lazy.compactMap { e -> String? in
+            if case .assistantMessage(let m) = e.item { return m.text } else { return nil }
+        }.first ?? ""
+        let line = answer.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " `'\"")) }.first { $0.hasPrefix("/") || $0.hasPrefix("~") } ?? ""
+        let path = line.hasPrefix("~") ? NSHomeDirectory() + line.dropFirst() : line
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue ? path : nil
+    }
+
+    private func launch(_ prompt: String, cwd: String) {
         let settings = model?.settings ?? [:]
         let provider = ["Codex": "codex", "OpenCode": "opencode"][settings["provider"] ?? ""] ?? "claude"
         Task {
@@ -365,6 +434,7 @@ final class LiveLink {
         list.insert(path, at: 0)
         UserDefaults.standard.set(list, forKey: "projects")
         targetProject = path
+        targetChosen = true
         sync()
     }
 

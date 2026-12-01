@@ -236,3 +236,38 @@ enum SideChatCheck {
         }
     }
 }
+
+/// 홈 레포 흐름 확인: 판 아래에서 시키면 「레포 찾는 중」을 거쳐 그 레포의 티켓이 된다. `-daemon … -seekcheck <폴더>`
+@MainActor
+enum SeekCheck {
+    static func run(_ m: ZoomModel) {
+        let d = UserDefaults.standard
+        guard let dir = d.string(forKey: "seekcheck"), let live = m.live else { return }
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            var log: [String] = []
+            func note(_ s: String) { print(s); log.append(s); try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8) }
+            let end0 = Date().addingTimeInterval(15)
+            while Date() < end0 { if case .connected = live.store.connection { break }; try? await Task.sleep(for: .milliseconds(200)) }
+            m.settings["model"] = "Haiku 5.5"; m.settings["perm"] = "매번 묻기"
+            m.snap(to: 0)
+            let before = Set(live.store.tickets.map(\.id))
+            try? await Task.sleep(for: .seconds(1))
+            m.boardDock.text = d.string(forKey: "seektext") ?? "Apis 레포의 apple/README.md 첫 줄을 그대로 답해 줘. 파일은 고치지 않는다."
+            m.boardGive()
+            try? await Task.sleep(for: .seconds(2.5))
+            note("찾는 중 카드: \(m.boardTickets.filter { $0.project.isEmpty }.map(\.name))")
+            WindowShot.write(dir + "/1-seeking.png")
+            let end = Date().addingTimeInterval(150)
+            while Date() < end, !live.store.tickets.contains(where: { !before.contains($0.id) }) { try? await Task.sleep(for: .milliseconds(500)) }
+            guard let t = live.store.tickets.first(where: { !before.contains($0.id) }) else { note("FAIL 티켓이 생기지 않음"); exit(0) }
+            note("티켓 폴더: \(t.snapshot.cwd)")
+            let end2 = Date().addingTimeInterval(90)
+            while Date() < end2, live.store.agents[t.id]?.snapshot.status != "idle" { try? await Task.sleep(for: .milliseconds(500)) }
+            try? await Task.sleep(for: .seconds(1.5))
+            note("찾는 중 남음: \(live.seeking.count), 프로젝트 줄: \(m.boardTickets.first { $0.name == m.tickets.first { $0.id == t.id }?.title }?.project ?? "-")")
+            WindowShot.write(dir + "/2-placed.png")
+            exit(0)
+        }
+    }
+}
