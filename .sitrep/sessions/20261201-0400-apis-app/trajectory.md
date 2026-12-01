@@ -39,3 +39,20 @@
 
 - M0~M2와 M3 일부(변경·파일), M7 일부(서명·NOTICE) 완료. M3 터미널, M4, M5, M6, 공증 남음
 - 결정 요청: D1 SwiftTerm 승인, D2 공증 프로필, D3 릴레이 서버 접근
+
+### 12:30 · D1 결정 · SwiftTerm 승인(사용자)
+
+- 터미널 탭: 이진 프레임 수신, TerminalHub, SwiftTerm 1.99.4(빌드 플러그인은 빌드 정보만 생성함을 확인), 실제 셸 출력·색 확인
+
+### 12:40 · T5 완료 · 작업대
+
+- 데몬 수정 없이 mcpServers로 작업대 도구(apis-bench) 연결, -livebench 통과(에이전트가 bench_check로 체크)
+- 발견: 도구 기록을 사람 편집보다 먼저 얹어 체크가 안 보이던 순서를 고침
+
+### 12:45 · T4 완료 · 사이드 채팅
+
+- agent.fork_context 첨부로 배경 에이전트를 만들고 -sidecheck 통과
+
+### 12:50 · T6·T8 · CLI·SSH·데몬 이름
+
+- apis CLI 설치·동작 확인, SSH 원격은 시험할 호스트 없음, 데몬 프로세스 이름 Apis Daemon(서버 typecheck·lint 통과)

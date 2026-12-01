@@ -265,7 +265,7 @@ struct Sidebar: View {
             Spacer(minLength: 0)
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "프로젝트 추가", action: model.isLive ? { model.addProject() } : nil)
-                SideButton(icon: "host", text: "이 Mac", small: model.connectionLabel)
+                SideButton(icon: "host", text: AppTools.remoteHost ?? "이 Mac", small: model.connectionLabel)
                 SideButton(icon: "gear", text: "설정")
             }
         }

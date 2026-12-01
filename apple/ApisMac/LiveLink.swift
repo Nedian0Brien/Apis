@@ -55,6 +55,14 @@ final class LiveLink {
         self.model = model
         observe()
         store.start()
+        // 첫 실행 확인: 에이전트를 띄울 Claude Code가 이 Mac에 있는지(데몬은 사용자가 설치한 claude를 쓴다)
+        if AppTools.remoteHost == nil, !Self.hasCommand("claude") {
+            model.liveError("이 Mac에서 Claude Code(claude)를 찾지 못했다. Claude Code를 설치한 뒤 Apis를 다시 연다")
+        }
+    }
+
+    static func hasCommand(_ name: String) -> Bool {
+        (DaemonHost.loginEnvironment["PATH"] ?? "").split(separator: ":").contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(name)") }
     }
 
     private func observe() {

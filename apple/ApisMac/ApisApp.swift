@@ -31,10 +31,16 @@ struct ApisApp: App {
 
     init() {
         let defaults = UserDefaults.standard
+        // `-installcli YES`: 명령줄 도구를 설치하고 결과를 찍은 뒤 끝낸다
+        if defaults.bool(forKey: "installcli") {
+            print(MainActor.assumeIsolated { AppTools.installCLI() })
+            exit(0)
+        }
         if Self.sampleMode {
             model = ZoomModel()
         } else {
             let external = defaults.string(forKey: "daemon").flatMap(URL.init(string:))
+                ?? defaults.string(forKey: "ssh").map { AppTools.startTunnel($0) }
             let store = AgentStore(url: external ?? DaemonHost.shared.url)
             let link = LiveLink(store: store)
             model = ZoomModel(live: link)
@@ -405,6 +411,17 @@ struct ApisApp: App {
                 Button("프로젝트 추가…") { model.addProject() }
                     .keyboardShortcut("o", modifiers: .command)
                     .disabled(!model.isLive)
+                Divider()
+                Button("원격 데몬에 연결…") {
+                    if let host = AppTools.ask("원격 데몬에 연결", "SSH로 들어갈 수 있는 호스트의 이름을 적는다(키로 들어가는 호스트). 그 호스트의 데몬(기본 포트 6767)에 붙는다. 다른 포트면 호스트:포트로 적는다.", placeholder: "devbox 또는 devbox:6767") {
+                        AppTools.relaunch(remote: host)
+                    }
+                }
+                .disabled(Self.sampleMode)
+                Button("이 Mac의 데몬으로") { AppTools.relaunch(remote: nil) }
+                    .disabled(AppTools.remoteHost == nil)
+                Button("명령줄 도구 설치") { AppTools.tell(AppTools.installCLI()) }
+                    .disabled(Self.sampleMode)
             }
             CommandMenu("확대 단계") {
                 Button("확대") { model.step(1) }

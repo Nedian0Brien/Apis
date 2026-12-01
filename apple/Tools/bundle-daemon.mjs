@@ -111,4 +111,6 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.copyFileSync(path.join(root, "package.json"), path.join(out, "package.json"));
 visit(path.join(root, "packages", "server"));
+// 명령줄 도구(apis → paseo CLI)도 같은 모양으로 싣는다
+visit(path.join(root, "packages", "cli"));
 console.log(`packages: ${copiedDirs.size}`);
