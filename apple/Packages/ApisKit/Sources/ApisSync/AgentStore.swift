@@ -260,18 +260,25 @@ public final class AgentStore {
     }
 
     /// 새 티켓: 그 폴더에서 일할 최상위 에이전트를 만들고 첫 요청을 보낸다.
+    /// `mcpServers`는 데몬이 에이전트에 그대로 넘기는 MCP 서버 설정이다(작업대 도구 등).
     public func create(cwd: String, prompt: String, provider: String = "claude", model: String? = nil,
-                       modeId: String? = nil, thinking: String? = nil, title: String? = nil) async throws -> String
+                       modeId: String? = nil, thinking: String? = nil, title: String? = nil,
+                       mcpServers: [String: JSONValue]? = nil, labels: [String: String] = [:]) async throws -> String
     {
+        var config: [String: JSONValue] = ["provider": .string(provider), "cwd": .string(cwd)]
+        if let model { config["model"] = .string(model) }
+        if let modeId { config["modeId"] = .string(modeId) }
+        if let thinking { config["thinkingOptionId"] = .string(thinking) }
+        if let title { config["title"] = .string(title) }
+        if let mcpServers { config["mcpServers"] = .object(mcpServers) }
+        var allLabels = labels
+        allLabels["apis"] = "ticket"
+        let body = config
+        let labelValue = JSONValue.object(allLabels.mapValues { .string($0) })
         let res = try await conn.request({ id in
-            CreateAgentRequestMessage(
-                config: CreateAgentRequestMessageConfig(
-                    provider: provider, cwd: cwd, modeId: modeId, model: model, thinkingOptionId: thinking, title: title
-                ),
-                initialPrompt: prompt, clientMessageId: UUID().uuidString.lowercased(), labels: ["apis": "ticket"],
-                requestId: id
-            )
-        }, as: JSONValue.self, timeout: 60)
+            ["type": "create_agent_request", "config": .object(body), "initialPrompt": .string(prompt),
+             "clientMessageId": .string(UUID().uuidString.lowercased()), "labels": labelValue, "requestId": .string(id)]
+        }, timeout: 60)
         let created = try res["payload"]?["agent"].map { try $0.decode(AgentSnapshot.self) }
         if let created {
             agents[created.id] = agents[created.id] ?? Agent(snapshot: created, project: nil)

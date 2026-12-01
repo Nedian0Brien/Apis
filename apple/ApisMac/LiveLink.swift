@@ -21,6 +21,18 @@ final class LiveLink {
     var targetProject: String?
 
     struct Question { let header: String; let spec: AskSpec }
+    /// 티켓마다 처음 읽은 작업대 저장본
+    private var storedBench: [String: LiveBench.Stored] = [:]
+
+    /// 작업대 파일의 이름: 앱이 만든 티켓은 만들 때 정한 열쇠, 그 밖은 에이전트 id
+    static func benchKey(_ s: AgentSnapshot) -> String { s.labels?["apisBench"] ?? s.id }
+
+    /// 작업대 도구(MCP) 설정: 앱에 실은 Node로 앱에 실은 스크립트를 띄운다
+    static func benchServer(key: String) -> [String: JSONValue]? {
+        guard let node = DaemonHost.nodeBinary(), let script = Bundle.main.url(forResource: "bench-mcp", withExtension: "mjs") else { return nil }
+        return ["apis-bench": ["type": "stdio", "command": .string(node.path), "args": [.string(script.path)],
+                               "env": ["APIS_BENCH_FILE": .string(LiveBench.eventsFile(key).path)]]]
+    }
     static let alwaysLabel = "이런 작업은 늘 허락"
 
     /// 오른쪽 칸의 변경·파일(지금 보는 티켓의 폴더)
@@ -67,12 +79,29 @@ final class LiveLink {
             if used[name]! > 1 { name += " (\(used[name]!))" }
             let state = rowState(a)
             let project = a.project?.projectName ?? URL(fileURLWithPath: s.cwd).lastPathComponent
-            let turns = Self.turns(from: store.timelines[a.id] ?? [], agent: s, cwd: s.cwd)
+            let built = Self.turns(from: store.timelines[a.id] ?? [], agent: s, cwd: s.cwd)
+            var turns = built
+
+            let bench = model.benches[a.id] ?? { let b = BenchModel(); model.benches[a.id] = b; return b }()
+            let key = Self.benchKey(a.snapshot)
+            if storedBench[key] == nil { storedBench[key] = LiveBench.load(key) }
+            bench.labels = turns.map(\.request)
+            bench.liveBase = LiveBench.base(for: key, turns: turns, stored: storedBench[key]!)
+            let turnCount = turns.count
+            let events = LiveBench.events(key)
+            bench.liveAfter = { s in LiveBench.applyEvents(&s, events: events, turnCount: turnCount) }
+            if bench.onEdit == nil {
+                bench.onEdit = { [weak bench] in
+                    guard let bench else { return }
+                    LiveBench.save(key, state: bench.state(run: nil, now: Date().timeIntervalSinceReferenceDate, size: CGSize(width: 800, height: 600)))
+                }
+            }
+            // 요청과 함께 전해진 작업대의 표시를 그 턴의 요청 아래에 둔다
+            let benchNow = bench.state(run: nil, now: Date().timeIntervalSinceReferenceDate, size: CGSize(width: 800, height: 600))
+            for i in turns.indices { turns[i].att = LiveBench.sentLines(benchNow, turn: i) }
             rows.append(TicketRow(name: name, state: state, project: project, when: Self.when(s.updatedAt), line: line(of: a, turns: turns)))
             let mark: MarkState = state == .ask ? .needsInput : state == .run ? .running : state == .new ? .done : .idle
             tickets.append(Ticket(id: a.id, title: name, repo: project, state: mark, column: .working, lastLine: rows.last!.line, turns: turns))
-            if model.benches[a.id] == nil { let b = BenchModel(); b.labels = turns.map(\.request); model.benches[a.id] = b }
-            else { model.benches[a.id]?.labels = turns.map(\.request) }
         }
         markNew(tickets, model: model)
         model.tickets = tickets
@@ -190,7 +219,7 @@ final class LiveLink {
                     continue
                 }
                 close(done: true)
-                request = m.text
+                request = m.text.components(separatedBy: "\n\n[작업대에서 함께 전한 것]").first ?? m.text
                 turnId = "t" + (m.messageId ?? String(e.seqStart))
             case .assistantMessage(let m):
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }
@@ -272,6 +301,20 @@ final class LiveLink {
         case .unrecognized: return nil
         }
         var step: ToolStep
+        // 작업대 도구(apis-bench): 시안의 「작업대」 카드로
+        if base.name.hasPrefix("mcp__apis-bench__") {
+            let action = String(base.name.dropFirst("mcp__apis-bench__".count))
+            var input: JSONValue?
+            if case .unknown(let u) = base.detail { input = u.input }
+            let id = input?["id"]?.stringValue ?? ""
+            switch action {
+            case "bench_check": step = ToolStep(kind: .canvas, name: "작업대", target: "할 일 체크", summary: id)
+            case "bench_reply": step = ToolStep(kind: .canvas, name: "작업대", target: "댓글에 답", summary: firstLine(input?["text"]?.stringValue ?? id, limit: 40))
+            default: step = ToolStep(kind: .canvas, name: "작업대", target: "메모", summary: firstLine(input?["text"]?.stringValue ?? "", limit: 40))
+            }
+            if base.status == "failed" { step.ok = false }
+            return step
+        }
         switch base.detail {
         case .shell(let d):
             let cmd = d.command.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -486,12 +529,15 @@ final class LiveLink {
         Task {
             do {
                 let claude = provider == "claude"
+                let key = UUID().uuidString.lowercased()
                 let id = try await store.create(
                     cwd: cwd, prompt: prompt, provider: provider,
                     model: claude ? settings["model"].flatMap(Self.modelId) : nil,
                     modeId: claude ? settings["perm"].flatMap { Self.modeIds[$0] } : nil,
                     thinking: claude ? settings["effort"].flatMap { Self.effortIds[$0] } : nil,
-                    title: nil
+                    title: nil,
+                    mcpServers: Self.benchServer(key: key),
+                    labels: ["apisBench": key]
                 )
                 targetProject = cwd
                 if !id.isEmpty { model?.liveCreated(id) }

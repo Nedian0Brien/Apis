@@ -77,7 +77,20 @@ extension ZoomModel {
             dock.working = true
             if dock.trayShown { dock.question = DockState.more; dock.soft = true } else { dock.question = ""; dock.soft = false }
             busy(0.4)
-            live.send(text, to: ticketID)
+            // 작업대에서 짚은 것이 있으면 요청에 함께 보내고, 보낸 것으로 표시한다(새 턴의 번호)
+            var message = text
+            let s = bench.state(run: nil, now: now, size: CGSize(width: 800, height: 600))
+            if let att = LiveBench.attachment(s) {
+                message += att.text
+                let turn = ticket.turns.count
+                let items = att.items
+                bench.edit { s in
+                    for p in items {
+                        if let c = p.conn, c < s.conns.count { s.conns[c].sent = turn } else if !p.line.fixed { s.items[p.id]?.sent = turn }
+                    }
+                }
+            }
+            live.send(message, to: ticketID)
             return
         }
         gulps += 1

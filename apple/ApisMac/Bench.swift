@@ -211,8 +211,8 @@ enum Bench {
 
     /// 마크가 올린 것: 그 턴의 자리에 위에서 아래로 쌓인다. 놓을 자리가 이미 있는 것과 겹치면 아래로 비킨다.
     @discardableResult
-    static func sheet(_ s: inout BenchState, _ kind: BenchKind, dir: String = "", name: String, meta: String = "", turn: Int, rows: [CodeRow] = [], addr: String = "", born: Double? = nil, configure: (inout BenchItem) -> Void = { _ in }) -> String {
-        var it = BenchItem(id: s.newId(), kind: kind, x: frameX + Double(turn) * frameW, y: s.colY[turn] ?? frameY, turn: turn)
+    static func sheet(_ s: inout BenchState, _ kind: BenchKind, dir: String = "", name: String, meta: String = "", turn: Int, rows: [CodeRow] = [], addr: String = "", id: String? = nil, born: Double? = nil, configure: (inout BenchItem) -> Void = { _ in }) -> String {
+        var it = BenchItem(id: id ?? s.newId(), kind: kind, x: frameX + Double(turn) * frameW, y: s.colY[turn] ?? frameY, turn: turn)
         it.dir = dir; it.name = name; it.meta = meta; it.rows = rows; it.addr = addr.isEmpty ? dir + name : addr; it.bornAt = born
         configure(&it)
         let h = it.size.height
@@ -472,7 +472,26 @@ final class BenchModel {
     /// 다른 티켓의 작업대: 마크가 캔버스에 올린 것은 예시로 만들지 않았다. 턴의 자리(고리와 요청)만 놓인 빈 캔버스다(시안 emptyBench)
     var labels: [String]?
 
+    /// 실제 데몬의 티켓: 타임라인과 저장한 것으로 만든 바탕(LiveBench). 사람이 다룬 것이 그 위에 얹힌다.
+    var liveBase: BenchState?
+    /// 사람이 다룬 뒤에 부른다(티켓의 작업대를 파일에 남긴다)
+    @ObservationIgnored var onEdit: (() -> Void)?
+    /// 사람이 다룬 것 뒤에 얹는 것(마크의 작업대 도구 기록)
+    @ObservationIgnored var liveAfter: ((inout BenchState) -> Void)?
+
     func state(run: BenchRun?, now: Double, size: CGSize) -> BenchState {
+        if let base = liveBase {
+            var s = base
+            for e in edits { e.apply(&s) }
+            liveAfter?(&s)
+            if let p = dragPos, s.items[p.id] != nil {
+                if s.items[p.id]!.pinned { s.items[p.id]!.px = p.x; s.items[p.id]!.py = p.y }
+                else { s.items[p.id]!.x = p.x; s.items[p.id]!.y = p.y; if p.w > 0 { s.items[p.id]!.w = p.w; s.items[p.id]!.h = p.h } }
+            }
+            if let shown = shownOverride, shownAt >= s.shownAt { s.shown = shown }
+            if let m = camMove, m.at >= s.camAt { s.camFrom = m.from; s.camTo = m.to; s.camAt = m.animated ? m.at : -1e9 }
+            return s
+        }
         if let labels {
             var s = BenchState()
             s.labels = labels.enumerated().map { ($0.offset, $0.element) }
@@ -510,9 +529,13 @@ final class BenchModel {
         return s
     }
 
-    func edit(_ undoable: Bool = false, _ f: @escaping (inout BenchState) -> Void) { edits.append(Edit(undoable: undoable, apply: f)) }
+    func edit(_ undoable: Bool = false, _ f: @escaping (inout BenchState) -> Void) {
+        edits.append(Edit(undoable: undoable, apply: f))
+        if let onEdit { Task { @MainActor in onEdit() } }
+    }
 
     func undo() {
+        defer { if let onEdit { Task { @MainActor in onEdit() } } }
         if let i = edits.lastIndex(where: { $0.undoable }) { edits.remove(at: i); return }
         uncheck = true
     }

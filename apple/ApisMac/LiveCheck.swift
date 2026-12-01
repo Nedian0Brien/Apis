@@ -128,3 +128,78 @@ enum LiveCheck {
         }
     }
 }
+
+/// 작업대 확인: 새 티켓이 파일을 고치면 종이가 올라오고, 사람이 적은 할 일이 다음 요청에 함께 가며,
+/// 에이전트가 작업대 도구로 체크한다. `-daemon … -livebench <폴더> -livecwd <git 폴더>`
+@MainActor
+enum LiveBenchCheck {
+    static func run(_ m: ZoomModel) {
+        let d = UserDefaults.standard
+        guard let dir = d.string(forKey: "livebench"), let live = m.live else { return }
+        let cwd = d.string(forKey: "livecwd") ?? "/tmp/apis-git"
+        var log: [String] = []
+        let start = Date()
+        func note(_ s: String) {
+            let line = String(format: "%6.1f ", Date().timeIntervalSince(start)) + s
+            print(line); log.append(line)
+            try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
+        }
+        var n = 0
+        func shot(_ name: String) { n += 1; WindowShot.write(dir + String(format: "/%02d-", n) + name + ".png") }
+        func wait(_ what: String, _ seconds: Double, _ cond: @escaping () -> Bool) async -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end { if cond() { note("ok  \(what)"); return true }; try? await Task.sleep(for: .milliseconds(250)) }
+            note("FAIL \(what)"); return false
+        }
+        func benchState() -> BenchState { m.bench.state(run: nil, now: m.now, size: CGSize(width: 800, height: 600)) }
+
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            _ = await wait("연결", 15) { if case .connected = live.store.connection { return true }; return false }
+            m.settings["model"] = "Haiku 5.5"; m.settings["perm"] = "묻지 않음"; m.settings["effort"] = "낮음"
+            live.addProject(cwd)
+            m.rightShown = true; m.rightTab = "bench"
+            let before = Set(live.store.tickets.map(\.id))
+            m.snap(to: 0)
+            try? await Task.sleep(for: .seconds(1))
+            m.boardDock.text = "In app.py, change the greet function to return f\"hey, {name}\" using the Edit tool. Then reply done."
+            m.boardGive()
+            _ = await wait("새 티켓", 30) { live.store.tickets.contains { !before.contains($0.id) } }
+            guard let id = live.store.tickets.first(where: { !before.contains($0.id) })?.id else { note("끝"); exit(0) }
+            m.select(ticket: id)
+            m.snap(to: 1)
+            _ = await wait("고치고 끝남", 120) { live.store.agents[id]?.snapshot.status == "idle" && benchState().items.values.contains { $0.kind == .code } }
+            try? await Task.sleep(for: .seconds(1.5))
+            shot("paper")
+            // 사람이 작업대에 할 일을 적는다(손으로 적는 것과 같은 편집)
+            let turn = max(0, m.ticket.turns.count - 1)
+            m.bench.edit(true) { s in
+                var t = BenchItem(id: s.newId(), kind: .text, x: Bench.frameX + Double(turn) * Bench.frameW + Bench.sheetW + 60, y: Bench.frameY, turn: turn, made: "user")
+                t.text = "README.md에 bench ok 한 줄 더하기"
+                s.add(t)
+            }
+            try? await Task.sleep(for: .seconds(1))
+            let pending = Bench.pending(benchState()).count
+            note(pending > 0 ? "ok  전해질 줄 \(pending)개" : "FAIL 전해질 줄 없음")
+            shot("pending")
+            m.dock.text = "Do the to-do from the bench. When finished, call the bench_check tool with its id."
+            m.give()
+            _ = await wait("일하는 중", 30) { live.store.agents[id]?.snapshot.status == "running" }
+            _ = await wait("끝남", 150) { live.store.agents[id]?.snapshot.status == "idle" }
+            try? await Task.sleep(for: .seconds(2))
+            let s = benchState()
+            let sent = s.items.values.contains { $0.made == "user" && $0.sent != nil }
+            note(sent ? "ok  할 일이 요청과 함께 전해진 것으로 표시됨" : "FAIL 전해진 표시 없음")
+            let checked = s.items.values.contains { $0.made == "user" && $0.chk }
+            note(checked ? "ok  에이전트가 작업대 도구로 체크함" : "note 체크 없음(에이전트가 도구를 쓰지 않음)")
+            let key = LiveLink.benchKey(live.store.agents[id]!.snapshot)
+            note("저장 파일: " + (FileManager.default.fileExists(atPath: LiveBench.userFile(key).path) ? "있음" : "없음")
+                 + ", 도구 기록: " + ((try? String(contentsOf: LiveBench.eventsFile(key), encoding: .utf8)) ?? "없음").trimmingCharacters(in: .whitespacesAndNewlines))
+            m.snap(to: 2)
+            try? await Task.sleep(for: .seconds(1.5))
+            shot("after")
+            note("끝")
+            exit(0)
+        }
+    }
+}
