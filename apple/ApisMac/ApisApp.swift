@@ -435,6 +435,14 @@ struct ApisApp: App {
                 PairMenuButton()
                     .disabled(Self.sampleMode || AppTools.remoteHost != nil)
             }
+            CommandGroup(after: .pasteboard) {
+                Divider()
+                Button("마지막 답 복사") { model.copyLastAnswer() }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
+                    .disabled(!model.isLive)
+                Button("이 티켓의 대화 복사") { model.copyTranscript() }
+                    .disabled(!model.isLive)
+            }
             CommandMenu("확대 단계") {
                 Button("확대") { model.step(1) }
                     .keyboardShortcut("=", modifiers: .command)

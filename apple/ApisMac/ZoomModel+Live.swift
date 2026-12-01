@@ -174,6 +174,30 @@ extension ZoomModel {
         return MarkRole.models[provider] ?? []
     }
 
+    /// 지금 티켓의 마지막 답을 클립보드에
+    func copyLastAnswer() {
+        guard let t = ticket.turns.last(where: { $0.answer != nil }), let a = t.answer else { liveError("복사할 답이 없다"); return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(a, forType: .string)
+    }
+
+    /// 지금 티켓의 대화 전체(요청, 도구, 답)를 마크다운으로 클립보드에
+    func copyTranscript() {
+        var out = "# " + ticket.title + "\n"
+        for t in ticket.turns {
+            out += "\n## 요청\n\n" + t.request + "\n"
+            for step in t.steps {
+                switch step {
+                case .say(_, let text): out += "\n" + text + "\n"
+                case .user(_, let text): out += "\n> " + text + "\n"
+                case .tool(let s): out += "\n- " + s.name + " `" + s.target + "`" + (s.brief.isEmpty ? "" : " — " + s.brief) + "\n"
+                }
+            }
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(out, forType: .string)
+    }
+
     /// 제목 줄의 브랜치
     var branchName: String? {
         if let live { return live.branch(ticketID) }

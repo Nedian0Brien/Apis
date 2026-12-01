@@ -84,9 +84,10 @@ struct Prose: View {
     var color: ThemeColor = Tok.fg
 
     var body: some View {
-        Text(text)
+        Text(ChatMarkdown.attributed(text))
             .font(.system(size: ChatMetrics.textSize))
             .lineHeight(.exact(points: ChatMetrics.lineBox))
+            .textSelection(.enabled)
             .foregroundStyle(color)
             .fixedSize(horizontal: lines == 1, vertical: true)
             .offset(y: ChatMetrics.textDrop)

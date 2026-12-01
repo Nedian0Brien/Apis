@@ -141,6 +141,7 @@ final class LiveLink {
         for k in seeking {
             rows.insert(TicketRow(name: k.name, state: .run, project: "", when: "방금", line: "홈 레포의 포인터 확인"), at: 0)
         }
+        LiveNotify.update(rows, ids: Dictionary(tickets.map { ($0.title, $0.id) }, uniquingKeysWith: { a, _ in a }))
         markNew(tickets, model: model)
         model.tickets = tickets
         if rows.map(\.name) != model.boardTickets.map(\.name) || rows.map(\.state) != model.boardTickets.map(\.state)
