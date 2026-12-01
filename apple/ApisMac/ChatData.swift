@@ -70,7 +70,7 @@ enum Step: Identifiable, Sendable {
     var said: String? { if case .say(_, let text) = self { text } else { nil } }
 }
 
-/// 예시 데이터를 짧게 쓰기 위한 걸음. 턴이 번호를 붙여 `Step`으로 바꾼다.
+/// 턴의 걸음을 짧게 쓰기 위한 것. 턴이 번호를 붙여 `Step`으로 바꾼다.
 enum Draft: Sendable {
     case say(String)
     case user(String)

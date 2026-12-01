@@ -7,7 +7,8 @@ import AppKit
 enum LiveCheck {
     static func run(_ m: ZoomModel) {
         let d = UserDefaults.standard
-        guard let dir = d.string(forKey: "livecheck"), let live = m.live else { return }
+        guard let dir = d.string(forKey: "livecheck") else { return }
+        let live = m.live
         let cwd = d.string(forKey: "livecwd") ?? "/tmp/apis-git"
         var log: [String] = []
         func note(_ s: String) {
@@ -135,7 +136,8 @@ enum LiveCheck {
 enum LiveBenchCheck {
     static func run(_ m: ZoomModel) {
         let d = UserDefaults.standard
-        guard let dir = d.string(forKey: "livebench"), let live = m.live else { return }
+        guard let dir = d.string(forKey: "livebench") else { return }
+        let live = m.live
         let cwd = d.string(forKey: "livecwd") ?? "/tmp/apis-git"
         var log: [String] = []
         let start = Date()
@@ -151,7 +153,7 @@ enum LiveBenchCheck {
             while Date() < end { if cond() { note("ok  \(what)"); return true }; try? await Task.sleep(for: .milliseconds(250)) }
             note("FAIL \(what)"); return false
         }
-        func benchState() -> BenchState { m.bench.state(run: nil, now: m.now, size: CGSize(width: 800, height: 600)) }
+        func benchState() -> BenchState { m.bench.state(now: m.now, size: CGSize(width: 800, height: 600)) }
 
         Task { @MainActor in
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -209,7 +211,8 @@ enum LiveBenchCheck {
 enum SideChatCheck {
     static func run(_ m: ZoomModel) {
         let d = UserDefaults.standard
-        guard let dir = d.string(forKey: "sidecheck"), let live = m.live else { return }
+        guard let dir = d.string(forKey: "sidecheck") else { return }
+        let live = m.live
         Task { @MainActor in
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             var log: [String] = []
@@ -242,7 +245,8 @@ enum SideChatCheck {
 enum SeekCheck {
     static func run(_ m: ZoomModel) {
         let d = UserDefaults.standard
-        guard let dir = d.string(forKey: "seekcheck"), let live = m.live else { return }
+        guard let dir = d.string(forKey: "seekcheck") else { return }
+        let live = m.live
         Task { @MainActor in
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             var log: [String] = []
@@ -277,7 +281,8 @@ enum SeekCheck {
 enum DogfoodCheck {
     static func run(_ m: ZoomModel) {
         let d = UserDefaults.standard
-        guard let dir = d.string(forKey: "dogfood"), let live = m.live else { return }
+        guard let dir = d.string(forKey: "dogfood") else { return }
+        let live = m.live
         let cwd = d.string(forKey: "livecwd") ?? "/tmp/apis-dogfood"
         let start = Date()
         var log: [String] = []

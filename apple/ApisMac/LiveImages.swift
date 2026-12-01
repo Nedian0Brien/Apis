@@ -20,7 +20,7 @@ enum LiveImages {
         guard !installed else { return }
         installed = true
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak model] e in
-            guard let model, model.isLive, e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+            guard let model, e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
                   e.charactersIgnoringModifiers == "v" else { return e }
             let pb = NSPasteboard.general
             guard pb.string(forType: .string) == nil else { return e }

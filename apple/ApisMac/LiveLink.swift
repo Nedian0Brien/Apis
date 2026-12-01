@@ -4,7 +4,7 @@ import ApisProtocol
 import ApisSync
 
 /// 데몬의 상태(AgentStore)를 화면의 모델(ZoomModel)로 옮기는 다리.
-/// 화면 코드는 예시 데이터 때와 같은 타입(Ticket, TicketRow, Turn, ToolStep, DockState)을 본다.
+/// 화면 코드는 Ticket, TicketRow, Turn, ToolStep, DockState를 본다.
 @MainActor
 final class LiveLink {
     let store: AgentStore
@@ -129,11 +129,11 @@ final class LiveLink {
             if bench.onEdit == nil {
                 bench.onEdit = { [weak bench] in
                     guard let bench else { return }
-                    LiveBench.save(key, state: bench.state(run: nil, now: Date().timeIntervalSinceReferenceDate, size: CGSize(width: 800, height: 600)))
+                    LiveBench.save(key, state: bench.state(now: Date().timeIntervalSinceReferenceDate, size: CGSize(width: 800, height: 600)))
                 }
             }
             // 요청과 함께 전해진 작업대의 표시를 그 턴의 요청 아래에 둔다
-            let benchNow = bench.state(run: nil, now: Date().timeIntervalSinceReferenceDate, size: CGSize(width: 800, height: 600))
+            let benchNow = bench.state(now: Date().timeIntervalSinceReferenceDate, size: CGSize(width: 800, height: 600))
             for i in turns.indices { turns[i].att = (model.sentPicks[a.id]?[i] ?? []) + LiveBench.sentLines(benchNow, turn: i) }
             rows.append(TicketRow(name: name, state: state, project: project, when: Self.when(s.updatedAt), line: line(of: a, turns: turns)))
             let mark: MarkState = state == .ask ? .needsInput : state == .run ? .running : state == .new ? .done : .idle
@@ -176,7 +176,7 @@ final class LiveLink {
                 if !seenTurns.contains(turn.id) {
                     seenTurns.insert(turn.id)
                     if !first, loaded.contains(t.id) {
-                        model.sentBorn[turn.id] = model.now
+                        model.bornAt[turn.id] = model.now
                         model.landings += 1
                         if t.id == model.ticketID {
                             if let prev = model.ticket.turns.last?.id, prev != turn.id { model.pins[prev] = nil }
@@ -187,11 +187,11 @@ final class LiveLink {
                 }
                 for step in turn.steps where !seenSteps.contains(step.id) {
                     seenSteps.insert(step.id)
-                    if !first, loaded.contains(t.id) { model.sentBorn[step.id] = model.now }
+                    if !first, loaded.contains(t.id) { model.bornAt[step.id] = model.now }
                 }
                 if turn.done, let answer = turn.steps.last, !seenSteps.contains(answer.id + "-answer") {
                     seenSteps.insert(answer.id + "-answer")
-                    if !first, loaded.contains(t.id) { model.sentBorn[turn.id + "-answer"] = model.now }
+                    if !first, loaded.contains(t.id) { model.bornAt[turn.id + "-answer"] = model.now }
                 }
             }
             if first { loaded.insert(t.id) }

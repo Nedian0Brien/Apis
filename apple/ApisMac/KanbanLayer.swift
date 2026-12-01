@@ -31,8 +31,8 @@ struct KanbanLayout {
         colX = xs; colW = ws
         var y = 4 + Self.header
         let seeking = tickets.contains { $0.project.isEmpty }
-        // 프로젝트 줄: 예시의 순서를 먼저, 그 밖의 프로젝트는 티켓이 놓인 순서대로
-        var projects = Tickets.projects.filter { p in tickets.contains { $0.project == p } }
+        // 프로젝트 줄: 티켓이 놓인 순서대로
+        var projects: [String] = []
         for t in tickets where !t.project.isEmpty && !projects.contains(t.project) { projects.append(t.project) }
         let names: [String?] = (seeking ? [nil] : []) + projects.map { Optional($0) }
         for name in names {
@@ -125,7 +125,6 @@ struct KanbanLayer: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(!model.isLive)
                     .foregroundStyle(Tok.dim).offset(x: 22, y: layout.addTop + 12)
                 }
                 .frame(width: size.width, height: layout.height, alignment: .topLeading)
@@ -252,7 +251,7 @@ struct KanbanDock: View {
                     .frame(width: 54, height: 54)
             },
             field: {
-                if ApisApp.offscreen { DockFieldStill(state: model.boardDock) } else { BoardField(model: model) }
+                BoardField(model: model)
             },
             onSend: { model.boardGive() },
             onMic: { model.focusTick += 1 },
@@ -311,14 +310,10 @@ struct Spark: View {
     }
 }
 
-/// 판의 스크롤. 화면 밖에서 찍을 때는(ImageRenderer는 스크롤 뷰를 그리지 못한다) 맨 위부터 잘라 그린다.
+/// 판의 스크롤
 struct BoardScroll<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        if ApisApp.offscreen {
-            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
-        } else {
-            ScrollView(.vertical) { content }.scrollIndicators(.never)
-        }
+        ScrollView(.vertical) { content }.scrollIndicators(.never)
     }
 }

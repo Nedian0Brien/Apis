@@ -56,7 +56,7 @@ struct PairWindow: View {
     }
 
     private func load() async {
-        guard let live = model.live else { note = "예시 데이터로 연 앱이다"; return }
+        let live = model.live
         for _ in 0..<20 {
             if case .connected = live.store.connection { break }
             try? await Task.sleep(for: .milliseconds(500))

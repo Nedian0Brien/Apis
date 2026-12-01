@@ -24,7 +24,7 @@ struct MarkRole: Identifiable {
         MarkRole(face: 3, key: "cmd", name: "명령", icon: "slash", pick: false, kind: .scroll, hint: "고르기", items: [("/review", "바뀐 코드를 검토"), ("/test", "테스트 실행"), ("/commit", "커밋 만들기"), ("/compact", "대화 줄이기"), ("/plan", "계획부터 세우기"), ("/explain", "코드 설명"), ("/fix", "실패한 검사 고치기"), ("/docs", "문서 맞추기"), ("/clear", "대화 비우기")]),
         MarkRole(face: 4, key: "provider", name: "모델 프로바이더", icon: "terminal", pick: true, items: [("Claude Code", ""), ("Codex", ""), ("OpenCode", "")]),
     ]
-    /// 프로바이더마다 고를 수 있는 모델(예시)
+    /// 데몬의 모델 목록을 아직 받지 못했을 때 보이는 모델
     static let models: [String: [String]] = ["Claude Code": ["Fable 5.2", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"], "Codex": ["기본 모델"], "OpenCode": ["기본 모델"]]
 
     static let icons: [String: String] = [
@@ -47,12 +47,10 @@ struct MarkOverlay: View {
     /// 레일 마크의 가운데(창 좌표)
     let origin: CGPoint
     @State private var hot: Int?
-    @State private var shown = ApisApp.offscreen
+    @State private var shown = false
 
     init(model: ZoomModel, size: CGSize, origin: CGPoint) {
         self.model = model; self.size = size; self.origin = origin
-        // 화면 밖에서 찍을 때는 열린 모습(처음 고를 면이 빛나는 채)으로 그린다
-        if ApisApp.offscreen, let key = model.overlayKey { _hot = State(initialValue: MarkRole.all.first { $0.key == key }?.face) }
     }
     @Environment(\.colorScheme) private var scheme
 
@@ -100,7 +98,6 @@ struct MarkOverlay: View {
         }
         .frame(width: size.width, height: size.height)
         .onAppear {
-            guard !ApisApp.offscreen else { return }
             shown = false
             DispatchQueue.main.async { shown = true; if let key = model.overlayKey { hot = MarkRole.all.first { $0.key == key }?.face } }
         }
@@ -245,11 +242,11 @@ struct OptionList: View {
     let role: MarkRole
     let right: Bool
     let close: () -> Void
-    @State private var appeared = ApisApp.offscreen
+    @State private var appeared = false
 
     var body: some View {
         let items: [(String, String)] = role.key == "model" ? model.modelChoices.map { ($0, "") }
-            : role.key == "cmd" && model.isLive ? (model.liveCommands[model.ticketID] ?? []) : role.items
+            : role.key == "cmd" ? (model.liveCommands[model.ticketID] ?? []) : role.items
         let list = VStack(alignment: right ? .leading : .trailing, spacing: 1) {
             ForEach(Array(items.enumerated()), id: \.offset) { j, item in
                 let on = role.pick && model.setting(role.key) == item.0

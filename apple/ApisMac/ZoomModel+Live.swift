@@ -3,7 +3,6 @@ import Foundation
 
 /// 실제 데몬에 붙었을 때(LiveLink)의 받침·칸반 동작. 화면의 움직임(받침이 나오고 감기기, 카드가 미끄러지기)은 예시 때와 같다.
 extension ZoomModel {
-    var isLive: Bool { live != nil }
 
     /// 칸반과 사이드바의 줄을 데몬의 상태로 바꾼다. 상태가 바뀐 카드는 새 열로 미끄러지고 그 마크가 한 번 몸짓한다.
     func liveBoard(_ rows: [TicketRow]) {
@@ -26,7 +25,6 @@ extension ZoomModel {
 
     /// 프로젝트 줄의 순서: 칸반과 사이드바가 같이 쓴다.
     var projects: [String] {
-        guard isLive else { return Tickets.projects }
         var out: [String] = []
         for t in boardTickets where !t.project.isEmpty && !out.contains(t.project) { out.append(t.project) }
         return out
@@ -37,12 +35,11 @@ extension ZoomModel {
         asks = []
         askedOne = 0
         askedAll = 0
-        askThen = nil
-        askFor(specs) { _ in }
+        askFor(specs)
     }
 
     func liveClearAsk() {
-        asks = []; askedOne = 0; askedAll = 0; askThen = nil
+        asks = []; askedOne = 0; askedAll = 0
         dock.asking = nil; dock.chosen = []; dock.note = ""
         if dock.working { dock.trayShown = false; dock.question = "" }
         busy(0.6)
@@ -65,7 +62,7 @@ extension ZoomModel {
             // 받침 위에 쌓인 것이 있으면 위에서부터 하나가 마크에게 가서 다음 턴이 된다
             if let next = dock.queue.first(where: { $0.goneAt == nil }) {
                 let id = ticketID
-                liveHand(next.id) { m in m.live?.send(next.text, to: id) }
+                liveHand(next.id) { m in m.live.send(next.text, to: id) }
                 return
             }
         }
@@ -127,7 +124,7 @@ extension ZoomModel {
 
     /// 판 아래에서 만든 새 티켓에 들어간다.
     func liveCreated(_ id: String) {
-        live?.open(id)
+        live.open(id)
         if tickets.contains(where: { $0.id == id }) {
             boardSpark = (ticket(id)?.title ?? "", now)
         }
@@ -145,7 +142,6 @@ extension ZoomModel {
 
     /// 프로젝트 추가: 폴더를 고르면 판 아래에서 시키는 새 티켓이 그 폴더에서 일한다.
     func addProject() {
-        guard let live else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -159,7 +155,6 @@ extension ZoomModel {
 
     /// 사이드바의 「이 Mac」 옆: 데몬과의 연결
     var connectionLabel: String {
-        guard let live else { return "연결됨" }
         switch live.store.connection {
         case .connected: return "연결됨"
         case .connecting, .idle: return "연결 중"
@@ -170,9 +165,9 @@ extension ZoomModel {
     /// 커진 마크의 모델 면: 실제 데몬에서는 데몬의 Claude 모델 목록에 있는 것만
     var modelChoices: [String] {
         let provider = setting("provider")
-        if isLive, provider == "Claude Code" {
+        if provider == "Claude Code" {
             // 데몬 목록에서 계열(Opus, Sonnet 등)마다 맨 앞(최신)의 것만. 지금 고른 것이 빠지면 함께 둔다
-            if let list = live?.store.models["claude"], !list.isEmpty {
+            if let list = live.store.models["claude"], !list.isEmpty {
                 var seen: Set<String> = []
                 var out = list.filter { seen.insert(String($0.label.split(separator: " ").first ?? "")).inserted }.map(\.label)
                 if let cur = settings["model"], !out.contains(cur), list.contains(where: { $0.label == cur }) { out.append(cur) }
@@ -209,12 +204,6 @@ extension ZoomModel {
 
     /// 제목 줄의 브랜치
     var branchName: String? {
-        if let live { return live.branch(ticketID) }
-        #if APIS_DEMO
-        if ticketID == "summary-api" { return "fix/empty-summary" }
-        return TicketChats.chat(currentName)?.branch
-        #else
-        return nil
-        #endif
+        live.branch(ticketID)
     }
 }

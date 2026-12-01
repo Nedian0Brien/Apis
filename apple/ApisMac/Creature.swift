@@ -416,8 +416,6 @@ struct CreatureView: View {
     @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var pointer: CGSize?; var pointerSet = false; var gaze: CGSize?; var gazeSet = false }
     @Environment(\.colorScheme) private var scheme
 
-    /// 화면 밖에서 찍는 확인용 실행(간격을 줄이지 않는다)
-    static var offscreenOrFrozen: Bool { ApisApp.offscreen || frozen != nil }
 
     /// 실행 인자 `-marktime <초>`: 몸짓을 바꾼 때부터 그 시각에 멈춘 모습으로 그린다.
     static let frozen: Double? = UserDefaults.standard.object(forKey: "marktime") == nil ? nil : UserDefaults.standard.double(forKey: "marktime")
@@ -439,7 +437,7 @@ struct CreatureView: View {
     /// 시각마다 몸짓을 그린다. 보이지 않으면 멈추고, 앱이 뒤에 있거나 몸짓이 조용하면 덜 자주 그린다.
     private func ticker(_ mk: Double) -> some View {
         let calm = [.sleep, .awake, .done, .think].contains(mood) && drive == nil
-        let interval = Self.offscreenOrFrozen ? 1.0 / 60 : AppActivity.shared.interval(calm: calm, quiet: quiet)
+        let interval = Self.frozen != nil ? 1.0 / 60 : AppActivity.shared.interval(calm: calm, quiet: quiet)
         return TimelineView(.animation(minimumInterval: interval ?? 1, paused: Self.frozen != nil || interval == nil)) { tl in
             let now = clock ?? tl.date.timeIntervalSinceReferenceDate
             let m = drive.map { d in let c = CreatureModel(mood: .awake, seed: seed, at: driveStart); d(c, now); return c } ?? current(now)

@@ -42,26 +42,16 @@ extension ZoomModel {
         return CGSize(width: dx * k, height: dy * k)
     }
 
-    /// 에이전트가 티켓의 상태를 바꾼다.
-    func boardChange(_ name: String, to state: TicketRow.State, line: String) {
-        guard let i = boardTickets.firstIndex(where: { $0.name == name }) else { return }
-        boardRemember()
-        boardTickets[i].state = state; boardTickets[i].line = line; boardTickets[i].when = "방금"
-        boardHops[name, default: 0] += 1
-    }
     /// 끝내기: 결과를 봤거나 쉬는 티켓을 끝남으로 보낸다.
     func boardFinish(_ name: String) {
         guard let i = boardTickets.firstIndex(where: { $0.name == name }) else { return }
-        if let live, let t = tickets.first(where: { $0.title == name }) { live.finish(t.id) }
+        if let t = tickets.first(where: { $0.title == name }) { live.finish(t.id) }
         boardRemember()
         boardTickets[i].state = .done; boardTickets[i].when = "방금"
     }
 
-    /// 제목은 작은 모델이 짓는다(기획서). 시안처럼 시키는 말의 끝(…넣어 줘, …해 줘)을 걷어 명사구로 줄인다.
+    /// 레포를 찾는 동안 놓는 카드의 이름: 시키는 말의 끝(…넣어 줘, …해 줘)을 걷어 명사구로 줄인다.
     static func titleOf(_ text: String) -> String {
-        #if APIS_DEMO
-        if text == boardSample { return "검색 결과 정렬 옵션" }
-        #endif
         var t = text.replacingOccurrences(of: #"[.!?。]+$"#, with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: #"\s*(을|를)?\s*(넣어|맞춰|만들어|고쳐|바꿔|달아|붙여)\s?줘$"#, with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: #"\s*해\s?줘$"#, with: "", options: .regularExpression)
@@ -72,8 +62,8 @@ extension ZoomModel {
     func boardGive() {
         let text = boardDock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, boardDock.reelAt == nil else { return }
-        // 실제 데몬: 일할 폴더를 아직 고르지 않았으면 먼저 고른다
-        if let live, live.targetProject == nil, !text.hasPrefix("@"), LiveLink.homeRepo == nil {
+        // 일할 폴더를 아직 고르지 않았으면 먼저 고른다
+        if live.targetProject == nil, !text.hasPrefix("@"), LiveLink.homeRepo == nil {
             addProject()
             guard live.targetProject != nil else { return }
         }
@@ -82,10 +72,7 @@ extension ZoomModel {
         boardBusy(1.2)
         boardLater(0.54) { m in
             m.boardDock.text = ""; m.boardDock.reelAt = nil; m.boardDock.drawAt = m.now
-            if let live = m.live { live.create(text); return }
-            #if APIS_DEMO
-            m.boardSpawn(text)
-            #endif
+            m.live.create(text)
         }
     }
 }

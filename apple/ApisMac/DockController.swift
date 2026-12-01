@@ -2,7 +2,6 @@ import Foundation
 
 /// 받침의 동작. 기준: design `chat-input.html`의 ask, withdraw, give, start, finish, enqueue, hand, steer, halt, askFor, nextAsk, answerAsk.
 /// 시간 값(그리기 1.1초, 감기 0.54초, 일하기 3.2초, 쌓인 것이 마크에게 가기 0.26초)도 시안 그대로다.
-/// 실제 데몬에 붙으면 `live`로 보내고, 아니면 `Demo/`의 데모 동작(시안의 예시 문장으로 끝나는 턴)을 부른다.
 extension ZoomModel {
 
     /// 하던 일의 차례. 멈추면 걸어 둔 일을 거둔다(시안의 run).
@@ -59,9 +58,9 @@ extension ZoomModel {
             return
         }
         let text = dock.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !demoHoldsDock else { return }
+        guard !text.isEmpty else { return }
         // 데몬에 붙어 있지 않으면 글을 그대로 두고 알린다
-        if let live, !live.connected { liveError("데몬에 연결되어 있지 않다. 다시 붙으면 보낸다"); return }
+        if !live.connected { liveError("데몬에 연결되어 있지 않다. 다시 붙으면 보낸다"); return }
         // 일하는 동안 전달한 것은 받침 위에 쌓인다. 받침은 그대로 있다
         if dock.working { enqueue(text); dock.text = ""; return }
         withdraw { m in
@@ -70,16 +69,15 @@ extension ZoomModel {
         }
     }
 
-    /// 한 턴: 채운 것이 요청으로 올라가고, 마크가 일하고, 답한 뒤 다시 묻는다. plan이 있으면 일하다 그 물음들을 묻는다.
-    func start(_ text: String, plan: [AskSpec]? = nil) {
-        if let live {
+    /// 한 턴: 채운 것이 요청으로 올라가 데몬으로 간다. 받침은 일하는 동안 덧붙일 말을 묻는다.
+    func start(_ text: String) {
             gulps += 1
             dock.working = true
             if dock.trayShown { dock.question = DockState.more; dock.soft = true } else { dock.question = ""; dock.soft = false }
             busy(0.4)
             // 작업대에서 짚은 것이 있으면 요청에 함께 보내고, 보낸 것으로 표시한다(새 턴의 번호)
             var message = text
-            let s = bench.state(run: nil, now: now, size: CGSize(width: 800, height: 600))
+            let s = bench.state(now: now, size: CGSize(width: 800, height: 600))
             if let att = LiveBench.attachment(s) {
                 message += att.text
                 let turn = ticket.turns.count
@@ -92,11 +90,6 @@ extension ZoomModel {
             }
             let attached = attachPicks(to: message, turn: ticket.turns.count)
             live.send(attached.text, to: ticketID, restore: text, images: attached.images)
-            return
-        }
-        #if APIS_DEMO
-        demoTurn(text, plan: plan)
-        #endif
     }
 
     // MARK: 받침 위에 쌓인 것
@@ -124,22 +117,13 @@ extension ZoomModel {
     /// 지금 끼워 넣기: 하던 턴 안에 사람이 한 말로 들어간다.
     func steer(_ id: Int) {
         guard dock.working, let item = dock.queue.first(where: { $0.id == id }) else { return }
-        if let live {
-            let ticket = ticketID
-            hand(id) { m in m.landings += 1; m.busy(0.8); live.send(item.text, to: ticket, steer: true) }
-            return
-        }
-        #if APIS_DEMO
-        hand(id) { $0.demoSteer(item.text) }
-        #endif
+        let ticket = ticketID
+        hand(id) { m in m.landings += 1; m.busy(0.8); m.live.send(item.text, to: ticket, steer: true) }
     }
 
     /// 멈춤: 하던 일을 그치고 다시 묻는다. 쌓여 있던 글은 버리지 않고 채우는 자리로 내려온다.
     func halt() {
-        if let live { live.cancel(ticketID) }
-        #if APIS_DEMO
-        if live == nil { demoHalt() }
-        #endif
+        live.cancel(ticketID)
         dockRun += 1
         unask()
         dock.working = false
@@ -152,10 +136,9 @@ extension ZoomModel {
     // MARK: 답 받기
 
     /// 마크가 일하다 묻는다: 하던 턴은 답을 기다리며 멈추고, 받침이 고를 것을 싣고 나온다. 물음이 여럿이면 차례로.
-    func askFor(_ list: [AskSpec], then: @escaping (String) -> Void) {
+    func askFor(_ list: [AskSpec]) {
         asks += list
         askedAll += list.count
-        askThen = then
         if dock.asking == nil { nextAsk() }
     }
 
@@ -177,9 +160,6 @@ extension ZoomModel {
 
     /// 고를 것을 눌렀다. 하나를 고르는 물음은 고르면 바로 답이 되고, 여러 개를 고르는 물음은 고른 뒤 전달로 보낸다.
     func pick(_ i: Int) {
-        #if APIS_DEMO
-        if demoPick(i) { return }
-        #endif
         guard let spec = dock.asking else { return }
         if spec.multi { if dock.chosen.contains(i) { dock.chosen.remove(i) } else { dock.chosen.insert(i) }; return }
         dock.chosen = [i]
@@ -193,8 +173,7 @@ extension ZoomModel {
         let typed = dock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = label == "거절" && !typed.isEmpty ? "거절 · " + typed : label.isEmpty ? typed : label
         guard !text.isEmpty else { return }
-        if let live {
-            live.answer(label.isEmpty ? typed : label, typed: typed)
+        live.answer(label.isEmpty ? typed : label, typed: typed)
             withdraw { m in
                 m.gulps += 1
                 m.dock.asking = nil
@@ -205,15 +184,10 @@ extension ZoomModel {
                 m.busy(1.5)
                 if !m.asks.isEmpty { m.later(0.38) { $0.nextAsk() } } else { m.askedOne = 0; m.askedAll = 0 }
             }
-            return
-        }
-        #if APIS_DEMO
-        demoAnswerAsk(spec, text)
-        #endif
     }
 
     func unask() {
-        asks = []; askedOne = 0; askedAll = 0; askThen = nil
+        asks = []; askedOne = 0; askedAll = 0
         dock.asking = nil; dock.chosen = []; dock.note = ""
     }
 
@@ -223,7 +197,6 @@ extension ZoomModel {
     func tapMark() {
         stir()
         if !dockState(at: clock).trayShown {
-            guard !demoHoldsDock else { return }
             dockAsk(dock.working ? DockState.more : DockState.ask, soft: dock.working)
             return
         }
@@ -259,9 +232,7 @@ extension ZoomModel {
     /// 하나를 골라 둔다. 프로바이더를 바꾸면 그 프로바이더의 첫 모델이 된다. 받침 위의 꼬리표가 따라 바뀐다.
     func choose(_ key: String, _ value: String) {
         settings[key] = value
-        if let live {
-            if !ticketID.isEmpty { live.apply(key, value, to: ticketID) }
-        }
+        if !ticketID.isEmpty { live.apply(key, value, to: ticketID) }
         if key == "provider" { settings["model"] = modelChoices.first ?? "" }
         dock.model = setting("model")
         dock.captionRest = " · " + setting("provider") + " · " + setting("perm") + (setting("speed") == "표준" ? "" : " · " + setting("speed"))

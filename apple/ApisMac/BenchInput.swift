@@ -6,7 +6,7 @@ import SwiftUI
 
 extension ZoomModel {
     private func benchNow(_ size: CGSize) -> (BenchState, BenchCam) {
-        let s = bench.state(run: benchRun, now: now, size: size)
+        let s = bench.state(now: now, size: size)
         return (s, Bench.camera(s, at: now))
     }
 
@@ -230,7 +230,7 @@ extension ZoomModel {
     /// 대화 줄 끝의 전해질 줄을 눌렀다: 그림을 누르면 빼거나 다시 넣고(늘 전해지는 것은 그대로), 글을 누르면 그 표시가 있는 턴으로 가서 고른다.
     func benchPendingTap(_ index: Int, onIcon: Bool, size: CGSize) {
         guard let pane = benchRect(size) else { return }
-        let s = bench.state(run: benchRun, now: now, size: pane.size)
+        let s = bench.state(now: now, size: pane.size)
         let list = Bench.pending(s)
         guard list.indices.contains(index) else { return }
         let p = list[index]

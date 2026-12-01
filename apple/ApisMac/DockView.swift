@@ -462,21 +462,6 @@ struct PicksView: View {
     }
 }
 
-/// 채우는 자리의 정지 모습: 글이 없으면 자리표시 글(옅은 색). 위 여백은 쌓인 것이나 고를 것이 있으면 8, 없으면 13이다.
-struct DockFieldStill: View {
-    let state: DockState
-
-    var body: some View {
-        let top = state.asking != nil ? DockMetrics.textTopAfter : DockMetrics.textTop
-        Text(state.text.isEmpty ? state.placeholder : state.text)
-            .font(.system(size: 15.5))
-            .lineHeight(.exact(points: DockMetrics.textLine))
-            .foregroundStyle(state.text.isEmpty ? Tok.dim : Tok.fg)
-            .offset(y: 2.2)
-            .padding(.top, top).padding(.horizontal, 14)
-    }
-}
-
 extension DockState {
     /// 대조 그림의 상태(시안 부품의 dockref.py와 같은 것)
     static func sample(_ name: String) -> DockState {
@@ -487,10 +472,6 @@ extension DockState {
         case "more":
             s.working = true; s.question = more; s.soft = true
             s.queue = [Item(id: 1, text: "단추 옆 안내 문구도 같은 말로 맞춰 줘.", born: -10)]
-        #if APIS_DEMO
-        case "pick":
-            s.working = true; s.asking = Scenario.askPick; s.question = Scenario.askPick.question
-        #endif
         case "perm":
             s.working = true
             s.asking = AskSpec(kind: "perm", question: "이 명령을 실행해도 될까요?", place: "~/project/summary-api", code: "./scripts/publish-docs.sh --prod")

@@ -1,6 +1,6 @@
 # Apis (Mac)
 
-코딩 에이전트에게 일을 시키고 결과를 받는 Mac 앱이다. 앱이 Paseo 데몬(`packages/server`)을 싣고 띄워 거기에 붙는다. 화면은 design 레포 `works/2026-11-apis-logo`의 시안을 옮긴 것이고, 시안과의 대조는 [parity/INVENTORY.md](parity/INVENTORY.md)에 있다.
+코딩 에이전트에게 일을 시키고 결과를 받는 Mac 앱이다. 앱이 Paseo 데몬(`packages/server`)을 싣고 띄워 거기에 붙는다. 화면은 design 레포 `works/2026-11-apis-logo`의 시안을 옮긴 것이다.
 
 ## 구성
 
@@ -12,7 +12,6 @@
   - `LiveBench` · `bench-mcp.mjs` — 작업대: 도구 기록에서 만든 종이, 티켓마다 저장하는 사람의 표시, 앱에 실은 작업대 도구(MCP).
   - `LiveSideChat` — 사이드 채팅: 본 대화를 넘겨받은 배경 에이전트.
   - `AppTools` — 명령줄 도구 설치(`~/.local/bin/apis`), 원격 데몬(SSH 터널).
-  - `Demo/` — 데몬 없이 시안의 예시로 움직이는 데모 모드: 예시 데이터(`SampleData`, `Scenario`, `TicketChats`, `PanePicks`), 새 턴 재생(`DemoScript`, 작업대의 `BenchRun`·`Flyer`), 받침과 판의 데모 동작, 화면 대조용 실행 인자(`DesignChecks`). Debug 빌드에만 들어간다(`APIS_DEMO`). 실제 모드의 동작 함수는 맨 앞에서 `live`로 갈라지고, 데모 갈래는 `#if APIS_DEMO` 안에서만 부른다.
 - `ApisPhone/` — iPhone·iPad 앱. 릴레이(Apis 릴레이, `relay/`)를 거쳐 Mac의 데몬에 붙는다. 타임라인 변환(`TimelineMapper`)과 대화 데이터(`ChatData`)는 Mac과 함께 쓴다.
 - `Packages/ApisKit/` — `ApisProtocol`(생성한 메시지 타입), `ApisConnection`, `ApisSync`(`AgentStore`). 데몬에 보내는 요청은 모두 생성한 타입으로 짠다. 새 요청을 쓰려면 `Tools/protocol-gen/messages.txt`에 스키마 이름을 더하고 `Tools/protocol-gen/generate.sh`로 다시 만든다.
 - `Tools/` — 프로토콜 생성기, 데몬 꾸리기, 배포 스크립트.
@@ -32,18 +31,17 @@ open build/Build/Products/Debug/Apis.app --args -daemon ws://127.0.0.1:6768/ws
 
 ## 실행 인자
 
-| 인자                                                                                | 뜻                                                                                                                          |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `-daemon ws://…/ws`                                                                 | 그 데몬에 붙는다(앱이 데몬을 띄우지 않는다)                                                                                 |
-| `-daemonPort 6790`                                                                  | 앱이 띄울 데몬의 포트                                                                                                       |
-| `-sample`                                                                           | 예시 데이터로 연다                                                                                                          |
-| `-right <탭>`                                                                       | 오른쪽 칸의 탭(`bench`, `files`, `changes`, `none` …)                                                                       |
-| `-shot <png> -shotafter <초> -shotticket <제목 일부> -shotzoom <0~3> -shotexit YES` | 실제 창을 그림으로 쓴다(화면 녹화 권한, 포인터 없이)                                                                        |
-| `-ssh <호스트[:포트]>`                                                              | SSH 터널로 원격 데몬(기본 6767)에 붙는다                                                                                    |
-| `-installcli YES`                                                                   | 명령줄 도구를 설치하고 끝낸다                                                                                               |
-| `-livebench <폴더>`, `-sidecheck <폴더>`                                            | 실제 데몬에서 작업대·사이드 채팅 흐름을 돌리고 찍는다(Haiku·Sonnet을 부른다)                                                |
-| `-livecheck <폴더> -livecwd <git 폴더>`                                             | 실제 데몬에서 새 티켓, 허락·거절, 덧붙이기, 끼워 넣기, 멈춤, 쌓인 말의 전달을 차례로 돌리고 단계마다 찍는다(Haiku를 부른다) |
-| `-snapshot`, `-chatdump`, `-docktest`, `-boardtest`, `-eventcheck` 등               | 예시 데이터로 화면을 찍고 시안과 견주는 도구(아래)                                                                          |
+| 인자                                                                                | 뜻                                                                                                                                         |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `-daemon ws://…/ws`                                                                 | 그 데몬에 붙는다(앱이 데몬을 띄우지 않는다)                                                                                                |
+| `-daemonPort 6790`                                                                  | 앱이 띄울 데몬의 포트                                                                                                                      |
+| `-right <탭>`                                                                       | 오른쪽 칸의 탭(`bench`, `files`, `changes`, `none` …)                                                                                      |
+| `-shot <png> -shotafter <초> -shotticket <제목 일부> -shotzoom <0~3> -shotexit YES` | 실제 창을 그림으로 쓴다(화면 녹화 권한, 포인터 없이)                                                                                       |
+| `-ssh <호스트[:포트]>`                                                              | SSH 터널로 원격 데몬(기본 6767)에 붙는다                                                                                                   |
+| `-installcli YES`                                                                   | 명령줄 도구를 설치하고 끝낸다                                                                                                              |
+| `-livebench <폴더>`, `-sidecheck <폴더>`                                            | 실제 데몬에서 작업대·사이드 채팅 흐름을 돌리고 찍는다(Haiku·Sonnet을 부른다)                                                               |
+| `-dogfood <폴더> -livecwd <git 폴더>`                                               | 실사용 점검: 기능·테스트·커밋, 변경 탭 커밋, 같은 레포의 동시 티켓(워크트리), 그림 붙이기, 찾기 창을 차례로 돌리고 찍는다(Sonnet을 부른다) |
+| `-livecheck <폴더> -livecwd <git 폴더>`                                             | 실제 데몬에서 새 티켓, 허락·거절, 덧붙이기, 끼워 넣기, 멈춤, 쌓인 말의 전달을 차례로 돌리고 단계마다 찍는다(Haiku를 부른다)                |
 
 ## 조작
 
@@ -51,7 +49,3 @@ open build/Build/Products/Debug/Apis.app --args -daemon ws://127.0.0.1:6768/ws
 - ⌘N 새 티켓(칸반 아래의 받침), ⌘O 프로젝트 추가(새 티켓이 일할 폴더), ⌘0~⌘3 단계, ⌘\\ 대화 줄 접기.
 - 받침: 일하는 중에 전달한 말은 받침 위에 쌓였다가 턴이 끝나면 다음 턴이 된다. 쌓인 말의 「지금」으로 하던 턴에 끼워 넣고, 「멈춤」으로 그친다. 실행 허가는 허락·늘 허락·거절로 답하고, 적은 글은 거절 이유가 된다.
 - 판 아래 받침에서 `@폴더이름 할 일`로 다른 프로젝트에 티켓을 만든다.
-
-## 대조
-
-`parity/sweep.sh <폴더>`가 대화 줄을 폭 5 × 예시 3 × 단계 3으로 시안과 견준다. `parity/capture/shoot.sh`가 시안의 상태별 페이지를 찍고, 앱은 같은 상태를 `-snapshot`으로 찍어 나란히 본다.

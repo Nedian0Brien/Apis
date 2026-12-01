@@ -21,3 +21,7 @@ stage: plan
 - 작업대의 데모 재생 타입 `BenchRun`은 배포 빌드에서 빈 구조체로 둔다(`Bench.state(run:)`이 받는 자리를 그대로 두려고).
 - 화면 대조용 실행 인자(`-snapshot`, `-film`, `-marksheet` 등)도 `Demo/DesignChecks.swift`로 옮겼다.
 - 검증: 리팩터링 전 커밋(`a4d803dcc`)과 시안 화면 8장을 같은 실행 인자로 찍어 픽셀이 모두 같았다.
+
+## 데모 모드를 지움(2026-12-02, Dennis 결정)
+
+데모 모드는 시안을 보던 용도였고 디자인은 design 레포의 시안 페이지에서 정하므로 앱에서 지웠다. `ApisMac/Demo/`, `APIS_DEMO`, `-sample`과 화면 대조용 실행 인자(`-snapshot`, `-film` 등), `apple/parity/`, 예시 탭 화면(`FilesPane` 등), 데모 상태 값을 걷어냈다. `ZoomModel.live`는 늘 있는 값이 되어 `isLive`·`if let live` 갈래가 없어졌다. 확인: Debug·iPhone 빌드, 실사용 점검(`-dogfood`), `LiveFeatureTests`.

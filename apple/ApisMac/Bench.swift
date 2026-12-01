@@ -335,8 +335,7 @@ final class BenchModel {
 
     enum Drag { case move(id: String, dx: Double, dy: Double), pinned(id: String, dx: Double, dy: Double), shape(id: String, x0: Double, y0: Double), link(from: String, to: CGPoint), pan(x0: Double, y0: Double, cam: BenchCam) }
 
-    /// 이 시각의 작업대. run이 있으면 seed에서 그 시각까지 걸음을 밟고, 없으면 끝난 상태(셋째 턴까지, 「이 화면만」)다.
-    /// 다른 티켓의 작업대: 마크가 캔버스에 올린 것은 예시로 만들지 않았다. 턴의 자리(고리와 요청)만 놓인 빈 캔버스다(시안 emptyBench)
+    /// 바탕이 아직 없는 티켓의 작업대: 턴의 자리(고리와 요청)만 놓인 빈 캔버스다(시안 emptyBench)
     var labels: [String]?
 
     /// 실제 데몬의 티켓: 타임라인과 저장한 것으로 만든 바탕(LiveBench). 사람이 다룬 것이 그 위에 얹힌다.
@@ -346,7 +345,7 @@ final class BenchModel {
     /// 사람이 다룬 것 뒤에 얹는 것(마크의 작업대 도구 기록)
     @ObservationIgnored var liveAfter: ((inout BenchState) -> Void)?
 
-    func state(run: BenchRun?, now: Double, size: CGSize) -> BenchState {
+    func state(now: Double, size: CGSize) -> BenchState {
         if let base = liveBase {
             var s = base
             for e in edits { e.apply(&s) }
@@ -370,11 +369,7 @@ final class BenchModel {
             if let m = camMove, m.at >= s.camAt { s.camFrom = m.from; s.camTo = m.to; s.camAt = m.animated ? m.at : -1e9 }
             return s
         }
-        #if APIS_DEMO
-        var s = Bench.demoState(run: run, now: now, size: size)
-        #else
         var s = BenchState()
-        #endif
         for e in edits { e.apply(&s) }
         if uncheck, let n = s.checkNote { s.items[n]?.chk = false }
         if let p = dragPos, s.items[p.id] != nil {

@@ -120,9 +120,6 @@ struct WindowView: View {
         .frame(width: size.width, height: size.height)
         .background(Tok.panel)
         // 작은 마크: 레일 마크에서 갈라져 나와 작업대로 갔다가 돌아온다(재생 중)
-        #if APIS_DEMO
-        .overlay(alignment: .topLeading) { if e >= 1 { Flyer(model: model, size: size, now: now).allowsHitTesting(true) } }
-        #endif
     }
 }
 
@@ -170,7 +167,7 @@ struct Talk: View {
                 state: dockState, width: metrics.columnWidth, now: now.timeIntervalSinceReferenceDate,
                 mark: { RailMark(model: model, now: now, trayShown: dockState.trayShown, action: { model.tapMark() }) },
                 field: {
-                    if ApisApp.offscreen { DockFieldStill(state: dockState) } else { DockField(model: model, state: dockState) }
+                    DockField(model: model, state: dockState)
                 },
                 onCaption: { model.overlayKey = "model"; model.overlayOpen = true },
                 onSend: { model.give() },
@@ -201,9 +198,9 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             Lights().frame(height: 44, alignment: .center).padding(.leading, 8)
             VStack(spacing: 2) {
-                SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: model.isLive ? { model.newTicket() } : nil)
+                SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: { model.newTicket() })
                 SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5, action: { model.snap(to: 0) })
-                SideButton(icon: "find", text: "찾기", key: "⌘K", action: model.isLive ? { model.openFinder() } : nil)
+                SideButton(icon: "find", text: "찾기", key: "⌘K", action: { model.openFinder() })
                 SideButton(icon: "clock", text: "예약 작업")
             }
             // 프로젝트별·상태별
@@ -267,7 +264,7 @@ struct Sidebar: View {
             .padding(.top, 6)
             Spacer(minLength: 0)
             VStack(spacing: 2) {
-                SideButton(icon: "plus", text: "프로젝트 추가", action: model.isLive ? { model.addProject() } : nil)
+                SideButton(icon: "plus", text: "프로젝트 추가", action: { model.addProject() })
                 SideButton(icon: "host", text: AppTools.remoteHost ?? "이 Mac", small: model.connectionLabel)
                 SideButton(icon: "gear", text: "설정")
             }
@@ -318,7 +315,7 @@ struct Lights: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(ApisApp.offscreen ? Tok.chipLine : ThemeColor(light: .clear, dark: .clear)).frame(width: 12, height: 12)
+                Circle().fill(ThemeColor(light: .clear, dark: .clear)).frame(width: 12, height: 12)
             }
         }
     }
@@ -422,11 +419,10 @@ struct TitleBar: View {
     /// 오른쪽 칸에 열어 둔 탭: 종류, 이름, 그림, 이름의 모양(주소·파일은 고정폭)
     /// 실제 데몬일 때의 탭 이름: 파일 탭은 연 파일의 이름, 아직 붙지 않은 탭은 종류의 이름.
     @MainActor static func liveTabs(_ model: ZoomModel) -> [(String, String, String, Bool)] {
-        let file = model.live?.panes.filePath.map { ($0 as NSString).lastPathComponent } ?? "파일"
-        return [("bench", "작업대", "bench", false), ("browser", model.live?.browser.title.isEmpty == false ? model.live!.browser.title : "브라우저", "web", false), ("files", file, "code", model.live?.panes.filePath != nil),
-                ("changes", "변경", "diff", false), ("term", model.live?.terminal.terminals.first { $0.id == model.live?.terminal.current }?.name ?? "터미널", "term", true), ("chat", "사이드 채팅", "chat", false)]
+        let file = model.live.panes.filePath.map { ($0 as NSString).lastPathComponent } ?? "파일"
+        return [("bench", "작업대", "bench", false), ("browser", model.live.browser.title.isEmpty == false ? model.live.browser.title : "브라우저", "web", false), ("files", file, "code", model.live.panes.filePath != nil),
+                ("changes", "변경", "diff", false), ("term", model.live.terminal.terminals.first { $0.id == model.live.terminal.current }?.name ?? "터미널", "term", true), ("chat", "사이드 채팅", "chat", false)]
     }
-    static let tabs: [(String, String, String, Bool)] = [("bench", "작업대", "bench", false), ("browser", "localhost:3000", "web", true), ("files", "hero.tsx", "code", true), ("changes", "변경", "diff", false), ("term", "zsh", "term", true), ("chat", "사이드 채팅", "chat", false)]
     static let levels = ["칸반", "대화", "사이에 한 말", "과정 전부"]
 
     var body: some View {
@@ -435,7 +431,7 @@ struct TitleBar: View {
                 if metrics.sideW == 0 { Lights().padding(.trailing, 6) }
                 BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
                 Text(model.currentName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
-                // 브랜치: 예시 대화 티켓과 TicketChats의 티켓. 막 생긴 티켓은 아직 워크트리가 없다
+                // 브랜치: 티켓 폴더의 지금 브랜치
                 if !metrics.mini && (!metrics.narrow || !metrics.right), let branch = model.branchName {
                     HStack(spacing: 6) {
                         SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
@@ -459,7 +455,7 @@ struct TitleBar: View {
                 HStack(spacing: 0) {
                     // 탭이 칸보다 넓으면 탭 줄이 오른쪽에서 잘리고, 칸 단추는 늘 보인다
                     HStack(spacing: 2) {
-                        ForEach(model.isLive ? Self.liveTabs(model) : Self.tabs, id: \.0) { tab in
+                        ForEach(Self.liveTabs(model), id: \.0) { tab in
                             let off = false
                             TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
                                 .opacity(off ? 0.4 : 1)
@@ -471,8 +467,8 @@ struct TitleBar: View {
                         }
                         BarButton(icon: "plus", on: false, size: 15) { model.rightTab = "pick" }
                             .padding(.leading, 2)
-                            .opacity(model.isLive ? 0.4 : 1)
-                            .allowsHitTesting(!model.isLive)
+                            .opacity(0.4)
+                            .allowsHitTesting(false)
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -654,9 +650,7 @@ struct TicketMenu: View {
     let model: ZoomModel
     let name: String
     var body: some View {
-        if model.isLive {
-            Button("이름 바꾸기…") { model.renameTicket(named: name) }
-            Button("보관") { model.archiveTicket(named: name) }
-        }
+        Button("이름 바꾸기…") { model.renameTicket(named: name) }
+        Button("보관") { model.archiveTicket(named: name) }
     }
 }

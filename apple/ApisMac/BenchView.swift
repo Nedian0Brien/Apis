@@ -10,18 +10,9 @@ extension ZoomModel {
         let x = m.sideW + m.talkW
         return CGRect(x: x, y: WindowMetrics.top, width: size.width - x, height: size.height - WindowMetrics.top)
     }
-    /// 재생 중이거나 재생이 끝난 뒤의 셋째 턴 시각표. 없으면 예시 그대로(끝난 상태).
-    var benchRun: BenchRun? {
-        #if APIS_DEMO
-        guard let script = demoScript, let start = demoStart else { return nil }
-        return BenchRun(script: script, start: start, answeredInDock: demoAnswer != nil)
-        #else
-        return nil
-        #endif
-    }
     func benchState(_ size: CGSize, at now: Date) -> BenchState {
         let r = benchRect(size) ?? CGRect(x: 0, y: 0, width: max(1, size.width - metrics(size).sideW - metrics(size).talkW), height: size.height - WindowMetrics.top)
-        return bench.state(run: benchRun, now: now.timeIntervalSinceReferenceDate, size: r.size)
+        return bench.state(now: now.timeIntervalSinceReferenceDate, size: r.size)
     }
     /// 작업대에서 짚은 것(다음 요청에 함께 전해질 줄)
     func benchPending(_ size: CGSize, at now: Date) -> [CtxLine] {
@@ -79,7 +70,7 @@ struct BenchPane: View {
         GeometryReader { g in
             let size = g.size
             let t = now.timeIntervalSinceReferenceDate
-            let s = model.bench.state(run: model.benchRun, now: t, size: size)
+            let s = model.bench.state(now: t, size: size)
             let cam = Bench.camera(s, at: t)
             ZStack(alignment: .topLeading) {
                 DotGrid(cam: cam).fill(Tok.grid)

@@ -18,12 +18,14 @@ enum WindowShot {
             if d.object(forKey: "shotzoom") != nil { model.snap(to: d.double(forKey: "shotzoom")) }
             try? await Task.sleep(for: .seconds(1.2))
             // `-shotinput <글>`: 터미널 탭이면 그 글과 Enter를 넣고 출력이 올 때까지 기다린다
-            if let text = d.string(forKey: "shotinput"), let term = model.live?.terminal, let id = term.current {
+            if let text = d.string(forKey: "shotinput"), let id = model.live.terminal.current {
+                let term = model.live.terminal
                 term.hub.input(id, text + "\r")
                 try? await Task.sleep(for: .seconds(2))
             }
             // `-shotpick YES`: 브라우저 탭이면 그 페이지를 짚는다(다음 요청에 함께 전해질 줄에 오른다)
-            if d.bool(forKey: "shotpick"), model.rightTab == "browser", let b = model.live?.browser {
+            if d.bool(forKey: "shotpick"), model.rightTab == "browser" {
+                let b = model.live.browser
                 try? await Task.sleep(for: .seconds(1.5))
                 let s = await b.snapshot()
                 model.pick(CtxLine(icon: "web", text: s.title.isEmpty ? "이 페이지" : s.title, addr: s.url), content: "주소: \(s.url)\n제목: \(s.title)")

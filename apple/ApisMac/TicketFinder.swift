@@ -60,7 +60,6 @@ extension LiveLink {
 
 extension ZoomModel {
     func openFinder() {
-        guard let live else { return }
         finderQuery = ""
         finderOpen = true
         finderSessions = []
@@ -75,7 +74,7 @@ extension ZoomModel {
 
     /// 사이드바의 티켓 메뉴: 이름 바꾸기
     func renameTicket(named name: String) {
-        guard let live, let t = tickets.first(where: { $0.title == name }) else { return }
+        guard let t = tickets.first(where: { $0.title == name }) else { return }
         guard let next = AppTools.ask("티켓 이름 바꾸기", "칸반과 사이드바에 보일 이름", placeholder: name, value: name, button: "바꾸기"), next != name else { return }
         Task {
             do { try await live.store.rename(t.id, to: next) } catch { liveError("이름을 바꾸지 못했다: " + error.localizedDescription) }
@@ -83,7 +82,7 @@ extension ZoomModel {
     }
 
     func archiveTicket(named name: String) {
-        guard let live, let t = tickets.first(where: { $0.title == name }) else { return }
+        guard let t = tickets.first(where: { $0.title == name }) else { return }
         live.finish(t.id)
     }
 }

@@ -56,10 +56,6 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: ApisMac/Apis.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-      configs:
-        # 데모 모드(ApisMac/Demo)는 Debug 빌드에만 들어간다
-        Debug:
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG APIS_DEMO"
 
   ApisPhone:
     type: application

@@ -7,7 +7,6 @@ Apis는 코딩 에이전트에게 일을 시키고 결과를 받는 Mac 앱이�
 - `apple/ApisMac` — Mac 앱(SwiftUI). 화면 코드는 design 레포 `works/2026-11-apis-logo` 시안을 옮긴 것이다. `LiveLink`가 데몬의 상태를 화면 모델(`ZoomModel`)로 옮기고, `DaemonHost`가 번들의 Node와 데몬을 띄운다.
 - `apple/Packages/ApisKit` — `ApisProtocol`(Zod에서 생성한 메시지 타입), `ApisConnection`(WebSocket·hello·RPC), `ApisSync`(`AgentStore`: 에이전트·타임라인·허가 요청).
 - `apple/Tools` — `protocol-gen/generate.sh`(Zod → JSON Schema → Swift), `bundle-daemon.mjs`(데몬과 필요한 패키지만 복사), `make-app.sh`(Release 빌드·싣기·서명·설치).
-- `apple/parity` — 시안과의 대조 목록(`INVENTORY.md`)과 도구. `parity/sweep.sh`가 대화 줄을 45가지 조합으로 견준다.
 - `docs/implementation-plan.md` — 구현 단계(M0~M7)와 정한 것. `docs/app-progress.md` — 지금까지 한 것과 남은 것.
 
 ## 만들고 실행하기
@@ -16,7 +15,6 @@ Apis는 코딩 에이전트에게 일을 시키고 결과를 받는 Mac 앱이�
 cd apple && xcodegen generate
 xcodebuild -project Apis.xcodeproj -scheme Apis -destination 'platform=macOS' -derivedDataPath build -skipPackagePluginValidation build
 open build/Build/Products/Debug/Apis.app --args -daemon ws://127.0.0.1:6768/ws   # 개발 데몬에 붙기
-open build/Build/Products/Debug/Apis.app --args -sample                          # 예시 데이터
 apple/Tools/make-app.sh --install                                                # 배포용 빌드를 ~/Applications에 설치
 ```
 
@@ -30,8 +28,8 @@ apple/Tools/make-app.sh --install                                               
 - 포트 6767의 데몬(사용자가 쓰는 Paseo)은 건드리지 않는다. 개발은 6768, 배포본은 6780이다.
 - 데몬의 `PASEO_HOME`에 있는 `daemon-keypair.json`, `config.json`, `local-credential`은 열지 않는다.
 - 프로토콜 타입은 손으로 고치지 않는다. `apple/Tools/protocol-gen/messages.txt`에 메시지를 더하고 `generate.sh`를 돌린다.
-- 화면 코드는 시안과 대조를 마친 것이다. 모양을 바꾸면 시안을 먼저 고치고(design 레포), `parity/sweep.sh`와 `INVENTORY.md`로 맞춘다.
-- 데몬에 아직 붙지 않은 화면(브라우저·터미널·사이드 채팅 탭, 찾기, 예약 작업, 설정)은 예시 내용을 보이지 않고 제자리에 비활성으로 둔다.
+- 화면의 모양은 design 레포의 시안 페이지에서 먼저 정하고 앱에 옮긴다. 확인은 실제 데몬에 붙인 창을 `-shot`이나 실사용 점검(`-dogfood`)으로 찍어서 한다.
+- 데몬에 아직 붙지 않은 화면(예약 작업, 설정, 새 탭)은 제자리에 비활성으로 둔다.
 - Swift만 바꾼 커밋은 TS 타입 검사 훅을 건너뛴다(`LEFTHOOK_EXCLUDE=typecheck git commit …`). TS를 바꿨으면 아래 Paseo 규칙대로 typecheck·lint·format을 돌린다.
 - `upstream`(getpaseo/paseo)에는 푸시하지 않는다. `origin`은 Nedian0Brien/Apis다.
 
