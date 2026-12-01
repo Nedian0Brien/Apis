@@ -88,7 +88,7 @@ final class PaneData {
         await run("커밋") { cwd in
             ["type": "checkout_commit_request", "cwd": .string(cwd), "message": .string(msg), "addAll": true]
         }
-        if note == nil { message = "" }
+        if note?.contains("실패") != true { message = "" }
         await loadDiff()
     }
 
@@ -270,6 +270,13 @@ struct LiveChangesPane: View {
                     }
                 }
             }
+            if let note = data.note {
+                Text(note).font(.system(size: 12)).foregroundStyle(Tok.sub).lineLimit(2).textSelection(.enabled)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Tok.panelTop)
+                    .overlay(alignment: .top) { Rectangle().fill(Tok.line).frame(height: 1) }
+            }
             HStack(spacing: 8) {
                 TextField("커밋 메시지", text: $data.message)
                     .textFieldStyle(.plain)
@@ -287,18 +294,7 @@ struct LiveChangesPane: View {
             }
             .padding(.vertical, 10).padding(.horizontal, 12)
             .background(Tok.panelTop)
-            .overlay(alignment: .top) {
-                VStack(spacing: 0) {
-                    if let note = data.note {
-                        Text(note).font(.system(size: 12)).foregroundStyle(Tok.sub).lineLimit(2).textSelection(.enabled)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Tok.panelTop)
-                            .offset(y: -28)
-                    }
-                    Rectangle().fill(Tok.line).frame(height: 1)
-                }
-            }
+            .overlay(alignment: .top) { if data.note == nil { Rectangle().fill(Tok.line).frame(height: 1) } }
         }
         .task(id: data.cwd) { await data.loadDiff() }
     }
