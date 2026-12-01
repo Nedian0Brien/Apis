@@ -35,6 +35,8 @@ final class LiveLink {
     struct Question { let header: String; let spec: AskSpec }
     /// 티켓마다 처음 읽은 작업대 저장본
     private var storedBench: [String: LiveBench.Stored] = [:]
+    /// 「봤음」을 보내는 중인 티켓(겹쳐 보내지 않는다)
+    private var clearing: Set<String> = []
 
     /// 작업대 파일의 이름: 앱이 만든 티켓은 만들 때 정한 열쇠, 그 밖은 에이전트 id
     static func benchKey(_ s: AgentSnapshot) -> String { s.labels?["apisBench"] ?? s.id }
@@ -108,6 +110,13 @@ final class LiveLink {
             let built = Self.turns(from: store.timelines[a.id] ?? [], agent: s, cwd: s.cwd)
             var turns = built
 
+            // 작업대는 지금 보는 티켓의 것만 다시 만든다(티켓이 많아도 동기화가 무거워지지 않게)
+            guard a.id == model.ticketID || model.ticketID.isEmpty else {
+                rows.append(TicketRow(name: name, state: state, project: project, when: Self.when(s.updatedAt), line: line(of: a, turns: turns)))
+                let mark: MarkState = state == .ask ? .needsInput : state == .run ? .running : state == .new ? .done : .idle
+                tickets.append(Ticket(id: a.id, title: name, repo: project, state: mark, column: .working, lastLine: rows.last!.line, turns: turns))
+                continue
+            }
             let bench = model.benches[a.id] ?? { let b = BenchModel(); model.benches[a.id] = b; return b }()
             let key = Self.benchKey(a.snapshot)
             if storedBench[key] == nil { storedBench[key] = LiveBench.load(key) }
@@ -139,8 +148,10 @@ final class LiveLink {
             model.liveBoard(rows)
         }
         if model.ticketID.isEmpty || !tickets.contains(where: { $0.id == model.ticketID }), let first = tickets.first {
-            model.ticketID = first.id
-            store.watchTimeline(first.id)
+            // 보던 티켓이 사라졌다: 첫 티켓으로 정식으로 옮긴다(받침과 물음을 새로)
+            askingRequest = nil
+            collected = [:]
+            model.select(ticket: first.id)
         }
         syncDock(model)
         if let cwd = store.agents[model.ticketID]?.snapshot.cwd { panes.use(cwd: cwd); terminal.use(cwd: cwd) }
@@ -220,7 +231,10 @@ final class LiveLink {
     private func syncDock(_ model: ZoomModel) {
         guard let a = store.agents[model.ticketID] else { return }
         // 보고 있는 티켓의 결과는 이미 본 것이다(「안 본 결과」로 두지 않는다)
-        if a.snapshot.requiresAttention == true, model.zoom > 0.5 { Task { await store.clearAttention(a.id) } }
+        if a.snapshot.requiresAttention == true, model.zoom > 0.5, AppActivity.shared.active, !clearing.contains(a.id) {
+            clearing.insert(a.id)
+            Task { await store.clearAttention(a.id); clearing.remove(a.id) }
+        }
         let running = a.snapshot.status == "running" || a.snapshot.status == "initializing"
         let was = lastStatus[a.id]
         lastStatus[a.id] = a.snapshot.status
@@ -296,19 +310,33 @@ final class LiveLink {
                     try await store.answer(agent, request: request, allow: false, actionId: deny?.id, message: reason ?? "사용자가 거절했다")
                 }
             } catch {
+                // 답이 가지 않았다: 물음을 다시 받침에 올린다
                 model?.liveError(error.localizedDescription)
+                askingRequest = nil
+                collected = [:]
+                sync()
             }
         }
     }
 
     // MARK: 시키기
 
-    func send(_ text: String, to agentId: String, steer: Bool = false) {
+    /// 보낸다. 가지 않으면 쓴 글(restore)을 받침에 되돌려 놓는다.
+    func send(_ text: String, to agentId: String, steer: Bool = false, restore: String? = nil) {
         Task {
             do { try await store.send(agentId, text: text, steer: steer) }
-            catch { model?.liveError(error.localizedDescription) }
+            catch {
+                model?.liveError("보내지 못했다: " + error.localizedDescription)
+                if let restore, let model, model.ticketID == agentId {
+                    model.dock.text = model.dock.text.isEmpty ? restore : restore + "\n" + model.dock.text
+                    model.dock.working = store.agents[agentId]?.snapshot.status == "running"
+                    if !model.dock.trayShown { model.dockAsk(DockState.ask) }
+                }
+            }
         }
     }
+
+    var connected: Bool { if case .connected = store.connection { return true }; return false }
 
     func cancel(_ agentId: String) {
         Task {

@@ -5,7 +5,8 @@ import SwiftUI
 /// 창 크기가 바뀌거나 전체 화면에서 돌아오면 AppKit이 다시 놓으므로 그때마다 옮긴다.
 struct WindowTuner: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { TunerView() }
-    func updateNSView(_ nsView: NSView, context: Context) { (nsView as? TunerView)?.place() }
+    // 갱신마다 옮기지 않는다(창 크기·키 상태가 바뀔 때만 옮긴다). 갱신마다 옮기면 창 레이아웃이 다시 돈다.
+    func updateNSView(_ nsView: NSView, context: Context) {}
 
     final class TunerView: NSView {
         private var observers: [NSObjectProtocol] = []
@@ -13,6 +14,8 @@ struct WindowTuner: NSViewRepresentable {
             super.viewDidMoveToWindow()
             observers.forEach(NotificationCenter.default.removeObserver)
             guard let window else { return }
+            // 창의 최소 크기는 창에 직접 둔다. SwiftUI의 frame(minWidth:)는 갱신마다 창의 크기 한계를 다시 재게 한다.
+            window.contentMinSize = NSSize(width: 1000, height: 660)
             for name in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
                 observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.place() }
@@ -31,7 +34,7 @@ struct WindowTuner: NSViewRepresentable {
             for b in buttons {
                 // 제목 줄 띠 안의 좌표(아래가 원점): 창 위에서 22 아래가 단추의 가운데
                 let y = bar.bounds.height - 22 - b.frame.height / 2
-                b.setFrameOrigin(NSPoint(x: x, y: y))
+                if b.frame.origin != NSPoint(x: x, y: y) { b.setFrameOrigin(NSPoint(x: x, y: y)) }
                 x += b.frame.width + gap
             }
         }

@@ -189,7 +189,7 @@ struct KanbanCard: View {
             Rectangle().fill(Tok.railLine).frame(width: 1.5, height: max(0, r.height - 9 - 15 - 20)).offset(x: 4 + 18 - 0.75, y: 10 + 10)
             Circle().fill(Tok.panel).overlay(Circle().strokeBorder(Tok.dim, lineWidth: 1.5)).frame(width: 10, height: 10).offset(x: 4 + 13, y: 10 + 5)
             CreatureView(mood: t.project.isEmpty ? .think : Self.mood[t.state] ?? .awake, seed: UInt64(t.name.unicodeScalars.reduce(7) { ($0 &* 31 &+ UInt64($1.value)) % 9973 }), desync: true,
-                         hops: model.boardHops[t.name] ?? 0, pointer: over ? CGSize(width: 0, height: -15) : nil)
+                         hops: model.boardHops[t.name] ?? 0, pointer: over ? CGSize(width: 0, height: -15) : nil, quiet: !over)
                 .frame(width: 30, height: 30)
                 .offset(x: 4 + 3, y: r.height - 9 - 30)
             VStack(alignment: .leading, spacing: 0) {

@@ -99,6 +99,9 @@ final class ZoomModel {
     var sentPicks: [String: [Int: [CtxLine]]] = [:]
     /// 티켓마다 에이전트가 쓸 수 있는 명령(이름, 설명)
     var liveCommands: [String: [(String, String)]] = [:]
+    /// 티켓마다 쓰던 글과 쌓인 말
+    @ObservationIgnored var liveDrafts: [String: (text: String, queue: [DockState.Item])] = [:]
+    @ObservationIgnored var previousTicket: String?
     /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
     var liveAnswerFromCanvas = false
     /// 확인용으로 고정한 받침(`-bench work`)
@@ -468,8 +471,12 @@ final class ZoomModel {
         ticketID = id
         resetFolding()
         if let live {
+            // 쓰던 글과 쌓인 말은 티켓마다 남긴다
+            if let prev = previousTicket, prev != id { liveDrafts[prev] = (dock.text, dock.queue) }
+            previousTicket = id
             dockRun += 1
             dock = DockState()
+            if let d = liveDrafts.removeValue(forKey: id) { dock.text = d.text; dock.queue = d.queue }
             live.open(id)
             return
         }

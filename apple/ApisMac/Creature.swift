@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // 살아 있는 마크의 몸짓. 기준: design `works/2026-11-apis-logo/mark-alive.html`의 `.cr` 스타일과 creature·feel·fidget·idle.
@@ -408,10 +409,15 @@ struct CreatureView: View {
     /// 시각표로 그리는 마크: 처음 시각부터 그 시각까지의 일을 매번 다시 밟는다(재생 중의 레일 마크).
     var drive: ((CreatureModel, Double) -> Void)? = nil
     var driveStart = 0.0
+    /// 작고 여럿인 마크(칸반 카드): 쉬는 동안 멈춘 자세로 둔다
+    var quiet = false
     @State private var holder = Holder()
     /// 몸짓 상태를 담는 상자. 그리는 중에 바꿔도 화면을 다시 그리게 하지 않으려고 참조로 둔다.
     @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var pointer: CGSize?; var pointerSet = false; var gaze: CGSize?; var gazeSet = false }
     @Environment(\.colorScheme) private var scheme
+
+    /// 화면 밖에서 찍는 확인용 실행(간격을 줄이지 않는다)
+    static var offscreenOrFrozen: Bool { ApisApp.offscreen || frozen != nil }
 
     /// 실행 인자 `-marktime <초>`: 몸짓을 바꾼 때부터 그 시각에 멈춘 모습으로 그린다.
     static let frozen: Double? = UserDefaults.standard.object(forKey: "marktime") == nil ? nil : UserDefaults.standard.double(forKey: "marktime")
@@ -419,20 +425,29 @@ struct CreatureView: View {
     var body: some View {
         GeometryReader { geo in
             let mk = min(geo.size.width, geo.size.height)
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: Self.frozen != nil)) { tl in
-                let now = clock ?? tl.date.timeIntervalSinceReferenceDate
-                let m = drive.map { d in let c = CreatureModel(mood: .awake, seed: seed, at: driveStart); d(c, now); return c } ?? current(now)
-                let t = Self.frozen.map { m.moodAt + $0 } ?? now
-                var p = m.pose(at: t, mk: mk)
-                let _ = { if let h = hotFace, h >= 0, h < 6 { p.frame.glow[h] = 0.92 } }()
-                body(p, mk: mk)
-            }
+            // 마크는 따로 떼어 낸 호스팅 뷰에서 그린다. 마크가 움직일 때 창 전체의 SwiftUI 그래프와 레이아웃이 다시 돌지 않는다.
+            // 화면 밖에서 그림으로 찍을 때(ImageRenderer)는 떼어 내지 않는다.
+            ticker(mk)
             .frame(width: mk, height: mk)
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement()
         .accessibilityLabel("Apis, \(mood.state.label)")
+    }
+
+    /// 시각마다 몸짓을 그린다. 보이지 않으면 멈추고, 앱이 뒤에 있거나 몸짓이 조용하면 덜 자주 그린다.
+    private func ticker(_ mk: Double) -> some View {
+        let calm = [.sleep, .awake, .done, .think].contains(mood) && drive == nil
+        let interval = Self.offscreenOrFrozen ? 1.0 / 60 : AppActivity.shared.interval(calm: calm, quiet: quiet)
+        return TimelineView(.animation(minimumInterval: interval ?? 1, paused: Self.frozen != nil || interval == nil)) { tl in
+            let now = clock ?? tl.date.timeIntervalSinceReferenceDate
+            let m = drive.map { d in let c = CreatureModel(mood: .awake, seed: seed, at: driveStart); d(c, now); return c } ?? current(now)
+            let t = Self.frozen.map { m.moodAt + $0 } ?? now
+            var p = m.pose(at: t, mk: mk)
+            let _ = { if let h = hotFace, h >= 0, h < 6 { p.frame.glow[h] = 0.92 } }()
+            body(p, mk: mk)
+        }
     }
 
     private func current(_ now: Double) -> CreatureModel {
@@ -607,3 +622,4 @@ struct Nightcap: View {
         }
     }
 }
+

@@ -103,6 +103,9 @@ public actor DaemonConnection {
             } catch {
                 setState(.disconnected(reason: error.localizedDescription))
             }
+            // 이 소켓은 끝났다: 닫아 두어 다음 연결과 겹치지 않게 한다
+            task?.cancel(with: .goingAway, reason: nil)
+            task = nil
             failPending(Failure.notConnected)
             guard running else { break }
             try? await Task.sleep(nanoseconds: delay)
@@ -113,6 +116,10 @@ public actor DaemonConnection {
     private func connectOnce() async throws {
         setState(.connecting)
         generation += 1
+        // 지난 연결의 닫힘 표시가 남아 있으면 새 연결이 곧바로 끝난 것으로 잘못 읽힌다
+        closed = false
+        task?.cancel(with: .goingAway, reason: nil)
+        lastReceived = Date()
         let request = URLRequest(url: url)
         let t = session.webSocketTask(with: request)
         t.maximumMessageSize = 64 * 1024 * 1024
@@ -218,8 +225,10 @@ public actor DaemonConnection {
         while true {
             do {
                 let message = try await t.receive()
+                // 지난 소켓에서 늦게 온 프레임은 버린다(이벤트가 두 번 들어오지 않게)
+                guard t === task else { return }
+                lastReceived = Date()
                 if relay != nil {
-                    guard t === task else { return }
                     try receiveRelay(message)
                     continue
                 }
@@ -255,10 +264,18 @@ public actor DaemonConnection {
         if frame.text { handle(frame.data) } else { binarySink.yield(frame.data) }
     }
 
+    private var lastReceived = Date()
+
+    /// 20초마다 ping을 보낸다. 50초 동안 아무것도 오지 않으면(잠자기에서 깬 뒤의 죽은 연결) 끊고 다시 붙는다.
     private func pingLoop(_ gen: Int) async {
         while running, gen == generation {
             try? await Task.sleep(nanoseconds: 20_000_000_000)
             guard gen == generation, let t = task else { return }
+            if Date().timeIntervalSince(lastReceived) > 50 {
+                t.cancel(with: .goingAway, reason: nil)
+                markClosed("응답이 없다")
+                return
+            }
             try? await self.sendFrame(try OutboundFrame.ping(), on: t)
         }
     }

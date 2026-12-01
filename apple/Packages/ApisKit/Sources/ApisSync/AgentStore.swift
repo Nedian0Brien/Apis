@@ -86,18 +86,27 @@ public final class AgentStore {
 
     public func loadAgents() async {
         do {
-            let res = try await conn.request({ id in
-                FetchAgentsRequestMessage(
-                    requestId: id,
-                    filter: FetchAgentsRequestMessageFilter(includeArchived: true, includeBackground: true),
-                    page: FetchAgentsRequestMessagePage(limit: 200),
-                    subscribe: FetchAgentsRequestMessageSubscribe()
-                )
-            }, as: FetchAgentsResponseMessage.self)
             var next: [String: Agent] = [:]
-            for e in res.payload.entries { next[e.agent.id] = Agent(snapshot: e.agent, project: e.project) }
+            var cursor: String?
+            // 페이지를 넘기며 모두 받는다(보관한 티켓과 배경 에이전트 포함)
+            for _ in 0..<20 {
+                let page = cursor
+                let res = try await conn.request({ id in
+                    FetchAgentsRequestMessage(
+                        requestId: id,
+                        filter: FetchAgentsRequestMessageFilter(includeArchived: true, includeBackground: true),
+                        page: FetchAgentsRequestMessagePage(limit: 200, cursor: page),
+                        subscribe: page == nil ? FetchAgentsRequestMessageSubscribe() : nil
+                    )
+                }, as: FetchAgentsResponseMessage.self)
+                for e in res.payload.entries { next[e.agent.id] = Agent(snapshot: e.agent, project: e.project) }
+                guard res.payload.pageInfo.hasMore, let c = res.payload.pageInfo.nextCursor else { break }
+                cursor = c
+            }
             agents = next
-            for (id, a) in next where !a.snapshot.pendingPermissions.isEmpty { permissions[id] = a.snapshot.pendingPermissions }
+            // 끊긴 동안 풀린 허가 요청은 지운다: 스냅숏에 있는 것만 남긴다
+            permissions = next.compactMapValues { $0.snapshot.pendingPermissions.isEmpty ? nil : $0.snapshot.pendingPermissions }
+            lastError = nil
             bump()
             await updateTimelineSubscription()
             // 다시 붙은 뒤에는 보던 타임라인을 새로 받는다
@@ -187,11 +196,18 @@ public final class AgentStore {
         }
     }
 
+    @ObservationIgnored private var firstPending: [String: Date] = [:]
+
+    /// 스트림 이벤트가 몰려 와도 0.12초 뒤(늦어도 처음 이벤트부터 0.5초 안)에는 타임라인을 다시 받는다.
     private func scheduleRefetch(_ agentId: String, delay: Double = 0.12) {
+        let first = firstPending[agentId] ?? Date()
+        firstPending[agentId] = first
+        let wait = max(0, min(delay, 0.5 - Date().timeIntervalSince(first)))
         refetch[agentId]?.cancel()
         refetch[agentId] = Task { [weak self] in
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled else { return }
+            self?.firstPending[agentId] = nil
             await self?.fetchTimeline(agentId)
         }
     }

@@ -62,6 +62,8 @@ extension ZoomModel {
         }
         let text = dock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, liveScript == nil || !livePlaying else { return }
+        // 데몬에 붙어 있지 않으면 글을 그대로 두고 알린다
+        if let live, !live.connected { liveError("데몬에 연결되어 있지 않다. 다시 붙으면 보낸다"); return }
         // 일하는 동안 전달한 것은 받침 위에 쌓인다. 받침은 그대로 있다
         if dock.working { enqueue(text); dock.text = ""; return }
         withdraw { m in
@@ -91,7 +93,7 @@ extension ZoomModel {
                 }
             }
             message = attachPicks(to: message, turn: ticket.turns.count)
-            live.send(message, to: ticketID)
+            live.send(message, to: ticketID, restore: text)
             return
         }
         gulps += 1

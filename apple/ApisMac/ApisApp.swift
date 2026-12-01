@@ -402,7 +402,6 @@ struct ApisApp: App {
     var body: some Scene {
         WindowGroup("Apis") {
             ZoomScreen(model: model)
-                .frame(minWidth: 1000, minHeight: 660)
                 .preferredColorScheme(Self.scheme)
                 .background(WindowTuner())
                 .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model) }
@@ -453,12 +452,12 @@ struct ApisApp: App {
                 Divider()
                 Button(model.railMini ? "대화 줄 펴기" : "대화 줄 접기(작업대 넓게)") { model.railMini.toggle() }
                     .keyboardShortcut("\\", modifiers: .command)
-                Button("칸반 보기 예시") { model.boardDemo() }
-                Button("새 턴 다시 보기") { model.startLive() }
+                Button("칸반 보기 예시") { model.boardDemo() }.disabled(model.isLive)
+                Button("새 턴 다시 보기") { model.startLive() }.disabled(model.isLive)
                     .keyboardShortcut("r", modifiers: .command)
                 // 입력 영역 시안의 「허가 보기」, 「결정 보기」: 전달한 뒤 일하다 받침에서 묻는다
-                Button("실행 허가 묻기 예시") { model.demoAsk([ZoomModel.permAsk]) }
-                Button("결정 묻기 예시") { model.demoAsk(ZoomModel.pickAsks) }
+                Button("실행 허가 묻기 예시") { model.demoAsk([ZoomModel.permAsk]) }.disabled(model.isLive)
+                Button("결정 묻기 예시") { model.demoAsk(ZoomModel.pickAsks) }.disabled(model.isLive)
             }
         }
     }
