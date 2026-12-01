@@ -8,7 +8,8 @@ import { createRootLogger } from "./logger.js";
 import type { DaemonLifecycleIntent } from "./bootstrap.js";
 import { getProcessDiagnostics } from "./process-diagnostics.js";
 
-process.title = "Paseo Daemon";
+// Apis: the macOS app launches the daemon with APIS_APP=1 and shows its own name.
+process.title = process.env.APIS_APP === "1" ? "Apis Daemon" : "Paseo Daemon";
 
 type SupervisorLifecycleMessage =
   | {
