@@ -266,17 +266,26 @@ public final class AgentStore {
 
     @ObservationIgnored private var epochs: [String: String] = [:]
 
-    /// 타임라인을 받는다. 이미 가진 것이 있으면 끝부분(마지막 턴들)만 받아 이어 붙인다.
-    /// 일하는 동안 스트림 이벤트마다 400줄을 다시 받고 다시 디코드하지 않으려는 것이다.
-    private func fetchTimeline(_ agentId: String, full: Bool = false) async {
+    /// 타임라인을 받는다. 이미 가진 것이 있으면 바뀔 수 있는 줄(실행 중인 도구, 마지막 줄)부터 끝까지만 받아 이어 붙인다.
+    /// 일하는 동안 이벤트마다 400줄이나 진행 중인 턴 전체를 다시 받고 디코드하지 않으려는 것이다.
+    /// 받은 것이 가진 것에 이어지지 않으면 마지막 턴들(wholeTurns)로, 그래도 안 되면 처음부터 받는다.
+    private func fetchTimeline(_ agentId: String, mode: FetchMode = .rows) async {
         let existing = timelines[agentId] ?? []
-        let incremental = !full && !existing.isEmpty && epochs[agentId] != nil
-        let limit = incremental ? 40 : (limits[agentId] ?? 400)
+        let mode: FetchMode = existing.isEmpty || epochs[agentId] == nil ? .full : mode
+        // 바뀔 수 있는 첫 줄: 아직 실행 중인 도구. 없으면 마지막 줄
+        let changeable = existing.firstIndex { e in if case .toolCall(.running) = e.item { return true }; return false } ?? max(0, existing.count - 1)
+        let limit: Int
+        let wholeTurns: Bool
+        switch mode {
+        case .rows: limit = min(400, existing.count - changeable + 6); wholeTurns = false
+        case .turns: limit = 40; wholeTurns = true
+        case .full: limit = limits[agentId] ?? 400; wholeTurns = true
+        }
         let started = Date()
         do {
             let res = try await conn.request({ id in
                 FetchAgentTimelineRequestMessage(
-                    wholeTurns: true, agentId: agentId, requestId: id,
+                    wholeTurns: wholeTurns, agentId: agentId, requestId: id,
                     direction: "tail", limit: limit, projection: "projected"
                 )
             }, as: FetchAgentTimelineResponseMessage.self)
@@ -285,18 +294,17 @@ public final class AgentStore {
             fetchSeconds += Date().timeIntervalSince(started)
             let tail = res.payload.entries
             var next: [TimelineEntry]
-            if incremental {
-                // 받은 끝부분이 가진 것에 이어지지 않으면(epoch가 바뀌었거나 사이가 비었으면) 처음부터 받는다
-                guard res.payload.epoch == epochs[agentId], let first = tail.first,
-                      let last = existing.last, last.seqEnd + 1 >= first.seqStart else {
-                    if res.payload.epoch == epochs[agentId], tail.isEmpty { return }
-                    await fetchTimeline(agentId, full: true)
-                    return
-                }
-                next = existing.filter { $0.seqStart < first.seqStart } + tail
-            } else {
+            if mode == .full {
                 next = tail
                 hasOlder[agentId] = res.payload.hasOlder
+            } else {
+                guard res.payload.epoch == epochs[agentId] else { await fetchTimeline(agentId, mode: .full); return }
+                guard let first = tail.first else { return }
+                // 받은 것이 가진 것의 끝에 이어지고(사이가 비지 않고), 바뀔 수 있는 줄까지 거슬러 올라가야 한다
+                let joins = (existing.last.map { $0.seqEnd + 1 >= first.seqStart } ?? false)
+                    && (mode == .turns || existing[changeable].seqStart >= first.seqStart)
+                guard joins else { await fetchTimeline(agentId, mode: mode == .rows ? .turns : .full); return }
+                next = existing.filter { $0.seqStart < first.seqStart } + tail
             }
             epochs[agentId] = res.payload.epoch
             var changed = false
@@ -308,11 +316,13 @@ public final class AgentStore {
         }
     }
 
+    enum FetchMode { case rows, turns, full }
+
     /// 타임라인의 앞부분을 400줄 더 받는다.
     public func loadOlder(_ agentId: String) async {
         guard hasOlder[agentId] == true else { return }
         limits[agentId] = (limits[agentId] ?? 400) + 400
-        await fetchTimeline(agentId, full: true)
+        await fetchTimeline(agentId, mode: .full)
     }
 
     // MARK: 시키기

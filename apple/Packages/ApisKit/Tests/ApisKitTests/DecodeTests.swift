@@ -10,7 +10,7 @@ import Testing
         var unknownTimeline = 0
         for line in lines {
             let frame = try InboundFrame.decode(Data(line.utf8))
-            guard case .session(let message) = frame else { continue }
+            guard case .session(let message, _) = frame else { continue }
             switch message {
             case .agentStream(let s):
                 switch s.payload.event {

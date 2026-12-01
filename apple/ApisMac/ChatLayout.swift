@@ -171,7 +171,7 @@ struct Fold: Equatable, Sendable {
 
 /// 작업 줄의 띠(`.strip`): 종류 그림, 수치, 끝의 글자가 넘치면 다음 줄로 넘어간다(flex-wrap, 사이 12/6).
 /// 자리는 띠의 안쪽(여백 10/5 안) 왼쪽 위가 원점이다.
-struct StripBox {
+struct StripBox: Equatable {
     /// 수치: 도구 횟수, 걸린 시간, 토큰, 바꾼 줄 수. 좁은 창(시안 `.tight`)에서는 토큰과 줄 수를 뺀다.
     var parts: [String] = []
     let kinds: CGRect
@@ -181,14 +181,14 @@ struct StripBox {
 }
 
 /// 도구 카드 머리 줄에 놓이는 것 하나. 자리는 머리 줄의 왼쪽 위가 원점이다.
-struct HeadItem {
-    enum Kind { case name, target, result, meta }
+struct HeadItem: Equatable {
+    enum Kind: Equatable { case name, target, result, meta }
     let kind: Kind
     let frame: CGRect
 }
 
 /// 도구 카드 하나의 자리. `top`은 묶음(풀린 쪽)의 위쪽 끝이 원점이고, 높이는 줄 여백(위 4, 아래 12)까지 더한 것이다.
-struct CardBox: Identifiable {
+struct CardBox: Identifiable, Equatable {
     let step: ToolStep
     let top: Double
     let height: Double
@@ -205,10 +205,16 @@ struct CardBox: Identifiable {
     var grow = 1.0
     var fullHeight = 0.0
     var id: String { step.id }
+
+    static func == (a: CardBox, b: CardBox) -> Bool {
+        a.step == b.step && a.top == b.top && a.height == b.height && a.cardHeight == b.cardHeight && a.headHeight == b.headHeight
+            && a.head == b.head && a.lines.map(\.index) == b.lines.map(\.index) && a.lines.map(\.rows) == b.lines.map(\.rows)
+            && a.more == b.more && a.running == b.running && a.grow == b.grow && a.fullHeight == b.fullHeight
+    }
 }
 
 /// 이어서 쓴 도구들: 묶은 줄 하나와 카드 여럿. 두 블록은 같은 자리에서 함께 접히고 열린다.
-struct RunBox {
+struct RunBox: Equatable {
     let steps: [ToolStep]
     let cards: [CardBox]
     let listHeight: Double
@@ -216,8 +222,8 @@ struct RunBox {
 }
 
 /// 과정 안의 한 줄. `top`은 과정 블록의 위쪽 끝이 원점이다.
-struct RowBox: Identifiable {
-    enum Content {
+struct RowBox: Identifiable, Equatable {
+    enum Content: Equatable {
         case say(String, lines: Int)
         case user(String, bubble: CGRect, lines: Int)
         case run(RunBox)
@@ -233,7 +239,7 @@ struct RowBox: Identifiable {
 }
 
 /// 턴 하나의 자리. 좌표는 턴의 왼쪽 위가 원점이다. 위에서부터 요청, 작업 줄, 과정, 답이다.
-struct TurnBox: Identifiable {
+struct TurnBox: Identifiable, Equatable {
     let turn: Turn
     let top: Double
     let height: Double

@@ -31,10 +31,12 @@ struct ChatColumn: View {
         let endTop = layout.height - ChatMetrics.endHeight
         ZStack(alignment: .topLeading) {
             ForEach(layout.turns) { box in
+                // 움직이는 턴만 움직임을 받는다. 나머지 턴은 내용이 그대로면 다시 그리지 않는다
                 TurnView(
                     box: box, width: layout.width, expanded: expanded(box.turn), hovered: hovered, selected: box.id == selected,
-                    toggle: { toggle(box.id) }, motion: motion
+                    toggle: { toggle(box.id) }, motion: motion.flatMap { $0.animating(box.id) ? $0 : nil }
                 )
+                .equatable()
                 .offset(y: box.top - scroll)
             }
             // 다음 요청에 함께 전해질 것: 받침 바로 위
@@ -112,7 +114,14 @@ struct Bubble: View {
 }
 
 /// 턴 하나. 위에서부터 요청, 작업 줄, 과정, 답이 세로 선 하나 위에 놓인다.
-struct TurnView: View {
+struct TurnView: View, Equatable {
+    /// 내용·폭·펼침·이 턴에 걸린 포인터·고름이 같고 움직이지 않으면 같은 그림이다(누르기 함수는 견주지 않는다)
+    nonisolated static func == (a: TurnView, b: TurnView) -> Bool {
+        a.motion == nil && b.motion == nil && a.box == b.box && a.width == b.width && a.expanded == b.expanded && a.selected == b.selected
+            && a.hoverHere == b.hoverHere
+    }
+    private nonisolated var hoverHere: ChatTarget? { hovered?.turnID == box.id ? hovered : nil }
+
     let box: TurnBox
     let width: Double
     let expanded: Bool

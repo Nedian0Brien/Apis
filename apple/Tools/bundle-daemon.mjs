@@ -11,6 +11,13 @@ const out = path.resolve(process.argv[3]);
 const SKIP = new Set(["sherpa-onnx-node", "sherpa-onnx-darwin-arm64", "sherpa-onnx-darwin-x64"]);
 const SKIP_PATTERN = /^@anthropic-ai\/claude-agent-sdk-(darwin|linux|win32)/;
 
+// 싣지 않는 파일: 타입 선언, 테스트, 소스맵. 이 Mac(arm64) 말고 다른 플랫폼의 미리 빌드한 바이너리와 그 소스.
+const TYPES = /\.d\.(ts|mts|cts)$/;
+const TESTS = /\.(test|spec|e2e\.test)\.(js|mjs|cjs)$/;
+const PREBUILD = /[\\/]prebuilds[\\/](?!darwin-arm64)[^\\/]+$/;
+const NATIVE_SOURCE = /[\\/]node-pty[\\/](third_party|src)$/;
+const shipped = (p) => !p.endsWith(".map") && !TYPES.test(p) && !TESTS.test(p) && !PREBUILD.test(p) && !NATIVE_SOURCE.test(p);
+
 const seen = new Set();
 const copiedDirs = new Set();
 
@@ -72,13 +79,13 @@ function copyPackage(real) {
     fs.copyFileSync(path.join(real, "package.json"), path.join(dst, "package.json"));
     for (const f of ["dist", "bin", "assets", ...(pkg.files || [])]) {
       const s = path.join(real, f.replace(/\/\*\*.*$/, ""));
-      if (fs.existsSync(s) && !fs.existsSync(path.join(dst, f))) copyTree(s, path.join(dst, path.basename(s)), (p) => !p.endsWith(".map"));
+      if (fs.existsSync(s) && !fs.existsSync(path.join(dst, f))) copyTree(s, path.join(dst, path.basename(s)), shipped);
     }
   } else {
     // 받은 패키지: 안의 node_modules는 필요한 것만 따로 따라간다
     // 라이선스 고지(LICENSE.md 등)는 남기고, 그 밖의 문서·타입 선언·소스맵은 뺀다
     const keep = (p) => /^(licen[cs]e|notice|copying)/i.test(path.basename(p));
-    copyTree(real, dst, (p) => path.basename(p) !== "node_modules" && (keep(p) || (!p.endsWith(".map") && !p.endsWith(".d.ts") && !p.endsWith(".md"))));
+    copyTree(real, dst, (p) => path.basename(p) !== "node_modules" && (keep(p) || (shipped(p) && !p.endsWith(".md"))));
   }
 }
 

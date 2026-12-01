@@ -24,6 +24,13 @@ struct ChatMotion {
 
     func age(_ id: String) -> Double? { born[id].map { now - $0 } }
 
+    /// 그 턴(또는 그 턴의 걸음·답·도구)이 아직 움직이는 중인지. 아니면 그 턴은 다시 그리지 않아도 된다.
+    func animating(_ turnID: String) -> Bool {
+        let window = Self.sayDuration + 0.6
+        func mine(_ key: String) -> Bool { key == turnID || key.hasPrefix(turnID + "-") }
+        return born.contains { mine($0.key) && now - $0.value < window } || landed.contains { mine($0.key) && now - $0.value < window }
+    }
+
     /// 줄의 열린 정도(0~1). 놓인 시각이 없는 줄은 처음부터 있던 것이다.
     func grow(_ id: String) -> Double {
         guard let a = age(id) else { return 1 }

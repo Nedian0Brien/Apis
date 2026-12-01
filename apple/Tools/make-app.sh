@@ -41,6 +41,8 @@ rm -rf "$RES/runtime" "$RES/daemon"
 mkdir -p "$RES/runtime"
 cp "$NODE" "$RES/runtime/node"
 chmod 755 "$RES/runtime/node"
+# 디버그 기호를 걷는다(126MB → 97MB). 실행에는 쓰이지 않는다. 서명은 아래에서 다시 한다
+strip -x "$RES/runtime/node" 2>/dev/null
 node "$HERE/bundle-daemon.mjs" "$SRC" "$RES/daemon"
 mkdir -p "$RES/licenses"
 cp "$APPLE/../LICENSE" "$RES/licenses/Paseo-LICENSE.txt"

@@ -38,7 +38,7 @@ public actor DaemonConnection {
     private let stateSink: AsyncStream<State>.Continuation
     private let session: URLSession
     private var task: URLSessionWebSocketTask?
-    private var pending: [String: CheckedContinuation<JSONValue, Error>] = [:]
+    private var pending: [String: CheckedContinuation<Data, Error>] = [:]
     private var helloWaiter: CheckedContinuation<ServerInfoStatusPayload, Error>?
     private var running = false
     private var generation = 0
@@ -287,26 +287,25 @@ public actor DaemonConnection {
             return
         case .helloRejected(let r):
             markClosed(r.reason)
-        case .session(let message):
+        case .session(let message, let requestId):
             if case .serverInfo(let info) = message, let w = helloWaiter {
                 helloWaiter = nil
                 w.resume(returning: info)
             }
-            if let raw = Self.raw(of: data), let id = SessionMessage.requestId(of: raw), let c = pending.removeValue(forKey: id) {
+            if let id = requestId, let c = pending.removeValue(forKey: id) {
                 if case .rpcError(let e) = message {
                     c.resume(throwing: Failure.rpc(type: e.payload.requestType, message: e.payload.error, code: e.payload.code))
                 } else if case .agentCreateFailed(let f) = message {
                     c.resume(throwing: Failure.rpc(type: "create_agent_request", message: f.error, code: f.errorCode))
                 } else {
-                    c.resume(returning: raw)
+                    // 응답의 원본 바이트를 넘긴다: 기다리던 쪽이 바라는 타입으로 한 번만 푼다
+                    c.resume(returning: data)
                 }
+                // 응답은 이벤트로 흘리지 않는다(아무도 보지 않는 큰 응답을 다시 풀지 않게)
+                if case .other = message { return }
             }
             eventSink.yield(message)
         }
-    }
-
-    private static func raw(of data: Data) -> JSONValue? {
-        (try? JSONDecoder().decode(JSONValue.self, from: data))?["message"]
     }
 
     private func failPending(_ error: Error) {
@@ -319,20 +318,27 @@ public actor DaemonConnection {
 
     /// 요청을 보내고 같은 requestId의 응답(세션 메시지 원본)을 기다린다.
     public func request(_ build: @Sendable (String) -> JSONValue, timeout: TimeInterval = 30) async throws -> JSONValue {
+        let message = try await send(build, what: { $0["type"]?.stringValue ?? "요청" }, encode: { try OutboundFrame.session($0) }, timeout: timeout)
+        return try InboundFrame.message(JSONValue.self, from: message)
+    }
+
+    /// 보내고 같은 requestId의 응답 원본을 기다린다.
+    private func send<Q>(_ build: @Sendable (String) -> Q, what: (Q) -> String, encode: (Q) throws -> Data, timeout: TimeInterval) async throws -> Data {
         guard let t = task, case .connected = state else { throw Failure.notConnected }
         let id = UUID().uuidString.lowercased()
         let message = build(id)
-        let what = message["type"]?.stringValue ?? "요청"
+        let label = what(message)
+        let frame = try encode(message)
         return try await withCheckedThrowingContinuation { c in
             pending[id] = c
             Task {
                 do {
-                    try await self.sendFrame(try OutboundFrame.session(message), on: t)
+                    try await self.sendFrame(frame, on: t)
                 } catch {
                     self.resolve(id, error: error)
                 }
                 try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                self.resolve(id, error: Failure.timeout(what))
+                self.resolve(id, error: Failure.timeout(label))
             }
         }
     }
@@ -345,8 +351,8 @@ public actor DaemonConnection {
     public func request<Q: Encodable & Sendable, R: Decodable>(
         _ build: @Sendable (String) -> Q, as: R.Type, timeout: TimeInterval = 30
     ) async throws -> R {
-        let raw = try await request({ id in (try? JSONValue.from(build(id))) ?? .null }, timeout: timeout)
-        return try raw.decode(R.self)
+        let data = try await send(build, what: { _ in String(describing: Q.self) }, encode: { try OutboundFrame.session(typed: $0) }, timeout: timeout)
+        return try InboundFrame.message(R.self, from: data)
     }
 
     /// 응답을 기다리지 않는 메시지.

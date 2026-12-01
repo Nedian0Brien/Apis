@@ -2,19 +2,19 @@ import Foundation
 
 /// 도구의 종류. 선 위 육각형의 그림과 도구 카드의 색을 정한다.
 /// 시안(design `src/chat_kit.css`, `chat-tools.html`)이 색을 정한 일곱 가지만 둔다.
-enum ToolKind: String, Sendable {
+enum ToolKind: String, Sendable, Equatable {
     case read, search, terminal, edit, git, web, canvas
 }
 
 /// 도구 카드 안의 한 줄. `kind`는 시안의 줄 종류다: "" 보통, a 더한 줄, d 뺀 줄, h 묶음 머리, c 그대로인 줄, e 오류.
-struct CodeLine: Sendable {
+struct CodeLine: Sendable, Equatable {
     var kind: String
     var text: String
     init(_ kind: String, _ text: String) { self.kind = kind; self.text = text }
 }
 
 /// 검색이 찾은 곳 하나: 파일, 줄 번호, 찾은 말 앞, 찾은 말, 뒤.
-struct SearchHit: Sendable {
+struct SearchHit: Sendable, Equatable {
     var path: String
     var line: Int
     var before: String
@@ -23,7 +23,7 @@ struct SearchHit: Sendable {
 }
 
 /// 도구 한 번. 이름은 시안(`scenario.js`)의 걸음 객체를 따른다.
-struct ToolStep: Identifiable, Sendable {
+struct ToolStep: Identifiable, Sendable, Equatable {
     var id = ""
     /// 작업대 장면이 걸음을 이름으로 찾을 때 쓴다.
     var key: String?
@@ -55,7 +55,7 @@ struct ToolStep: Identifiable, Sendable {
 }
 
 /// 턴 안의 한 걸음: 마크가 한 말, 과정 중에 사람이 답한 말, 도구 한 번.
-enum Step: Identifiable, Sendable {
+enum Step: Identifiable, Sendable, Equatable {
     case say(id: String, text: String)
     case user(id: String, text: String)
     case tool(ToolStep)
@@ -89,7 +89,7 @@ struct CtxLine: Hashable, Sendable {
     var off = false
 }
 
-struct Turn: Identifiable, Sendable {
+struct Turn: Identifiable, Sendable, Equatable {
     let id: String
     let request: String
     /// 작업 줄에 서는 걸린 시간과 토큰. 시안처럼 글 그대로 둔다.

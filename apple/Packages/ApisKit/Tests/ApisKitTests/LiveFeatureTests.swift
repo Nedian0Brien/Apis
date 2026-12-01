@@ -104,10 +104,12 @@ struct LiveFeatureTests {
 
         let dir = try await store.conn.request({ id in FileExplorerRequest(cwd: "/tmp/apis-feat", path: "", mode: "list", requestId: id) }, as: FileExplorerResponse.self)
         let file = try await store.conn.request({ id in FileExplorerRequest(cwd: "/tmp/apis-feat", path: "a.txt", mode: "file", requestId: id) }, as: FileExplorerResponse.self)
+        let onDisk = try String(contentsOfFile: "/tmp/apis-feat/a.txt", encoding: .utf8)
         print("파일:", dir.payload.directory?.entries.map(\.name) ?? [], file.payload.file?.content ?? "-")
-        #expect(file.payload.file?.content == "hello\n")
+        #expect(file.payload.file?.content == onDisk)
 
-        try "changed\n".write(toFile: "/tmp/apis-feat/a.txt", atomically: true, encoding: .utf8)
+        // 매번 다른 내용으로 바꿔 diff와 커밋이 생기게 한다
+        try "changed \(UUID().uuidString)\n".write(toFile: "/tmp/apis-feat/a.txt", atomically: true, encoding: .utf8)
         let diff = try await store.conn.request({ id in CheckoutDiffGetRequest(cwd: "/tmp/apis-feat", compare: CheckoutDiffGetRequestCompare(mode: "uncommitted"), requestId: id) }, as: CheckoutDiffGetResponse.self)
         print("diff:", diff.payload.files.map { "\($0.path) +\(Int($0.additions)) -\(Int($0.deletions))" })
         #expect(diff.payload.files.count == 1)
@@ -121,7 +123,7 @@ struct LiveFeatureTests {
     /// 끝부분만 받아 이어 붙인 타임라인이 처음부터 받은 것과 같다
     @Test func incrementalTimeline() async throws {
         let store = await connected()
-        let a = try await store.create(cwd: "/tmp/apis-feat", prompt: "Run `ls`, then run `cat a.txt`, then run `echo done`, each as a separate command. Then reply with one short sentence.",
+        let a = try await store.create(cwd: "/tmp/apis-feat", prompt: "Run these as separate shell commands, one at a time, and say one short sentence between each: `ls`, `cat a.txt`, `echo one`, `echo two`, `echo three`, `date`, `pwd`, `echo done`. Then reply with one short sentence.",
                                        model: "claude-haiku-5-5", modeId: "bypassPermissions")
         _ = await wait(10) { store.agents[a]?.snapshot.status == "running" }
         _ = await wait(120) { store.agents[a]?.snapshot.status == "idle" }
