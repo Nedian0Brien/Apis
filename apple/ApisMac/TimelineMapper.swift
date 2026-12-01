@@ -1,0 +1,219 @@
+import Foundation
+import ApisProtocol
+import ApisSync
+
+/// 데몬의 타임라인을 화면의 턴(Turn, ToolStep)으로 옮긴다. Mac 앱과 iPhone·iPad 앱이 함께 쓴다.
+enum TimelineMapper {
+    static func firstLine(_ text: String, limit: Int = 80) -> String {
+        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
+        let t = line.trimmingCharacters(in: .whitespaces)
+        return t.count > limit ? String(t.prefix(limit - 1)) + "…" : t
+    }
+
+    static func title(of a: AgentStore.Agent, timeline: [TimelineEntry]?) -> String {
+        if let t = a.snapshot.title?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return firstLine(t, limit: 40) }
+        for e in timeline ?? [] { if case .userMessage(let m) = e.item { return firstLine(m.text, limit: 40) } }
+        return "새 티켓"
+    }
+
+    static func when(_ iso: String) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let d = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return "" }
+        let s = Date().timeIntervalSince(d)
+        if s < 60 { return "방금" }
+        if s < 3600 { return "\(Int(s / 60))분 전" }
+        if s < 86400 { return "\(Int(s / 3600))시간 전" }
+        if s < 172800 { return "어제" }
+        return "\(Int(s / 86400))일 전"
+    }
+
+
+    static func turns(from entries: [TimelineEntry], agent: AgentSnapshot, cwd: String) -> [Turn] {
+        var turns: [Turn] = []
+        var drafts: [Draft] = []
+        var request: String?
+        var turnId = ""
+        var metrics: [AgentSnapshotSessionMetric] = []
+        func close(done: Bool) {
+            guard let req = request else { return }
+            let (time, tokens) = Self.metricText(metrics)
+            turns.append(Turn(id: turnId, request: req, time: time, tokens: tokens, done: done, drafts))
+            drafts = []; metrics = []; request = nil
+        }
+        for e in entries {
+            if let m = e.turnMetrics { metrics = m }
+            switch e.item {
+            case .userMessage(let m):
+                // 일하는 중에 끼워 넣은 말은 같은 턴의 사람의 말이다
+                if request != nil, e.turnId != nil, e.turnId == currentTurnId(entries, before: e) {
+                    drafts.append(.user(m.text))
+                    continue
+                }
+                close(done: true)
+                request = m.text.components(separatedBy: "\n\n[작업대에서 함께 전한 것]").first ?? m.text
+                turnId = "t" + (m.messageId ?? String(e.seqStart))
+            case .assistantMessage(let m):
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                let text = m.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { drafts.append(.say(text)) }
+            case .toolCall(let call):
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                if let step = toolStep(call, cwd: cwd) { drafts.append(.tool(step)) }
+            case .error(let err):
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                drafts.append(.say("오류: " + err.message))
+            default:
+                break
+            }
+        }
+        let running = agent.status == "running" || agent.status == "initializing"
+        close(done: !running)
+        return turns
+    }
+
+    private static func currentTurnId(_ entries: [TimelineEntry], before e: TimelineEntry) -> String? {
+        var last: String?
+        for x in entries {
+            if x.seqStart >= e.seqStart { break }
+            if case .userMessage = x.item { continue }
+            if let t = x.turnId { last = t }
+        }
+        return last
+    }
+
+    static func metricText(_ metrics: [AgentSnapshotSessionMetric]) -> (String, String) {
+        var time = "", tokens = ""
+        for m in metrics {
+            let label = m.label.lowercased()
+            if label == "elapsed" { time = koreanDuration(m.value) }
+            if label == "tokens" {
+                let nums = m.value.split(whereSeparator: { !$0.isNumber && $0 != "." && $0 != "k" && $0 != "K" && $0 != "M" }).compactMap { parseCount(String($0)) }
+                let total = nums.reduce(0, +)
+                if total > 0 { tokens = (total >= 1000 ? String(format: "%.1fk", Double(total) / 1000) : "\(total)") + " 토큰" }
+            }
+        }
+        return (time, tokens)
+    }
+
+    private static func parseCount(_ s: String) -> Int? {
+        let lower = s.lowercased()
+        if lower.hasSuffix("k"), let v = Double(lower.dropLast()) { return Int(v * 1000) }
+        if lower.hasSuffix("m"), let v = Double(lower.dropLast()) { return Int(v * 1_000_000) }
+        return Int(lower) ?? Double(lower).map { Int($0) }
+    }
+
+    static func koreanDuration(_ v: String) -> String {
+        // "3.8s", "1m 05s", "2m 10s", "1h 2m"
+        var out = v
+        out = out.replacingOccurrences(of: #"(\d+)h"#, with: "$1시간", options: .regularExpression)
+        out = out.replacingOccurrences(of: #"(\d+)m(?!s)"#, with: "$1분", options: .regularExpression)
+        out = out.replacingOccurrences(of: #"([\d.]+)ms"#, with: "$1밀리초", options: .regularExpression)
+        out = out.replacingOccurrences(of: #"([\d.]+)s"#, with: "$1초", options: .regularExpression)
+        return out
+    }
+
+    static func relative(_ path: String, cwd: String) -> String {
+        // macOS의 /tmp는 /private/tmp다. 같은 자리로 본다
+        func norm(_ p: String) -> String { p.hasPrefix("/private/") ? String(p.dropFirst(8)) : p }
+        let path = norm(path), cwd = norm(cwd)
+        if !cwd.isEmpty, path.hasPrefix(cwd + "/") { return String(path.dropFirst(cwd.count + 1)) }
+        let home = NSHomeDirectory()
+        if path.hasPrefix(home) { return "~" + path.dropFirst(home.count) }
+        return path
+    }
+
+    static func toolStep(_ call: ToolCall, cwd: String) -> ToolStep? {
+        let base: (name: String, detail: ToolDetail, status: String, error: JSONValue?)
+        switch call {
+        case .running(let c): base = (c.name, c.detail, "running", nil)
+        case .completed(let c): base = (c.name, c.detail, "completed", nil)
+        case .failed(let c): base = (c.name, c.detail, "failed", c.error)
+        case .canceled(let c): base = (c.name, c.detail, "canceled", nil)
+        case .unrecognized: return nil
+        }
+        var step: ToolStep
+        // 작업대 도구(apis-bench): 시안의 「작업대」 카드로
+        if base.name.hasPrefix("mcp__apis-bench__") {
+            let action = String(base.name.dropFirst("mcp__apis-bench__".count))
+            var input: JSONValue?
+            if case .unknown(let u) = base.detail { input = u.input }
+            let id = input?["id"]?.stringValue ?? ""
+            switch action {
+            case "bench_check": step = ToolStep(kind: .canvas, name: "작업대", target: "할 일 체크", summary: id)
+            case "bench_reply": step = ToolStep(kind: .canvas, name: "작업대", target: "댓글에 답", summary: firstLine(input?["text"]?.stringValue ?? id, limit: 40))
+            default: step = ToolStep(kind: .canvas, name: "작업대", target: "메모", summary: firstLine(input?["text"]?.stringValue ?? "", limit: 40))
+            }
+            if base.status == "failed" { step.ok = false }
+            return step
+        }
+        switch base.detail {
+        case .shell(let d):
+            let cmd = d.command.trimmingCharacters(in: .whitespacesAndNewlines)
+            let isGit = cmd.hasPrefix("git ") || cmd.hasPrefix("gh ")
+            step = ToolStep(kind: isGit ? .git : .terminal, name: isGit ? "git" : "터미널", target: firstLine(cmd, limit: 120))
+            if let out = d.output, !out.isEmpty {
+                let lines = out.split(separator: "\n", omittingEmptySubsequences: false).suffix(60)
+                step.out = lines.map { CodeLine("", String($0)) }
+                step.summary = firstLine(String(lines.last(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) ?? ""), limit: 40)
+            }
+            if let code = d.exitCode { step.code = Int(code); step.ok = code == 0 }
+        case .read(let d):
+            step = ToolStep(kind: .read, name: "읽기", target: relative(d.filePath, cwd: cwd))
+            if let off = d.offset, let lim = d.limit { step.summary = "\(Int(off))–\(Int(off + lim))줄" }
+            else if let content = d.content { step.summary = "\(content.split(separator: "\n").count)줄" }
+        case .edit(let d):
+            step = ToolStep(kind: .edit, name: "수정", target: relative(d.filePath, cwd: cwd))
+            var diff: [CodeLine] = []
+            if let u = d.unifiedDiff, !u.isEmpty {
+                for l in u.split(separator: "\n", omittingEmptySubsequences: false) {
+                    let s = String(l)
+                    if s.hasPrefix("+++") || s.hasPrefix("---") || s.hasPrefix("diff ") || s.hasPrefix("index ") { continue }
+                    diff.append(CodeLine(s.hasPrefix("@@") ? "h" : s.hasPrefix("+") ? "a" : s.hasPrefix("-") ? "d" : "c", s))
+                }
+            } else {
+                for l in (d.oldString ?? "").split(separator: "\n", omittingEmptySubsequences: false) where d.oldString != nil { diff.append(CodeLine("d", "-" + l)) }
+                for l in (d.newString ?? "").split(separator: "\n", omittingEmptySubsequences: false) where d.newString != nil { diff.append(CodeLine("a", "+" + l)) }
+            }
+            step.added = diff.filter { $0.kind == "a" }.count
+            step.removed = diff.filter { $0.kind == "d" }.count
+            step.diff = Array(diff.prefix(400))
+        case .write(let d):
+            step = ToolStep(kind: .edit, name: "쓰기", target: relative(d.filePath, cwd: cwd))
+            let lines = (d.content ?? "").split(separator: "\n", omittingEmptySubsequences: false)
+            step.added = d.content == nil ? nil : lines.count
+            step.removed = d.content == nil ? nil : 0
+            step.diff = lines.prefix(200).map { CodeLine("a", "+" + $0) }
+        case .search(let d):
+            let web = d.webResults != nil || (d.toolName ?? "").lowercased().contains("web")
+            step = ToolStep(kind: web ? .web : .search, name: web ? "웹 검색" : "검색", target: firstLine(d.query, limit: 80))
+            if let n = d.numMatches { step.summary = "\(Int(n))곳" } else if let n = d.numFiles { step.summary = "파일 \(Int(n))개" }
+            if let files = d.filePaths, !files.isEmpty { step.out = files.prefix(40).map { CodeLine("", relative($0, cwd: cwd)) } }
+            else if let content = d.content, !content.isEmpty {
+                step.out = content.split(separator: "\n").prefix(40).map { CodeLine("", String($0)) }
+            }
+        case .fetch(let d):
+            step = ToolStep(kind: .web, name: "웹", target: d.url)
+            if let code = d.code { step.summary = "\(Int(code))" }
+        case .subAgent(let d):
+            step = ToolStep(kind: .search, glyph: .canvas, name: "하위 에이전트", target: firstLine(d.description ?? d.subAgentType ?? "", limit: 80))
+        case .plainText(let d):
+            step = ToolStep(kind: .read, name: d.label ?? base.name, target: firstLine(d.text ?? "", limit: 80))
+        case .plan(let d):
+            step = ToolStep(kind: .read, name: "계획", target: firstLine(d.text, limit: 80))
+            step.out = d.text.split(separator: "\n").prefix(40).map { CodeLine("", String($0)) }
+        case .worktreeSetup:
+            step = ToolStep(kind: .git, name: "워크트리", target: "")
+        case .unknown, .unrecognized:
+            step = ToolStep(kind: .read, name: base.name, target: "")
+        }
+        if base.status == "failed" {
+            step.ok = false
+            if case .string(let msg)? = base.error { step.note = firstLine(msg, limit: 160) }
+            else if let obj = base.error?["message"]?.stringValue { step.note = firstLine(obj, limit: 160) }
+        }
+        if base.status == "canceled" { step.ok = false; step.note = "멈춤" }
+        return step
+    }
+
+}

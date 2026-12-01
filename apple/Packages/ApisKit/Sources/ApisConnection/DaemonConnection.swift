@@ -44,9 +44,27 @@ public actor DaemonConnection {
     private var generation = 0
     public private(set) var state: State = .idle
     public private(set) var serverInfo: ServerInfoStatusPayload?
+    /// 릴레이를 거쳐 붙는지(페어링 정보). 있으면 끝에서 끝 암호화 채널을 연 뒤 hello를 보낸다.
+    public nonisolated let relay: PairingOffer?
+    private var channel: RelaySecureChannel?
+    private var channelWaiter: CheckedContinuation<Void, Error>?
 
     public init(url: URL, clientId: String = "apis-mac-" + UUID().uuidString.prefix(8).lowercased()) {
         self.url = url
+        self.relay = nil
+        self.clientId = clientId
+        (events, eventSink) = AsyncStream.makeStream(of: SessionMessage.self, bufferingPolicy: .unbounded)
+        (states, stateSink) = AsyncStream.makeStream(of: State.self, bufferingPolicy: .bufferingNewest(8))
+        (binary, binarySink) = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .unbounded)
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 30
+        session = URLSession(configuration: config)
+    }
+
+    /// 릴레이를 거쳐 데몬에 붙는다(iPhone·iPad).
+    public init(offer: PairingOffer, clientId: String = "apis-mobile-" + UUID().uuidString.prefix(8).lowercased()) {
+        self.url = offer.clientURL ?? URL(string: "ws://invalid/ws")!
+        self.relay = offer
         self.clientId = clientId
         (events, eventSink) = AsyncStream.makeStream(of: SessionMessage.self, bufferingPolicy: .unbounded)
         (states, stateSink) = AsyncStream.makeStream(of: State.self, bufferingPolicy: .bufferingNewest(8))
@@ -95,22 +113,43 @@ public actor DaemonConnection {
     private func connectOnce() async throws {
         setState(.connecting)
         generation += 1
-        var request = URLRequest(url: url)
+        let request = URLRequest(url: url)
         let t = session.webSocketTask(with: request)
         t.maximumMessageSize = 64 * 1024 * 1024
         task = t
         t.resume()
+        let gen = generation
+        Task { await self.receiveLoop(t) }
+        if let relay {
+            // 끝에서 끝 암호화: hello를 1초마다 다시 보내며 ready를 기다린다
+            var ch = try RelaySecureChannel(daemonPublicKeyB64: relay.daemonPublicKeyB64)
+            channel = ch
+            let helloText = ch.helloText
+            Task {
+                for _ in 0..<15 {
+                    guard gen == self.generation, await !self.channelIsOpen else { return }
+                    try? await t.send(.string(helloText))
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
+            }
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                channelWaiter = c
+                Task {
+                    try? await Task.sleep(nanoseconds: 15_000_000_000)
+                    self.expireChannel()
+                }
+            }
+            _ = ch
+        }
         let hello = WSHelloMessage(
             clientId: clientId,
-            clientType: "browser",
+            clientType: relay == nil ? "browser" : "mobile",
             protocolVersion: 1,
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
             capabilities: WSHelloMessageCapabilities(explicit_event_subscriptions: true)
         )
-        try await t.send(.data(try OutboundFrame.hello(hello)))
-        let gen = generation
+        try await sendFrame(try OutboundFrame.hello(hello), on: t)
         Task { await self.pingLoop(gen) }
-        Task { await self.receiveLoop(t) }
         let info = try await withCheckedThrowingContinuation { (c: CheckedContinuation<ServerInfoStatusPayload, Error>) in
             helloWaiter = c
             Task {
@@ -120,6 +159,28 @@ public actor DaemonConnection {
         }
         serverInfo = info
         setState(.connected(serverId: info.serverId, version: info.version?.stringValue))
+    }
+
+    var channelIsOpen: Bool { channel?.isOpen == true }
+
+    private func expireChannel() {
+        if let w = channelWaiter {
+            channelWaiter = nil
+            w.resume(throwing: Failure.timeout("릴레이 암호화"))
+            task?.cancel(with: .goingAway, reason: nil)
+        }
+    }
+
+    /// JSON 프레임 하나를 보낸다. 릴레이면 암호화한 레코드로.
+    private func sendFrame(_ data: Data, on t: URLSessionWebSocketTask) async throws {
+        if relay != nil {
+            guard var ch = channel, ch.isOpen else { throw Failure.notConnected }
+            let message = try ch.seal(text: true, data)
+            channel = ch
+            try await t.send(message)
+        } else {
+            try await t.send(.data(data))
+        }
     }
 
     private func expireHello() {
@@ -157,6 +218,11 @@ public actor DaemonConnection {
         while true {
             do {
                 let message = try await t.receive()
+                if relay != nil {
+                    guard t === task else { return }
+                    try receiveRelay(message)
+                    continue
+                }
                 switch message {
                 case .data(let d):
                     // JSON은 「{」로 시작한다. 그 밖은 이진 프레임이다
@@ -173,11 +239,27 @@ public actor DaemonConnection {
         }
     }
 
+    /// 릴레이의 프레임: 열리기 전에는 ready를 기다리고, 열린 뒤에는 레코드를 푼다.
+    private func receiveRelay(_ message: URLSessionWebSocketTask.Message) throws {
+        guard var ch = channel else { return }
+        if !ch.isOpen {
+            if case .string(let text) = message, try ch.accept(text) {
+                channel = ch
+                channelWaiter?.resume()
+                channelWaiter = nil
+            }
+            return
+        }
+        guard let frame = try ch.open(message) else { return }
+        channel = ch
+        if frame.text { handle(frame.data) } else { binarySink.yield(frame.data) }
+    }
+
     private func pingLoop(_ gen: Int) async {
         while running, gen == generation {
             try? await Task.sleep(nanoseconds: 20_000_000_000)
             guard gen == generation, let t = task else { return }
-            try? await t.send(.data(try OutboundFrame.ping()))
+            try? await self.sendFrame(try OutboundFrame.ping(), on: t)
         }
     }
 
@@ -228,7 +310,7 @@ public actor DaemonConnection {
             pending[id] = c
             Task {
                 do {
-                    try await t.send(.data(try OutboundFrame.session(message)))
+                    try await self.sendFrame(try OutboundFrame.session(message), on: t)
                 } catch {
                     self.resolve(id, error: error)
                 }
@@ -253,6 +335,6 @@ public actor DaemonConnection {
     /// 응답을 기다리지 않는 메시지.
     public func send(_ message: JSONValue) async throws {
         guard let t = task else { throw Failure.notConnected }
-        try await t.send(.data(try OutboundFrame.session(message)))
+        try await sendFrame(try OutboundFrame.session(message), on: t)
     }
 }

@@ -1,0 +1,16 @@
+[Unit]
+Description=Apis relay (forwards end-to-end encrypted frames between the Apis daemon and Apis on iPhone/iPad)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/apis-relay
+Environment=APIS_RELAY_LISTEN=127.0.0.1:7781
+ExecStart=/usr/bin/node /home/ubuntu/apis-relay/apis-relay.mjs
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

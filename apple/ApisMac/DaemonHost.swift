@@ -69,6 +69,13 @@ final class DaemonHost {
         env["PASEO_DICTATION_ENABLED"] = "false"
         env["PASEO_NODE_ENV"] = "production"
         env["APIS_APP"] = "1"
+        // 페어링 주소는 iPhone·iPad의 Apis가 여는 apis://pair로
+        env["PASEO_APP_BASE_URL"] = "apis://pair"
+        // 릴레이(iPhone·iPad 연결): 켰을 때만 데몬이 릴레이에 밖으로 붙는다
+        let relay = Self.relaySettings
+        env["PASEO_RELAY_ENABLED"] = relay.enabled ? "true" : "false"
+        env["PASEO_RELAY_ENDPOINT"] = relay.endpoint
+        env["PASEO_RELAY_USE_TLS"] = relay.tls ? "true" : "false"
         // 데몬이 띄우는 에이전트가 쓸 node도 같은 것으로
         env["PATH"] = node.deletingLastPathComponent().path + ":" + (env["PATH"] ?? "/usr/bin:/bin")
 
@@ -116,6 +123,23 @@ final class DaemonHost {
         stopping = false
         restarts = 0
         await ensureRunning()
+    }
+
+    // MARK: 릴레이
+
+    /// Apis 릴레이(오라클 서버). `-relayEndpoint`, `-relayTls`로 바꿀 수 있다.
+    static let defaultRelayEndpoint = "apis-relay.projects.ai.kr:443"
+    static var relaySettings: (enabled: Bool, endpoint: String, tls: Bool) {
+        let d = UserDefaults.standard
+        let endpoint = d.string(forKey: "relayEndpoint") ?? defaultRelayEndpoint
+        let tls = d.object(forKey: "relayTls") == nil ? endpoint.hasSuffix(":443") : d.bool(forKey: "relayTls")
+        return (d.bool(forKey: "relayEnabled"), endpoint, tls)
+    }
+
+    /// 릴레이를 켜고 데몬을 다시 띄운다(하던 에이전트는 멈춘다).
+    func enableRelay() async {
+        UserDefaults.standard.set(true, forKey: "relayEnabled")
+        await restart()
     }
 
     // MARK: 찾기

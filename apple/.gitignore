@@ -5,3 +5,4 @@ ApisMac/Info.plist
 .build/
 .swiftpm/
 Tools/protocol-gen/schema.json
+ApisPhone/Info.plist

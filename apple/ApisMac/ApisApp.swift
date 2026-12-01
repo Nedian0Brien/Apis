@@ -2,6 +2,12 @@ import AppKit
 import ApisSync
 import SwiftUI
 
+/// 메뉴의 「iPhone·iPad 연결…」(창을 연다)
+struct PairMenuButton: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View { Button("iPhone·iPad 연결…") { openWindow(id: "pair") } }
+}
+
 @main
 struct ApisApp: App {
     @State private var model: ZoomModel
@@ -402,6 +408,11 @@ struct ApisApp: App {
                 .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model) }
         }
         .defaultSize(width: 1240, height: 800)
+        Window("iPhone·iPad 연결", id: "pair") {
+            PairWindow(model: model)
+                .preferredColorScheme(Self.scheme)
+        }
+        .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -422,6 +433,8 @@ struct ApisApp: App {
                     .disabled(AppTools.remoteHost == nil)
                 Button("명령줄 도구 설치") { AppTools.tell(AppTools.installCLI()) }
                     .disabled(Self.sampleMode)
+                PairMenuButton()
+                    .disabled(Self.sampleMode || AppTools.remoteHost != nil)
             }
             CommandMenu("확대 단계") {
                 Button("확대") { model.step(1) }

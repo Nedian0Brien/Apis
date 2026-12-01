@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: kr.ai.projects
   deploymentTarget:
     macOS: "27.0"
+    iOS: "27.0"
   developmentLanguage: ko
   createIntermediateGroups: true
 
@@ -52,3 +53,45 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: ApisMac/Apis.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  ApisPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: ApisPhone
+      - path: ApisMac/ChatData.swift
+      - path: ApisMac/TimelineMapper.swift
+    dependencies:
+      - package: ApisKit
+        product: ApisKit
+    info:
+      path: ApisPhone/Info.plist
+      properties:
+        CFBundleDisplayName: Apis
+        CFBundleName: Apis
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          [
+            UIInterfaceOrientationPortrait,
+            UIInterfaceOrientationLandscapeLeft,
+            UIInterfaceOrientationLandscapeRight,
+          ]
+        UISupportedInterfaceOrientations~ipad:
+          [
+            UIInterfaceOrientationPortrait,
+            UIInterfaceOrientationPortraitUpsideDown,
+            UIInterfaceOrientationLandscapeLeft,
+            UIInterfaceOrientationLandscapeRight,
+          ]
+        NSCameraUsageDescription: Mac의 Apis가 보여 주는 페어링 QR을 찍습니다.
+        CFBundleURLTypes:
+          - CFBundleURLName: kr.ai.projects.apis.pair
+            CFBundleURLSchemes: [apis]
+    settings:
+      base:
+        PRODUCT_NAME: Apis
+        PRODUCT_BUNDLE_IDENTIFIER: kr.ai.projects.apis
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: 3M9Y5Z7MY8

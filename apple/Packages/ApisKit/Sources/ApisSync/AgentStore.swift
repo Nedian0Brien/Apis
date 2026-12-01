@@ -36,6 +36,12 @@ public final class AgentStore {
         terminals = TerminalHub(conn: conn)
     }
 
+    /// 릴레이를 거쳐 붙는다(iPhone·iPad).
+    public init(offer: PairingOffer) {
+        conn = DaemonConnection(offer: offer)
+        terminals = TerminalHub(conn: conn)
+    }
+
     /// 티켓으로 보일 에이전트: 사람이 만든 최상위 에이전트(도우미·배경 에이전트는 뺀다).
     public var tickets: [Agent] {
         agents.values

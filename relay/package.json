@@ -1,0 +1,10 @@
+{
+  "name": "apis-relay",
+  "private": true,
+  "description": "Apis relay: forwards end-to-end encrypted frames between the Apis daemon and Apis on iPhone/iPad",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "ws": "8.20.0"
+  }
+}
