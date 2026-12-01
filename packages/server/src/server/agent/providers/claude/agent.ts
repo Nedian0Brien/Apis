@@ -2571,6 +2571,7 @@ class ClaudeAgentSession implements AgentSession {
   private queryRestartNeeded = false;
   /** True from the moment a query's launch options are copied until the query exists. */
   private queryStarting = false;
+  private queryLaunch: Promise<Query> | null = null;
   private pendingInterruptAbort = false;
   /**
    * Whether Claude's main session is inside one of its own turns: set by system/init and by a
@@ -3858,6 +3859,22 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   private async ensureQuery(launchMode: PermissionMode = this.currentMode): Promise<Query> {
+    // Callers wait for each other. A first turn and a command listing that arrive
+    // together would otherwise start two Claude processes, and the turn's prompt
+    // would go to the one the pump no longer reads.
+    while (this.queryLaunch) {
+      await this.queryLaunch.catch(() => undefined);
+    }
+    const launch = this.launchQuery(launchMode);
+    this.queryLaunch = launch;
+    try {
+      return await launch;
+    } finally {
+      if (this.queryLaunch === launch) this.queryLaunch = null;
+    }
+  }
+
+  private async launchQuery(launchMode: PermissionMode): Promise<Query> {
     await this.ensureHistoryReady();
     // Controls use the running turn's query. Pending launch settings take effect
     // after that turn finishes, when its active query handle has been cleared.
