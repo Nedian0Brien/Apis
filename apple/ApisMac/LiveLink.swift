@@ -26,9 +26,13 @@ final class LiveLink {
     /// 오른쪽 칸의 변경·파일(지금 보는 티켓의 폴더)
     let panes: PaneData
 
+    /// 오른쪽 칸의 터미널(지금 보는 티켓의 폴더)
+    let terminal: TerminalPaneData
+
     init(store: AgentStore) {
         self.store = store
         panes = PaneData(store: store)
+        terminal = TerminalPaneData(hub: store.terminals)
     }
 
     func attach(_ model: ZoomModel) {
@@ -81,7 +85,7 @@ final class LiveLink {
             store.watchTimeline(first.id)
         }
         syncDock(model)
-        if let cwd = store.agents[model.ticketID]?.snapshot.cwd { panes.use(cwd: cwd) }
+        if let cwd = store.agents[model.ticketID]?.snapshot.cwd { panes.use(cwd: cwd); terminal.use(cwd: cwd) }
         if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first ?? agents.first?.snapshot.cwd }
         model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
     }

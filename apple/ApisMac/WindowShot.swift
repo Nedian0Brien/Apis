@@ -17,6 +17,11 @@ enum WindowShot {
             }
             if d.object(forKey: "shotzoom") != nil { model.snap(to: d.double(forKey: "shotzoom")) }
             try? await Task.sleep(for: .seconds(1.2))
+            // `-shotinput <글>`: 터미널 탭이면 그 글과 Enter를 넣고 출력이 올 때까지 기다린다
+            if let text = d.string(forKey: "shotinput"), let term = model.live?.terminal, let id = term.current {
+                term.hub.input(id, text + "\r")
+                try? await Task.sleep(for: .seconds(2))
+            }
             for i in 0..<count {
                 write(count == 1 ? path : path.replacingOccurrences(of: ".png", with: "-\(i).png"))
                 if every > 0 { try? await Task.sleep(for: .seconds(every)) }

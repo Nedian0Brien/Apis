@@ -14,7 +14,7 @@ Apis는 코딩 에이전트에게 일을 시키고 결과를 받는 Mac 앱이�
 
 ```sh
 cd apple && xcodegen generate
-xcodebuild -project Apis.xcodeproj -scheme Apis -destination 'platform=macOS' -derivedDataPath build build
+xcodebuild -project Apis.xcodeproj -scheme Apis -destination 'platform=macOS' -derivedDataPath build -skipPackagePluginValidation build
 open build/Build/Products/Debug/Apis.app --args -daemon ws://127.0.0.1:6768/ws   # 개발 데몬에 붙기
 open build/Build/Products/Debug/Apis.app --args -sample                          # 예시 데이터
 apple/Tools/make-app.sh --install                                                # 배포용 빌드를 ~/Applications에 설치

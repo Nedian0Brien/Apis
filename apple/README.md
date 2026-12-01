@@ -8,6 +8,7 @@
   - `DaemonHost` — 번들의 Node와 데몬을 띄우고 감시한다(포트 6780, `~/Library/Application Support/Apis/daemon`, 로그 `~/Library/Logs/Apis/daemon.log`). 이미 떠 있으면 붙기만 한다.
   - `LiveLink` — 데몬의 에이전트·타임라인·허가 요청을 화면의 티켓·턴·도구 카드·받침으로 옮긴다. 받침의 전달·덧붙이기·끼워 넣기·멈춤·답, 새 티켓, 모델 고르기를 데몬 요청으로 바꾼다.
   - `LivePanes` — 오른쪽 칸의 변경(diff, 커밋, 푸시, PR)과 파일(읽기 전용).
+  - `LiveTerminal` — 오른쪽 칸의 터미널. 데몬 터미널의 이진 출력 프레임을 SwiftTerm(1.99.4)에 넣고, 입력과 크기를 `terminal_input`으로 보낸다. SwiftTerm의 빌드 플러그인(빌드 정보 생성) 때문에 `-skipPackagePluginValidation`으로 빌드한다.
   - 예시 데이터(`SampleData`, `Scenario`, `TicketChats`)는 `-sample`과 화면 대조용 실행 인자에서 쓴다.
 - `Packages/ApisKit/` — `ApisProtocol`(생성한 메시지 타입), `ApisConnection`, `ApisSync`(`AgentStore`).
 - `Tools/` — 프로토콜 생성기, 데몬 꾸리기, 배포 스크립트.
@@ -17,7 +18,7 @@
 ```sh
 cd apple
 xcodegen generate
-xcodebuild -project Apis.xcodeproj -scheme Apis -destination 'platform=macOS' -derivedDataPath build build
+xcodebuild -project Apis.xcodeproj -scheme Apis -destination 'platform=macOS' -derivedDataPath build -skipPackagePluginValidation build
 open build/Build/Products/Debug/Apis.app --args -daemon ws://127.0.0.1:6768/ws
 ```
 

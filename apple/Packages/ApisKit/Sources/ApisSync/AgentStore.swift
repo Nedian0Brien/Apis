@@ -29,8 +29,11 @@ public final class AgentStore {
     @ObservationIgnored private var watched: Set<String> = []
     @ObservationIgnored private var started = false
 
+    @ObservationIgnored public let terminals: TerminalHub
+
     public init(url: URL) {
         conn = DaemonConnection(url: url)
+        terminals = TerminalHub(conn: conn)
     }
 
     /// 티켓으로 보일 에이전트: 사람이 만든 최상위 에이전트(도우미·배경 에이전트는 뺀다).

@@ -31,7 +31,7 @@ cd "$APPLE"
 xcodegen generate >/dev/null
 OUT="$APPLE/build/release"
 xcodebuild -project Apis.xcodeproj -scheme Apis -configuration Release -destination 'platform=macOS' \
-  -derivedDataPath "$OUT" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" || true
+  -derivedDataPath "$OUT" -skipPackagePluginValidation CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" || true
 APP="$OUT/Build/Products/Release/Apis.app"
 [[ -d "$APP" ]] || { echo "빌드 실패"; exit 1; }
 

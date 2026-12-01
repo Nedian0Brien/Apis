@@ -206,7 +206,9 @@ struct RightPane: View {
     var body: some View {
         Group {
             switch model.rightTab {
-            case _ where model.isLive && ["pick", "browser", "term", "chat"].contains(model.rightTab):
+            case "term" where model.live != nil:
+                if let live = model.live { LiveTermPane(data: live.terminal) }
+            case _ where model.isLive && ["pick", "browser", "chat"].contains(model.rightTab):
                 // 아직 데몬에 붙지 않은 탭: 예시 내용을 보이지 않고 빈 칸으로 둔다
                 Color.clear
             case "pick": PickPane()
@@ -225,7 +227,7 @@ struct RightPane: View {
         .clipped()
         .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
         // 탭의 내용은 그림이라 눌리지 않는다(시안도 inert). 작업대는 손으로 다룬다
-        .allowsHitTesting(model.rightTab == "bench" || (model.isLive && ["files", "changes"].contains(model.rightTab)))
+        .allowsHitTesting(model.rightTab == "bench" || (model.isLive && ["files", "changes", "term"].contains(model.rightTab)))
     }
 }
 

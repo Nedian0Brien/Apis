@@ -9,6 +9,9 @@ options:
 packages:
   ApisKit:
     path: Packages/ApisKit
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.99.4
 
 settings:
   base:
@@ -30,6 +33,8 @@ targets:
     dependencies:
       - package: ApisKit
         product: ApisKit
+      - package: SwiftTerm
+        product: SwiftTerm
     info:
       path: ApisMac/Info.plist
       properties:

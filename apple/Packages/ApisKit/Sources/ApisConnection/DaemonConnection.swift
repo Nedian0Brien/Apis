@@ -30,6 +30,9 @@ public actor DaemonConnection {
     public nonisolated let clientId: String
     public nonisolated let events: AsyncStream<SessionMessage>
     public nonisolated let states: AsyncStream<State>
+    /// 이진 프레임(터미널 출력 등). 첫 바이트가 종류, 둘째가 슬롯이다.
+    public nonisolated let binary: AsyncStream<Data>
+    private let binarySink: AsyncStream<Data>.Continuation
 
     private let eventSink: AsyncStream<SessionMessage>.Continuation
     private let stateSink: AsyncStream<State>.Continuation
@@ -47,6 +50,7 @@ public actor DaemonConnection {
         self.clientId = clientId
         (events, eventSink) = AsyncStream.makeStream(of: SessionMessage.self, bufferingPolicy: .unbounded)
         (states, stateSink) = AsyncStream.makeStream(of: State.self, bufferingPolicy: .bufferingNewest(8))
+        (binary, binarySink) = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .unbounded)
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 30
         session = URLSession(configuration: config)
@@ -153,13 +157,15 @@ public actor DaemonConnection {
         while true {
             do {
                 let message = try await t.receive()
-                let data: Data
                 switch message {
-                case .data(let d): data = d
-                case .string(let s): data = Data(s.utf8)
-                @unknown default: continue
+                case .data(let d):
+                    // JSON은 「{」로 시작한다. 그 밖은 이진 프레임이다
+                    if let first = d.first, first != UInt8(ascii: "{") { binarySink.yield(d) } else { handle(d) }
+                case .string(let s):
+                    handle(Data(s.utf8))
+                @unknown default:
+                    continue
                 }
-                handle(data)
             } catch {
                 if t === task { markClosed(error.localizedDescription) }
                 return
