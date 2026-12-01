@@ -90,6 +90,7 @@ extension ZoomModel {
                     }
                 }
             }
+            message = attachPicks(to: message, turn: ticket.turns.count)
             live.send(message, to: ticketID)
             return
         }

@@ -420,7 +420,7 @@ struct TitleBar: View {
     /// 실제 데몬일 때의 탭 이름: 파일 탭은 연 파일의 이름, 아직 붙지 않은 탭은 종류의 이름.
     @MainActor static func liveTabs(_ model: ZoomModel) -> [(String, String, String, Bool)] {
         let file = model.live?.panes.filePath.map { ($0 as NSString).lastPathComponent } ?? "파일"
-        return [("bench", "작업대", "bench", false), ("browser", "브라우저", "web", false), ("files", file, "code", model.live?.panes.filePath != nil),
+        return [("bench", "작업대", "bench", false), ("browser", model.live?.browser.title.isEmpty == false ? model.live!.browser.title : "브라우저", "web", false), ("files", file, "code", model.live?.panes.filePath != nil),
                 ("changes", "변경", "diff", false), ("term", model.live?.terminal.terminals.first { $0.id == model.live?.terminal.current }?.name ?? "터미널", "term", true), ("chat", "사이드 채팅", "chat", false)]
     }
     static let tabs: [(String, String, String, Bool)] = [("bench", "작업대", "bench", false), ("browser", "localhost:3000", "web", true), ("files", "hero.tsx", "code", true), ("changes", "변경", "diff", false), ("term", "zsh", "term", true), ("chat", "사이드 채팅", "chat", false)]
@@ -457,7 +457,7 @@ struct TitleBar: View {
                     // 탭이 칸보다 넓으면 탭 줄이 오른쪽에서 잘리고, 칸 단추는 늘 보인다
                     HStack(spacing: 2) {
                         ForEach(model.isLive ? Self.liveTabs(model) : Self.tabs, id: \.0) { tab in
-                            let off = model.isLive && tab.0 == "browser"
+                            let off = false
                             TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
                                 .opacity(off ? 0.4 : 1)
                                 .allowsHitTesting(!off)

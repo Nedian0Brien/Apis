@@ -207,18 +207,20 @@ struct RightPane: View {
         Group {
             switch model.rightTab {
             case "term" where model.live != nil:
-                if let live = model.live { LiveTermPane(data: live.terminal) }
+                if let live = model.live { LiveTermPane(data: live.terminal, onPick: { model.pick($0, content: $1) }) }
             case "chat" where model.live != nil:
                 if let live = model.live { LiveSideChatPane(data: live.side) }
-            case _ where model.isLive && ["pick", "browser"].contains(model.rightTab):
+            case "browser" where model.live != nil:
+                if let live = model.live { LiveBrowserPane(data: live.browser, onPick: { model.pick($0, content: $1) }) }
+            case _ where model.isLive && model.rightTab == "pick":
                 // 아직 데몬에 붙지 않은 탭: 예시 내용을 보이지 않고 빈 칸으로 둔다
                 Color.clear
             case "pick": PickPane()
             case "browser": BrowserPane()
             case "files":
-                if let live = model.live { LiveFilesPane(data: live.panes, narrow: metrics.narrow) } else { FilesPane(narrow: metrics.narrow) }
+                if let live = model.live { LiveFilesPane(data: live.panes, narrow: metrics.narrow, onPick: { model.pick($0, content: $1) }) } else { FilesPane(narrow: metrics.narrow) }
             case "changes":
-                if let live = model.live { LiveChangesPane(data: live.panes, narrow: metrics.narrow, branch: model.branchName) } else { ChangesPane(narrow: metrics.narrow) }
+                if let live = model.live { LiveChangesPane(data: live.panes, narrow: metrics.narrow, branch: model.branchName, onPick: { model.pick($0, content: $1) }) } else { ChangesPane(narrow: metrics.narrow) }
             case "term": TermPane()
             case "chat": SideChatPane()
             default: BenchPane(model: model, metrics: metrics, now: now)
@@ -229,7 +231,7 @@ struct RightPane: View {
         .clipped()
         .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
         // 탭의 내용은 그림이라 눌리지 않는다(시안도 inert). 작업대는 손으로 다룬다
-        .allowsHitTesting(model.rightTab == "bench" || (model.isLive && ["files", "changes", "term", "chat"].contains(model.rightTab)))
+        .allowsHitTesting(model.rightTab == "bench" || (model.isLive && ["files", "changes", "term", "chat", "browser"].contains(model.rightTab)))
     }
 }
 

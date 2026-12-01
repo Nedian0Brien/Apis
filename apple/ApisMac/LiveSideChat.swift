@@ -71,13 +71,9 @@ final class SideChatData {
         }
     }
 
-    /// 곁의 마크가 한 말을 본 작업의 받침에 옮긴다(다음 요청에 함께 간다).
+    /// 곁의 마크가 한 말을 짚는다: 본 작업의 다음 요청에 함께 간다.
     func hand(_ text: String) {
-        guard let model else { return }
-        let quote = "곁의 마크: " + LiveLink.firstLine(text, limit: 400)
-        model.dock.text = model.dock.text.isEmpty ? quote : model.dock.text + "\n" + quote
-        if !model.dock.trayShown { model.dockAsk(model.dock.working ? DockState.more : DockState.ask, soft: model.dock.working) }
-        model.focusTick += 1
+        model?.pick(CtxLine(icon: "chat", text: LiveLink.firstLine(text, limit: 60), addr: "사이드 채팅"), content: text)
     }
 }
 

@@ -101,6 +101,14 @@ public final class TerminalHub {
         }
     }
 
+    /// 터미널 화면의 글(색 코드를 걷은 줄)
+    public func capture(_ terminalId: String) async -> [String] {
+        let raw = try? await conn.request { id in
+            ["type": "capture_terminal_request", "terminalId": .string(terminalId), "stripAnsi": true, "requestId": .string(id)]
+        }
+        return raw?["payload"]?["lines"]?.arrayValue?.compactMap(\.stringValue) ?? []
+    }
+
     public func kill(_ terminalId: String) async {
         _ = try? await conn.request { id in ["type": "kill_terminal_request", "terminalId": .string(terminalId), "requestId": .string(id)] }
     }

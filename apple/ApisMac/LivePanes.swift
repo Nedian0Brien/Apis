@@ -186,6 +186,8 @@ struct LiveChangesPane: View {
     @Bindable var data: PaneData
     let narrow: Bool
     let branch: String?
+    /// 짚기: 다음 요청에 함께 간다
+    var onPick: (CtxLine, String) -> Void = { _, _ in }
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -248,6 +250,11 @@ struct LiveChangesPane: View {
                                 if f.isNew { Text("새 파일").font(.system(size: 11)).foregroundStyle(Tok.plus) }
                                 if f.isDeleted { Text("지운 파일").font(.system(size: 11)).foregroundStyle(Tok.minus) }
                                 Spacer(minLength: 0)
+                                Button {
+                                    let body = f.lines.prefix(120).map { ($0.mark == "@" ? "" : $0.mark) + $0.text }.joined(separator: "\n")
+                                    onPick(CtxLine(icon: "diff", text: "이 변경", addr: f.path), body)
+                                } label: { pickLabel }
+                                    .buttonStyle(.plain)
                             }
                             .padding(.horizontal, 12).frame(height: 36)
                             .background(Tok.panelTop)
@@ -298,9 +305,19 @@ struct LiveChangesPane: View {
 }
 
 /// 파일: 작업 폴더의 나무와 고른 파일(읽기 전용, 편집은 외부 편집기).
+/// 「짚기」 단추의 모양(시안의 act("aim", "짚기"))
+var pickLabel: some View {
+    HStack(spacing: 5) {
+        SVGIcon(d: WinIcon.d("aim")).frame(width: 12, height: 12)
+        Text("짚기").font(.system(size: 12))
+    }
+    .foregroundStyle(Tok.muted).padding(.horizontal, 8).frame(height: 24).fixedSize().contentShape(Rectangle())
+}
+
 struct LiveFilesPane: View {
     @Bindable var data: PaneData
     let narrow: Bool
+    var onPick: (CtxLine, String) -> Void = { _, _ in }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -308,6 +325,12 @@ struct LiveFilesPane: View {
                 PaneNote(text: (data.cwd as NSString).lastPathComponent)
                 Spacer(minLength: 0)
                 if let path = data.filePath {
+                    Button {
+                        let lines = (data.fileText ?? "").split(separator: "\n", omittingEmptySubsequences: false)
+                        let body = lines.count <= 200 ? (data.fileText ?? "") : lines.prefix(200).joined(separator: "\n") + "\n…(\(lines.count)줄 중 200줄)"
+                        onPick(CtxLine(icon: "code", text: (path as NSString).lastPathComponent, addr: path), body)
+                    } label: { pickLabel }
+                        .buttonStyle(.plain)
                     Button { NSWorkspace.shared.open(URL(fileURLWithPath: data.cwd).appendingPathComponent(path)) } label: { ChipButton(text: "편집기에서 열기", icon: "code") }
                         .buttonStyle(.plain)
                 }

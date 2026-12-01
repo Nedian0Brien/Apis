@@ -44,6 +44,9 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHighResolutionCapable: true
         LSMinimumSystemVersion: "27.0"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoadsInWebContent: true
         NSHumanReadableCopyright: "© 2026 Minjae Park. Apis는 Paseo(Apache-2.0)를 바탕으로 만들었습니다."
     settings:
       base:

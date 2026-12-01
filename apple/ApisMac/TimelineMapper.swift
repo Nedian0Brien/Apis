@@ -51,7 +51,7 @@ enum TimelineMapper {
                     continue
                 }
                 close(done: true)
-                request = m.text.components(separatedBy: "\n\n[작업대에서 함께 전한 것]").first ?? m.text
+                request = m.text.components(separatedBy: "\n\n[작업대에서 함께 전한 것]").first?.components(separatedBy: "\n\n[오른쪽 칸에서 함께 전한 것]").first ?? m.text
                 turnId = "t" + (m.messageId ?? String(e.seqStart))
             case .assistantMessage(let m):
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }

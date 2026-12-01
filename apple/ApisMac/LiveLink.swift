@@ -50,6 +50,8 @@ final class LiveLink {
 
     /// 오른쪽 칸의 사이드 채팅(지금 보는 티켓의 곁의 마크)
     let side: SideChatData
+    /// 오른쪽 칸의 브라우저
+    let browser = BrowserData()
 
     func attach(_ model: ZoomModel) {
         self.model = model
@@ -110,7 +112,7 @@ final class LiveLink {
             }
             // 요청과 함께 전해진 작업대의 표시를 그 턴의 요청 아래에 둔다
             let benchNow = bench.state(run: nil, now: Date().timeIntervalSinceReferenceDate, size: CGSize(width: 800, height: 600))
-            for i in turns.indices { turns[i].att = LiveBench.sentLines(benchNow, turn: i) }
+            for i in turns.indices { turns[i].att = (model.sentPicks[a.id]?[i] ?? []) + LiveBench.sentLines(benchNow, turn: i) }
             rows.append(TicketRow(name: name, state: state, project: project, when: Self.when(s.updatedAt), line: line(of: a, turns: turns)))
             let mark: MarkState = state == .ask ? .needsInput : state == .run ? .running : state == .new ? .done : .idle
             tickets.append(Ticket(id: a.id, title: name, repo: project, state: mark, column: .working, lastLine: rows.last!.line, turns: turns))

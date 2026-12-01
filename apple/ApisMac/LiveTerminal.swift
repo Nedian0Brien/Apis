@@ -41,6 +41,7 @@ final class TerminalPaneData {
 
 struct LiveTermPane: View {
     @Bindable var data: TerminalPaneData
+    var onPick: (CtxLine, String) -> Void = { _, _ in }
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -65,6 +66,18 @@ struct LiveTermPane: View {
                 }
                 .buttonStyle(.plain)
                 Spacer(minLength: 0)
+                if let id = data.current {
+                    Button {
+                        Task {
+                            let lines = await data.hub.capture(id)
+                            let tail = Array(lines.reversed().drop { $0.trimmingCharacters(in: .whitespaces).isEmpty }.reversed().suffix(40))
+                            guard !tail.isEmpty else { return }
+                            let name = data.terminals.first { $0.id == id }?.name ?? "터미널"
+                            onPick(CtxLine(icon: "term", text: "출력 \(tail.count)줄", addr: name), tail.joined(separator: "\n"))
+                        }
+                    } label: { pickLabel }
+                        .buttonStyle(.plain)
+                }
                 PaneNote(text: (data.cwd as NSString).lastPathComponent)
             }
             if let id = data.current {

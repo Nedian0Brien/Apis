@@ -94,6 +94,9 @@ final class ZoomModel {
     @ObservationIgnored var live: LiveLink?
     /// 데몬이 돌려준 오류(잠시 보인다)
     var liveMessage: String?
+    /// 오른쪽 칸의 탭에서 짚은 것(티켓마다)과 요청과 함께 보낸 것(티켓, 턴마다)
+    var livePicks: [String: [LivePick]] = [:]
+    var sentPicks: [String: [Int: [CtxLine]]] = [:]
     /// 재생 중 물음에 캔버스 쪽에서 답했는지(받침의 물음은 거둔다)
     var liveAnswerFromCanvas = false
     /// 확인용으로 고정한 받침(`-bench work`)
@@ -346,8 +349,12 @@ final class ZoomModel {
 
     /// 다음 요청에 함께 전해질 것: 오른쪽 칸의 탭에서 짚은 것(작업대는 고정한 판, 6단계).
     func pendingLines(_ size: CGSize, at now: Date) -> [CtxLine] {
-        // 실제 데몬: 작업대에서 짚은 것만 요청에 함께 간다(탭에서 짚기는 아직 없다)
-        guard rightShown, live == nil || rightTab == "bench" else { return [] }
+        // 실제 데몬: 탭에서 짚은 것과(어느 탭이든) 작업대에서 짚은 것(작업대 탭일 때)
+        if live != nil {
+            let tabs = picks.map(\.line)
+            return tabs + (rightShown && rightTab == "bench" ? benchPending(size, at: now) : [])
+        }
+        guard rightShown else { return [] }
         // 탭에서 짚은 예시(PANE_PICKS)는 예시 대화의 티켓 것이다
         return rightTab == "bench" ? benchPending(size, at: now) : ticketID == "summary-api" ? PanePicks.lines[rightTab] ?? [] : []
     }
@@ -515,11 +522,13 @@ final class ZoomModel {
         case nil:
             // 대화 줄 끝의 전해질 줄(작업대에서 짚은 것)
             let layout = layout(in: size, at: clock)
-            if !layout.pending.isEmpty, let lp = listPoint(point, in: size, layout: layout), rightTab == "bench" {
+            if !layout.pending.isEmpty, let lp = listPoint(point, in: size, layout: layout), rightTab == "bench" || isLive {
                 let top = layout.pendingTop + 4 + 4 + 18.4 + 3
                 let i = Int(floor((lp.y - top) / 27))
                 if lp.y >= top, i < layout.pending.count, lp.x >= ChatMetrics.rail, lp.x <= layout.width {
-                    benchPendingTap(i, onIcon: lp.x < ChatMetrics.rail + 22, size: size)
+                    // 실제 데몬: 앞쪽은 탭에서 짚은 것(누르면 내려놓는다), 뒤쪽은 작업대에서 짚은 것
+                    let tabCount = isLive ? picks.count : 0
+                    if i < tabCount { unpick(at: i) } else if rightTab == "bench" { benchPendingTap(i - tabCount, onIcon: lp.x < ChatMetrics.rail + 22, size: size) }
                     return
                 }
             }
