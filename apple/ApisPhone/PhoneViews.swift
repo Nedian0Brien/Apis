@@ -189,7 +189,15 @@ struct ChatScreen: View {
                 .defaultScrollAnchor(.bottom)
                 .onChange(of: turns.count + (turns.last?.steps.count ?? 0)) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
             }
-            if let p = model.store?.permissions[id]?.first { PermissionCard(model: model, id: id, request: p) }
+            if let p = model.store?.permissions[id]?.first {
+                PermissionCard(model: model, id: id, request: p)
+                    // 확인용: `-allow YES`면 화면에 뜬 허가를 허락 단추와 같은 길로 답한다
+                    .task(id: p.id) {
+                        guard UserDefaults.standard.bool(forKey: "allow") else { return }
+                        try? await Task.sleep(for: .seconds(2))
+                        model.answer(id, allow: true)
+                    }
+            }
             inputBar(running)
         }
         .navigationTitle(model.rows.first { $0.id == id }?.title ?? "")

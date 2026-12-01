@@ -67,3 +67,10 @@
 - Swift Noise NK·레코드(CryptoKit), AgentStore(offer:), ApisPhone 앱, Mac 페어링 QR
 - 시뮬레이터 iPhone·iPad에서 오라클 릴레이를 거쳐 티켓 보기와 보내기 확인
 - 막힘: 공개 주소용 DNS A 레코드(D4)
+
+### 13:25 · 이어받음(같은 세션) · DNS는 나중, 남은 일 계속
+
+- 탭에서 짚기(변경·파일·터미널·브라우저·사이드 채팅)를 요청에 붙임, 브라우저 탭(WKWebView)
+- 홈 레포 포인터 흐름: -seekcheck로 「레포 찾는 중」 → Apis 줄 확인
+- 커진 마크의 빠른 모드·명령 목록(238개) 연결
+- iPhone에서 허가 허락 확인(데몬 기록의 agent_permission_response, 파일 생성)
