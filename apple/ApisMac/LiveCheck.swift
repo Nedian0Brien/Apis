@@ -426,7 +426,10 @@ enum DogfoodCheck {
             try? await Task.sleep(for: .seconds(0.8))
             shot("7-finder-query")
             m.finderOpen = false
-            note("끝 · 앱 CPU(쉬는 동안) \(cpu())%")
+            // 쉬는 동안의 CPU: 찍기가 끝난 뒤 5초 동안 쓴 CPU 시간으로 잰다(ps의 %cpu는 앞의 찍기까지 섞인다)
+            try? await Task.sleep(for: .seconds(3))
+            let c0 = Perf.cpuTime(); try? await Task.sleep(for: .seconds(5))
+            note(String(format: "끝 · 앱 CPU(쉬는 동안) %.1f%%", (Perf.cpuTime() - c0) / 5 * 100))
             exit(0)
         }
     }

@@ -62,9 +62,22 @@ enum LiveBench {
 
     struct Event: Decodable { let type: String; let id: String?; let text: String?; let path: String?; let line: Int? }
 
+    nonisolated(unsafe) private static var eventsCache: [String: (stamp: Date, events: [Event])] = [:]
+
+    /// 마크의 작업대 도구 기록. 파일이 바뀌었을 때만 다시 읽는다.
     static func events(_ id: String) -> [Event] {
-        guard let text = try? String(contentsOf: eventsFile(id), encoding: .utf8) else { return [] }
-        return text.split(separator: "\n").compactMap { try? JSONDecoder().decode(Event.self, from: Data($0.utf8)) }
+        let url = eventsFile(id)
+        guard let stamp = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date else { return [] }
+        if let hit = eventsCache[id], hit.stamp == stamp { return hit.events }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        let list = text.split(separator: "\n").compactMap { try? JSONDecoder().decode(Event.self, from: Data($0.utf8)) }
+        eventsCache[id] = (stamp, list)
+        return list
+    }
+
+    /// 기록이 마지막으로 바뀐 때(작업대 바탕을 다시 만들지 정한다)
+    static func eventsStamp(_ id: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: eventsFile(id).path))?[.modificationDate] as? Date
     }
 
     // MARK: 만들기

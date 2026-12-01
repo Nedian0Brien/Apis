@@ -11,6 +11,9 @@ final class LiveLink {
     weak var model: ZoomModel?
     /// 이미 화면에 놓인 턴과 걸음. 새로 생긴 것만 나타나는 움직임을 준다.
     private var seenTurns: Set<String> = []
+    /// 티켓마다 지난번에 만든 이름과 턴(타임라인 판·상태·제목·폴더가 같으면 다시 쓴다)
+    private var turnCache: [String: (key: String, title: String, turns: [Turn])] = [:]
+    private var benchBuilt: [String: String] = [:]
     private var seenSteps: Set<String> = []
     private var loaded: Set<String> = []
     private var lastStatus: [String: String] = [:]
@@ -96,6 +99,10 @@ final class LiveLink {
     // MARK: 옮기기
 
     func sync() {
+        Perf.measure({ Perf.syncs += 1; Perf.syncSeconds += $0 }) { syncNow() }
+    }
+
+    private func syncNow() {
         guard let model else { return }
         let agents = store.tickets
         var rows: [TicketRow] = []
@@ -103,13 +110,22 @@ final class LiveLink {
         var used: [String: Int] = [:]
         for a in agents {
             let s = a.snapshot
-            var name = Self.title(of: a, timeline: store.timelines[a.id])
+            // 타임라인과 상태가 그대로인 티켓은 지난번에 만든 이름과 턴을 쓴다
+            let version = store.timelineVersion[a.id] ?? 0
+            let cacheKey = "\(version)|\(s.status)|\(s.title ?? "")|\(s.cwd)"
+            let made: (title: String, turns: [Turn])
+            if let hit = turnCache[a.id], hit.key == cacheKey {
+                made = (hit.title, hit.turns)
+            } else {
+                made = (Self.title(of: a, timeline: store.timelines[a.id]), Self.turns(from: store.timelines[a.id] ?? [], agent: s, cwd: s.cwd))
+                turnCache[a.id] = (cacheKey, made.title, made.turns)
+            }
+            var name = made.title
             used[name, default: 0] += 1
             if used[name]! > 1 { name += " (\(used[name]!))" }
             let state = rowState(a)
             let project = a.project?.projectName ?? URL(fileURLWithPath: s.cwd).lastPathComponent
-            let built = Self.turns(from: store.timelines[a.id] ?? [], agent: s, cwd: s.cwd)
-            var turns = built
+            var turns = made.turns
 
             // 작업대는 지금 보는 티켓의 것만 다시 만든다(티켓이 많아도 동기화가 무거워지지 않게)
             guard a.id == model.ticketID || model.ticketID.isEmpty else {
@@ -121,11 +137,16 @@ final class LiveLink {
             let bench = model.benches[a.id] ?? { let b = BenchModel(); model.benches[a.id] = b; return b }()
             let key = Self.benchKey(a.snapshot)
             if storedBench[key] == nil { storedBench[key] = LiveBench.load(key) }
-            bench.labels = turns.map(\.request)
-            bench.liveBase = LiveBench.base(for: key, turns: turns, stored: storedBench[key]!)
-            let turnCount = turns.count
-            let events = LiveBench.events(key)
-            bench.liveAfter = { s in LiveBench.applyEvents(&s, events: events, turnCount: turnCount) }
+            // 작업대 바탕은 턴이나 작업대 도구 기록이 바뀌었을 때만 다시 만든다(바꾸면 작업대가 다시 그려진다)
+            let benchKey = "\(cacheKey)|\(LiveBench.eventsStamp(key)?.timeIntervalSinceReferenceDate ?? 0)"
+            if benchBuilt[a.id] != benchKey {
+                benchBuilt[a.id] = benchKey
+                bench.labels = turns.map(\.request)
+                bench.liveBase = LiveBench.base(for: key, turns: turns, stored: storedBench[key]!)
+                let turnCount = turns.count
+                let events = LiveBench.events(key)
+                bench.liveAfter = { s in LiveBench.applyEvents(&s, events: events, turnCount: turnCount) }
+            }
             if bench.onEdit == nil {
                 bench.onEdit = { [weak bench] in
                     guard let bench else { return }
@@ -170,6 +191,8 @@ final class LiveLink {
 
     /// 새로 생긴 턴과 걸음에 나타나는 시각을 준다. 처음 받은 타임라인은 움직이지 않는다.
     private func markNew(_ tickets: [Ticket], model: ZoomModel) {
+        // 새로 놓인 것이 있을 때만, 그 움직임이 끝날 때까지 화면이 매 프레임 다시 그린다
+        var motion = 0.0
         for t in tickets {
             let first = !loaded.contains(t.id) && store.timelines[t.id] != nil && !(store.timelines[t.id] ?? []).isEmpty
             for turn in t.turns {
@@ -177,6 +200,7 @@ final class LiveLink {
                     seenTurns.insert(turn.id)
                     if !first, loaded.contains(t.id) {
                         model.bornAt[turn.id] = model.now
+                        motion = max(motion, 0.8)
                         model.landings += 1
                         if t.id == model.ticketID {
                             if let prev = model.ticket.turns.last?.id, prev != turn.id { model.pins[prev] = nil }
@@ -187,16 +211,19 @@ final class LiveLink {
                 }
                 for step in turn.steps where !seenSteps.contains(step.id) {
                     seenSteps.insert(step.id)
-                    if !first, loaded.contains(t.id) { model.bornAt[step.id] = model.now }
+                    if !first, loaded.contains(t.id) {
+                        model.bornAt[step.id] = model.now
+                        if case .say = step { motion = max(motion, ChatMotion.sayDuration) } else { motion = max(motion, 0.8) }
+                    }
                 }
                 if turn.done, let answer = turn.steps.last, !seenSteps.contains(answer.id + "-answer") {
                     seenSteps.insert(answer.id + "-answer")
-                    if !first, loaded.contains(t.id) { model.bornAt[turn.id + "-answer"] = model.now }
+                    if !first, loaded.contains(t.id) { model.bornAt[turn.id + "-answer"] = model.now; motion = max(motion, ChatMotion.sayDuration) }
                 }
             }
             if first { loaded.insert(t.id) }
         }
-        model.busy(1.6)
+        if motion > 0 { model.busy(motion) }
     }
 
     private func rowState(_ a: AgentStore.Agent) -> TicketRow.State {

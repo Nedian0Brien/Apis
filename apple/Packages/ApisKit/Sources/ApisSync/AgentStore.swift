@@ -17,6 +17,8 @@ public final class AgentStore {
     public private(set) var connection: DaemonConnection.State = .idle
     public private(set) var agents: [String: Agent] = [:]
     public private(set) var timelines: [String: [TimelineEntry]] = [:]
+    /// 티켓마다 타임라인이 바뀔 때마다 늘어난다(화면 쪽이 바뀐 티켓만 다시 만든다)
+    @ObservationIgnored public private(set) var timelineVersion: [String: Int] = [:]
     /// 에이전트마다 지금 받침에 올라온 허가 요청
     public private(set) var permissions: [String: [PermissionRequest]] = [:]
     /// 바뀔 때마다 늘어난다. 화면 쪽 다리가 이 값을 보고 다시 그린다.
@@ -28,6 +30,10 @@ public final class AgentStore {
     /// 타임라인 앞부분이 더 있는지(끝부분만 받은 에이전트)
     public private(set) var hasOlder: [String: Bool] = [:]
     @ObservationIgnored private var limits: [String: Int] = [:]
+    /// 잰 값(확인용): 타임라인을 받은 횟수, 받은 줄 수, 걸린 시간(초)
+    @ObservationIgnored public private(set) var fetchCount = 0
+    @ObservationIgnored public private(set) var fetchEntries = 0
+    @ObservationIgnored public private(set) var fetchSeconds = 0.0
 
     public struct ProviderModel: Sendable, Equatable {
         public let id: String
@@ -152,6 +158,7 @@ public final class AgentStore {
             bump()
             await updateTimelineSubscription()
             // 다시 붙은 뒤에는 보던 타임라인을 새로 받는다
+            epochs = [:]
             for id in timelines.keys { scheduleRefetch(id, delay: 0) }
         } catch {
             note(error)
@@ -194,6 +201,7 @@ public final class AgentStore {
             case .remove(let r):
                 agents[r.agentId] = nil
                 timelines[r.agentId] = nil
+                timelineVersion[r.agentId, default: 0] += 1
                 permissions[r.agentId] = nil
             case .unrecognized:
                 break
@@ -235,6 +243,7 @@ public final class AgentStore {
     public func watchTimeline(_ agentId: String) {
         if timelines[agentId] == nil {
             timelines[agentId] = []
+            timelineVersion[agentId, default: 0] += 1
             scheduleRefetch(agentId, delay: 0)
         }
     }
@@ -255,8 +264,15 @@ public final class AgentStore {
         }
     }
 
-    private func fetchTimeline(_ agentId: String) async {
-        let limit = limits[agentId] ?? 400
+    @ObservationIgnored private var epochs: [String: String] = [:]
+
+    /// 타임라인을 받는다. 이미 가진 것이 있으면 끝부분(마지막 턴들)만 받아 이어 붙인다.
+    /// 일하는 동안 스트림 이벤트마다 400줄을 다시 받고 다시 디코드하지 않으려는 것이다.
+    private func fetchTimeline(_ agentId: String, full: Bool = false) async {
+        let existing = timelines[agentId] ?? []
+        let incremental = !full && !existing.isEmpty && epochs[agentId] != nil
+        let limit = incremental ? 40 : (limits[agentId] ?? 400)
+        let started = Date()
         do {
             let res = try await conn.request({ id in
                 FetchAgentTimelineRequestMessage(
@@ -264,10 +280,29 @@ public final class AgentStore {
                     direction: "tail", limit: limit, projection: "projected"
                 )
             }, as: FetchAgentTimelineResponseMessage.self)
-            timelines[agentId] = res.payload.entries
-            hasOlder[agentId] = res.payload.hasOlder
-            if let a = res.payload.agent { agents[agentId]?.snapshot = a }
-            bump()
+            fetchCount += 1
+            fetchEntries += res.payload.entries.count
+            fetchSeconds += Date().timeIntervalSince(started)
+            let tail = res.payload.entries
+            var next: [TimelineEntry]
+            if incremental {
+                // 받은 끝부분이 가진 것에 이어지지 않으면(epoch가 바뀌었거나 사이가 비었으면) 처음부터 받는다
+                guard res.payload.epoch == epochs[agentId], let first = tail.first,
+                      let last = existing.last, last.seqEnd + 1 >= first.seqStart else {
+                    if res.payload.epoch == epochs[agentId], tail.isEmpty { return }
+                    await fetchTimeline(agentId, full: true)
+                    return
+                }
+                next = existing.filter { $0.seqStart < first.seqStart } + tail
+            } else {
+                next = tail
+                hasOlder[agentId] = res.payload.hasOlder
+            }
+            epochs[agentId] = res.payload.epoch
+            var changed = false
+            if next != existing { timelines[agentId] = next; timelineVersion[agentId, default: 0] += 1; changed = true }
+            if let a = res.payload.agent, agents[agentId]?.snapshot != a { agents[agentId]?.snapshot = a; changed = true }
+            if changed { bump() }
         } catch {
             note(error)
         }
@@ -277,7 +312,7 @@ public final class AgentStore {
     public func loadOlder(_ agentId: String) async {
         guard hasOlder[agentId] == true else { return }
         limits[agentId] = (limits[agentId] ?? 400) + 400
-        await fetchTimeline(agentId)
+        await fetchTimeline(agentId, full: true)
     }
 
     // MARK: 시키기

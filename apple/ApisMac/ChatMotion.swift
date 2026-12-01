@@ -12,6 +12,11 @@ struct ChatMotion {
     var landed: [String: Double] = [:]
 
     static let wordGap = 0.078, wordLead = 0.03, landLead = 0.62
+    /// 낱말이 차례로 나타나는 것은 이 시각까지다. 그 뒤의 낱말은 함께 나타난다(긴 답을 기다리게 하지 않는다).
+    static let wordCap = 1.2
+    static func wordDelay(_ i: Int) -> Double { min(Double(i) * wordGap, wordCap) }
+    /// 새 말이 다 나타나고 점이 놓일 때까지 걸리는 시간(화면이 그동안만 매 프레임 다시 그린다)
+    static let sayDuration = wordLead + wordCap + 0.55 + landLead
     /// 새 줄은 높이로 열린다(작업대 시안의 .grow: 0.18초, cubic-bezier(.25,.46,.45,.94)).
     static let growCurve = CubicBezier(0.25, 0.46, 0.45, 0.94)
     static let glide = CubicBezier(0.22, 1, 0.36, 1)
@@ -35,16 +40,16 @@ struct ChatMotion {
     /// 말의 낱말 i가 나타난 정도(.ch-w: 0.55초 --soft).
     func word(_ id: String, _ i: Int) -> Double {
         guard let a = age(id) else { return 1 }
-        return Self.soft(clamp01((a - Self.wordLead - Double(i) * Self.wordGap) / 0.55))
+        return Self.soft(clamp01((a - Self.wordLead - Self.wordDelay(i)) / 0.55))
     }
     /// 말을 다 쓰고 점이 놓이는 시각(놓인 뒤의 초). 낱말 수가 n이다.
     func landAge(_ id: String, words n: Int) -> Double? {
-        age(id).map { $0 - (Self.wordLead + Double(n) * Self.wordGap + Self.landLead) }
+        age(id).map { $0 - (Self.wordLead + Self.wordDelay(n) + Self.landLead) }
     }
     /// 낱말마다 나타나는 중인지(끝나면 보통의 글로 돌아간다).
     func revealing(_ id: String, words n: Int) -> Bool {
         guard let a = age(id) else { return false }
-        return a < Self.wordLead + Double(max(0, n - 1)) * Self.wordGap + 0.55
+        return a < Self.wordLead + Self.wordDelay(max(0, n - 1)) + 0.55
     }
 
     /// 놓이는 점이나 육각형: 0.3배에서 1배로(.6초 --glide), 투명도는 .35초(ease).

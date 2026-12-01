@@ -118,4 +118,23 @@ struct LiveFeatureTests {
         let offer = try await store.conn.request({ id in DaemonGetPairingOfferRequest(requestId: id) }, as: DaemonGetPairingOfferResponse.self)
         print("페어링:", offer.payload.relayEnabled, offer.payload.url.prefix(30))
     }
+    /// 끝부분만 받아 이어 붙인 타임라인이 처음부터 받은 것과 같다
+    @Test func incrementalTimeline() async throws {
+        let store = await connected()
+        let a = try await store.create(cwd: "/tmp/apis-feat", prompt: "Run `ls`, then run `cat a.txt`, then run `echo done`, each as a separate command. Then reply with one short sentence.",
+                                       model: "claude-haiku-5-5", modeId: "bypassPermissions")
+        _ = await wait(10) { store.agents[a]?.snapshot.status == "running" }
+        _ = await wait(120) { store.agents[a]?.snapshot.status == "idle" }
+        try? await Task.sleep(for: .seconds(2))
+        let built = store.timelines[a] ?? []
+        let fresh = await connected()
+        fresh.watchTimeline(a)
+        _ = await wait(15) { !(fresh.timelines[a] ?? []).isEmpty }
+        let full = fresh.timelines[a] ?? []
+        print("이어 붙인 것:", built.count, "줄 · 처음부터:", full.count, "줄 · 받기", store.fetchCount, "회, 평균", store.fetchCount > 0 ? store.fetchEntries / store.fetchCount : 0, "줄")
+        #expect(built.count == full.count)
+        #expect(built.map(\.seqStart) == full.map(\.seqStart))
+        #expect(built == full)
+        await store.delete(a)
+    }
 }

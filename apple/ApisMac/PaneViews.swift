@@ -171,7 +171,8 @@ struct RightPane: View {
             case "changes": LiveChangesPane(data: model.live.panes, narrow: metrics.narrow, branch: model.branchName, onPick: { model.pick($0, content: $1) })
             // 새 탭: 아직 고를 것이 없어 빈 칸으로 둔다
             case "pick": Color.clear
-            default: BenchPane(model: model, metrics: metrics, now: now)
+            // 작업대가 움직이지 않을 때는 시각을 주지 않는다: 대화 칸만 움직이는 동안 작업대를 다시 그리지 않는다
+            default: BenchPane(model: model, metrics: metrics, now: model.benchBusy ? now : .distantFuture)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -41,6 +41,7 @@ open build/Build/Products/Debug/Apis.app --args -daemon ws://127.0.0.1:6768/ws
 | `-installcli YES`                                                                   | 명령줄 도구를 설치하고 끝낸다                                                                                                              |
 | `-livebench <폴더>`, `-sidecheck <폴더>`                                            | 실제 데몬에서 작업대·사이드 채팅 흐름을 돌리고 찍는다(Haiku·Sonnet을 부른다)                                                               |
 | `-dogfood <폴더> -livecwd <git 폴더>`                                               | 실사용 점검: 기능·테스트·커밋, 변경 탭 커밋, 같은 레포의 동시 티켓(워크트리), 그림 붙이기, 찾기 창을 차례로 돌리고 찍는다(Sonnet을 부른다) |
+| `-perfcheck <폴더> -livecwd <git 폴더> -forceActive YES`                            | 성능 측정: 실제 티켓 하나를 일하게 하며 5초마다 CPU·프레임·동기화·타임라인 받기를 `perf.txt`에 쓴다(배포 빌드로 잰다)                      |
 | `-livecheck <폴더> -livecwd <git 폴더>`                                             | 실제 데몬에서 새 티켓, 허락·거절, 덧붙이기, 끼워 넣기, 멈춤, 쌓인 말의 전달을 차례로 돌리고 단계마다 찍는다(Haiku를 부른다)                |
 
 ## 조작

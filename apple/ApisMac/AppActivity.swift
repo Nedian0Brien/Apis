@@ -47,6 +47,7 @@ final class AppActivity {
         // 앱이 뒤에 있으면 조용한 마크는 멈추고, 일하거나 묻는 마크만 드물게 움직인다
         if !active { return calm ? nil : 1.0 / 10 }
         if quiet { return calm ? nil : 1.0 / 15 }
-        return calm ? 1.0 / 15 : 1.0 / 60
+        // 일하는 마크도 초당 30번이면 몸짓이 이어져 보인다(60번의 절반 CPU)
+        return calm ? 1.0 / 15 : 1.0 / 30
     }
 }

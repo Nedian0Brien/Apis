@@ -233,6 +233,10 @@ final class ZoomModel {
     }
 
     func layout(in size: CGSize, at now: Date) -> ChatLayout {
+        Perf.measure({ Perf.layouts += 1; Perf.layoutSeconds += $0 }) { layoutNow(in: size, at: now) }
+    }
+
+    private func layoutNow(in size: CGSize, at now: Date) -> ChatLayout {
         let turns = turns(at: now)
         return ChatLayout.make(
             turns: turns, folds: turns.map { fold(of: $0, at: now) },
