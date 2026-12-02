@@ -388,6 +388,8 @@ struct PicksView: View {
     var onPerm: (String) -> Void = { _ in }
     /// 고를 수 없는 것(첫 실행 안내에서 이 Mac에 없는 에이전트): 제자리에 흐리게 둔다
     var disabled: Set<Int> = []
+    /// 고를 것 앞에 그릴 프로바이더 로고(첫 실행 안내의 에이전트 고르기)
+    var logos: [String?] = []
     @Environment(\.colorScheme) private var scheme
 
     /// 높이: 허가는 실행할 것(8 + 18.4 + 1 + 20 + 9 + 2) + 6 + 단추 줄(32), 결정은 선택지마다(설명이 있으면 61.42) + 사이 6.
@@ -434,6 +436,7 @@ struct PicksView: View {
                     Button { onPick(i) } label: {
                         HStack(alignment: .center, spacing: 10) {
                             knob(on).frame(width: 16)
+                            if i < logos.count, let logo = logos[i] { ProviderLogo(name: logo, size: 20) }
                             VStack(alignment: .leading, spacing: 1) {
                                 HStack(spacing: 6) {
                                     Text(o.0).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg)

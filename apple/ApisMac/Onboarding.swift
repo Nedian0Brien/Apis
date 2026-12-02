@@ -44,6 +44,8 @@ final class Guide {
         var sub = ""
         var options: [(String, String)] = []
         var disabled: Set<Int> = []
+        /// 고를 것 앞의 프로바이더 로고
+        var logos: [String?] = []
         var recommend = false
         /// 확인용 저절로 진행에서 누를 것(없으면 처음 켜진 것)
         var autoPick: Int?
@@ -236,7 +238,7 @@ final class Guide {
             return
         }
         let none = Set(found.enumerated().filter { $0.element.2 == nil }.map(\.offset))
-        say(Talk(main: "어느 에이전트와 일할까요?", options: found.map { ($0.0, $0.2 ?? "찾지 못함") }, disabled: none,
+        say(Talk(main: "어느 에이전트와 일할까요?", options: found.map { ($0.0, $0.2 ?? "찾지 못함") }, disabled: none, logos: found.map(\.0),
                  onPick: { [weak self] i in
                      guard let self else { return }
                      self.model?.setDefault("provider", found[i].0)
@@ -578,7 +580,7 @@ struct GuideTalk: View {
                               guard !done else { return }
                               done = true; chosen = [i]
                               Task { @MainActor in try? await Task.sleep(for: .milliseconds(380)); talk.onPick(i) }
-                          }, disabled: talk.disabled)
+                          }, disabled: talk.disabled, logos: talk.logos)
                     .padding(.top, 14).opacity(k).offset(y: 6 * (1 - k))
             }
             if let next = talk.next {
