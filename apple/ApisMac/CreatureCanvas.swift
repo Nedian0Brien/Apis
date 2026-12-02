@@ -73,7 +73,7 @@ final class CreatureNSView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         wantsLayer = true
-        if window == nil { timer?.invalidate(); timer = nil; every = nil }
+        if window == nil { timer?.invalidate(); timer = nil; every = nil } else { redraw() }   // 창에 붙은 첫 모습(멈춘 마크는 타이머가 없다)
     }
 
     func redraw() {

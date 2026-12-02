@@ -67,7 +67,7 @@ struct DockField: View {
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     if press.modifiers.contains(.shift) { return .ignored }
                     if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.hasMarkedText() { return .ignored }
-                    if state.asking?.kind == "perm", state.text.trimmingCharacters(in: .whitespaces).isEmpty { return .handled }
+                    if state.asking?.kind == "perm" || state.asking?.kind == "merge", state.text.trimmingCharacters(in: .whitespaces).isEmpty { return .handled }
                     model.give()
                     return .handled
                 }

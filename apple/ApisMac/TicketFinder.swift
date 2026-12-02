@@ -83,7 +83,7 @@ extension ZoomModel {
 
     func archiveTicket(named name: String) {
         guard let t = tickets.first(where: { $0.title == name }) else { return }
-        live.finish(t.id)
+        live.archiveTicket(t.id)
     }
 }
 

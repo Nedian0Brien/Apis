@@ -25,7 +25,7 @@ struct DockState {
     static let ask = "무엇을 할까요?", more = "덧붙일 말이 있나요?"
 
     var placeholder: String {
-        if let a = asking { return a.kind == "perm" ? "거절할 때 이유를 적을 수 있습니다" : "직접 적어 답하기" }
+        if let a = asking { return a.kind == "perm" ? "거절할 때 이유를 적을 수 있습니다" : a.kind == "merge" ? "다른 말을 적어 마크에게 전하기" : "직접 적어 답하기" }
         return soft ? "채우면 턴이 끝날 때 전달됩니다" : "지시를 적거나 말하세요"
     }
     /// 전달할 수 있는지(채운 글이나 여러 개 고른 것이 있다)
@@ -391,7 +391,7 @@ struct PicksView: View {
     /// 높이: 허가는 실행할 것(8 + 18.4 + 1 + 20 + 9 + 2) + 6 + 단추 줄(32), 결정은 선택지마다(설명이 있으면 61.42) + 사이 6.
     @MainActor
     static func height(_ spec: AskSpec, width: Double) -> Double {
-        if spec.kind == "perm" { return 58.4 + 6 + 32 }
+        if spec.kind == "perm" || spec.kind == "merge" { return 58.4 + 6 + 32 }
         let rows = spec.options.map { o -> Double in
             let small = o.1.isEmpty ? 0 : 1 + Double(TextMeasure.lines(o.1, size: 12.5, width: width - 2 - 23 - 26)) * 12.5 * 1.5
             return 8 + 14 * 1.62 + small + 9 + 2
@@ -401,7 +401,7 @@ struct PicksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if spec.kind == "perm" {
+            if spec.kind == "perm" || spec.kind == "merge" {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(spec.place).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Tok.muted).frame(height: 18.4)
                     Text(spec.code).font(.system(size: 12.5, design: .monospaced)).foregroundStyle(Tok.fg).frame(height: 20)
@@ -412,8 +412,9 @@ struct PicksView: View {
                 .background(Tok.inset, in: RoundedRectangle(cornerRadius: 9))
                 .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: 1))
                 HStack(spacing: 6) {
-                    ForEach(["허락", spec.always.isEmpty ? "이런 명령은 늘 허락" : spec.always, "거절"], id: \.self) { label in
-                        let yes = label == "허락"
+                    let labels = spec.kind == "merge" ? ["합치기", "PR 만들기", "나중에"] : ["허락", spec.always.isEmpty ? "이런 명령은 늘 허락" : spec.always, "거절"]
+                    ForEach(labels, id: \.self) { label in
+                        let yes = label == labels[0]
                         Button { onPerm(label) } label: {
                             Text(label).font(.system(size: 13.5, weight: yes ? .medium : .regular))
                                 .foregroundStyle(yes ? Tok.goFg : Tok.fg)

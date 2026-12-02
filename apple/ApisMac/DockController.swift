@@ -196,6 +196,7 @@ extension ZoomModel {
     /// 거절할 때 적은 글은 「거절 · 글」로 남는다.
     func answerAsk(_ label: String) {
         guard let spec = dock.asking else { return }
+        if spec.kind == "merge" { answerMerge(label); return }
         let typed = dock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = label == "거절" && !typed.isEmpty ? "거절 · " + typed : label.isEmpty ? typed : label
         guard !text.isEmpty else { return }

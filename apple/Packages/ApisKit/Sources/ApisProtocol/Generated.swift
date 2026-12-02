@@ -4656,3 +4656,153 @@ public struct CheckoutPrCreateResponse: Codable, Sendable, Equatable {
     }
 }
 
+public struct CheckoutStatusRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout_status_request"
+    public var cwd: String
+    public var requestId: String
+
+    public init(cwd: String, requestId: String) {
+        self.cwd = cwd
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutStatusResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout_status_response"
+    public var payload: JSONValue
+
+    public init(payload: JSONValue) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutMergeRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout_merge_request"
+    public var cwd: String
+    public var baseRef: String?
+    public var strategy: String?
+    public var requireCleanTarget: Bool?
+    public var requestId: String
+
+    public init(cwd: String, baseRef: String? = nil, strategy: String? = nil, requireCleanTarget: Bool? = nil, requestId: String) {
+        self.cwd = cwd
+        self.baseRef = baseRef
+        self.strategy = strategy
+        self.requireCleanTarget = requireCleanTarget
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutMergeResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout_merge_response"
+    public var payload: CheckoutCommitResponsePayload
+
+    public init(payload: CheckoutCommitResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct PaseoWorktreeArchiveRequest: Codable, Sendable, Equatable {
+    public var type: String = "paseo_worktree_archive_request"
+    public var worktreePath: String?
+    public var repoRoot: String?
+    public var branchName: String?
+    public var workspaceId: String?
+    public var scope: String?
+    public var deleteWorktreeFromDisk: Bool?
+    public var requestId: String
+
+    public init(worktreePath: String? = nil, repoRoot: String? = nil, branchName: String? = nil, workspaceId: String? = nil, scope: String? = nil, deleteWorktreeFromDisk: Bool? = nil, requestId: String) {
+        self.worktreePath = worktreePath
+        self.repoRoot = repoRoot
+        self.branchName = branchName
+        self.workspaceId = workspaceId
+        self.scope = scope
+        self.deleteWorktreeFromDisk = deleteWorktreeFromDisk
+        self.requestId = requestId
+    }
+}
+
+public struct PaseoWorktreeArchiveResponsePayload: Codable, Sendable, Equatable {
+    public var success: Bool
+    public var removedAgents: [String]?
+    public var error: CheckoutDiffGetResponsePayloadError?
+    public var requestId: String
+
+    public init(success: Bool, removedAgents: [String]? = nil, error: CheckoutDiffGetResponsePayloadError? = nil, requestId: String) {
+        self.success = success
+        self.removedAgents = removedAgents
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct PaseoWorktreeArchiveResponse: Codable, Sendable, Equatable {
+    public var type: String = "paseo_worktree_archive_response"
+    public var payload: PaseoWorktreeArchiveResponsePayload
+
+    public init(payload: PaseoWorktreeArchiveResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutDeleteBranchRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout.delete_branch.request"
+    public var cwd: String
+    public var branch: String
+    public var mergedInto: String?
+    public var requestId: String
+
+    public init(cwd: String, branch: String, mergedInto: String? = nil, requestId: String) {
+        self.cwd = cwd
+        self.branch = branch
+        self.mergedInto = mergedInto
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutDeleteBranchResponsePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var success: Bool
+    public var cwd: String
+    public var branch: String
+    public var error: CheckoutDiffGetResponsePayloadError?
+
+    public init(requestId: String, success: Bool, cwd: String, branch: String, error: CheckoutDiffGetResponsePayloadError? = nil) {
+        self.requestId = requestId
+        self.success = success
+        self.cwd = cwd
+        self.branch = branch
+        self.error = error
+    }
+}
+
+public struct CheckoutDeleteBranchResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout.delete_branch.response"
+    public var payload: CheckoutDeleteBranchResponsePayload
+
+    public init(payload: CheckoutDeleteBranchResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutRefreshRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout.refresh.request"
+    public var cwd: String
+    public var requestId: String
+
+    public init(cwd: String, requestId: String) {
+        self.cwd = cwd
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutRefreshResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout.refresh.response"
+    public var payload: CheckoutCommitResponsePayload
+
+    public init(payload: CheckoutCommitResponsePayload) {
+        self.payload = payload
+    }
+}
+

@@ -1,4 +1,5 @@
 import AppKit
+import ApisSync
 import SwiftUI
 
 /// 클릭으로 정한 턴 하나의 접힘 상태. 0.18초 동안 `from`에서 `to`로 간다.
@@ -174,6 +175,8 @@ final class ZoomModel {
     var bornAt: [String: Double] = [:]
     /// 놓인 도구가 끝난 시각(육각형이 닫히고 결과가 나타난다)
     var landedAt: [String: Double] = [:]
+    /// 받침에서 묻고 있는 워크트리 끝맺기(티켓, 상태)
+    @ObservationIgnored var pendingMerge: (String, AgentStore.WorktreeStatus)?
     /// 받침이 움직이는 동안(그리기, 감기, 쌓인 것) 화면이 프레임마다 다시 그린다
     var dockBusy = false
     /// 레일 마크: 끝낸 뒤 「마침」을 보이는 때, 삼킨 횟수, 놓인 줄의 수, 포인터의 자리(마크 가운데에서), 잠

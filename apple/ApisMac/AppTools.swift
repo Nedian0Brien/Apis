@@ -91,6 +91,19 @@ enum AppTools {
         return text.isEmpty ? nil : text
     }
 
+    /// 단추 여럿 중 하나를 고른다. 마지막 단추가 「취소」면 Esc가 그것을 누른다. 고른 단추의 글을 돌려준다.
+    static func choose(_ title: String, _ message: String, buttons: [String]) -> String {
+        // 확인용: `-chooseAnswer <단추>`면 창을 띄우지 않고 그 단추를 고른다
+        if let forced = UserDefaults.standard.string(forKey: "chooseAnswer") { print("CHOOSE \(title) \(message) → \(forced)"); return forced }
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        for b in buttons { alert.addButton(withTitle: b) }
+        if buttons.last == "취소" { alert.buttons.last?.keyEquivalent = "\u{1b}" }
+        let r = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return buttons.indices.contains(r) ? buttons[r] : ""
+    }
+
     static func tell(_ text: String) {
         let alert = NSAlert()
         alert.messageText = text

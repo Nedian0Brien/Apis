@@ -412,6 +412,32 @@ enum DogfoodCheck {
                 note("3차 답: " + TimelineMapper.firstLine(ans, limit: 120))
                 note("레포 main의 git log: " + git(["log", "--oneline", "-1"]) + " · 워크트리 브랜치: " + git(["log", "--oneline", "-1", a?.project?.checkout["currentBranch"]?.stringValue ?? "HEAD"]))
                 shot("5-worktree-chat")
+                // 끝맺기: 마크가 받침에서 「main에 합칠까요?」를 묻는다 → 합치기 → 워크트리 폴더와 브랜치가 없어진다
+                let wtCwd = a?.snapshot.cwd ?? "", wtBranch = a?.project?.checkout["currentBranch"]?.stringValue ?? ""
+                let end = Date().addingTimeInterval(20)
+                while Date() < end, m.dock.asking?.kind != "merge" { try? await Task.sleep(for: .milliseconds(300)) }
+                if let ask = m.dock.asking, ask.kind == "merge" {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    note("끝맺기 물음: \(ask.question) · \(ask.place) · \(ask.code)")
+                    shot("5b-merge-ask")
+                    // 나중에 → 같은 커밋에서는 다시 묻지 않는다 → 보관하면 한 번 더 묻는다(합치고 정리)
+                    m.answerAsk("나중에")
+                    try? await Task.sleep(for: .seconds(2))
+                    live.offerMerge(wtId)
+                    try? await Task.sleep(for: .seconds(3))
+                    note("나중에 뒤 다시 묻나: " + (m.dock.asking?.kind == "merge" ? "FAIL 다시 물음" : "묻지 않음"))
+                    UserDefaults.standard.set("합치고 정리", forKey: "chooseAnswer")
+                    live.archiveTicket(wtId)
+                    let gone = Date().addingTimeInterval(60)
+                    while Date() < gone, FileManager.default.fileExists(atPath: wtCwd) { try? await Task.sleep(for: .milliseconds(500)) }
+                    try? await Task.sleep(for: .seconds(2))
+                    UserDefaults.standard.removeObject(forKey: "chooseAnswer")
+                    note("보관 → 합치고 정리 뒤 레포 main: " + git(["log", "--oneline", "-2", "main"]).replacingOccurrences(of: "\n", with: " | ")
+                         + " · 워크트리 폴더 " + (FileManager.default.fileExists(atPath: wtCwd) ? "남음" : "없음")
+                         + " · 브랜치 " + (git(["branch", "--list", wtBranch]).isEmpty ? "없음" : "남음")
+                         + " · 티켓 " + (live.store.agents[wtId]?.snapshot.archivedAt != nil ? "보관됨" : "보관 안 됨"))
+                    shot("5c-merged")
+                } else { note("FAIL 합치기 물음이 오지 않음") }
             } else { note("FAIL 동시 티켓 없음") }
             if let busyId { m.select(ticket: busyId); m.snap(to: 1); await work(busyId, label: "sleep 티켓", limit: 120) }
 

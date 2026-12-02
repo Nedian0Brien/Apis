@@ -17,6 +17,8 @@ final class LiveLink {
     private var seenSteps: Set<String> = []
     private var loaded: Set<String> = []
     private var lastStatus: [String: String] = [:]
+    /// 「나중에」를 고른 워크트리(같은 커밋에서는 다시 묻지 않는다)
+    var mergeLater: [String: String] = [:]
     /// 결정 요청의 물음이 여럿일 때 모은 답(물음의 header → 고른 것)
     private var collected: [String: String] = [:]
     private var askingRequest: (agent: String, request: PermissionRequest, questions: [Question])?
@@ -291,6 +293,7 @@ final class LiveLink {
         }
         if model.dock.working != running {
             model.liveWorking(running, finished: was == "running" && !running)
+            if was == "running" && !running { offerMerge(a.id) }
         }
         model.liveCaption(model: a.snapshot.model ?? a.snapshot.runtimeInfo?.model ?? nil, provider: a.snapshot.provider, mode: a.snapshot.currentModeId ?? nil)
     }
@@ -565,6 +568,7 @@ final class LiveLink {
     }
 
     func open(_ agentId: String) {
+        defer { offerMerge(agentId) }
         loadCommands(agentId)
         store.watchTimeline(agentId)
         Task { await store.clearAttention(agentId) }
