@@ -123,6 +123,20 @@ extension ZoomModel {
         guard let t = tickets.first(where: { $0.title == name }) else { return }
         live.archiveTicket(t.id)
     }
+
+    /// 티켓을 아주 지운다(대화 기록까지). 되돌릴 수 없어 먼저 묻는다. 워크트리 폴더와 브랜치는 건드리지 않는다
+    func deleteTicket(named name: String) {
+        guard let t = tickets.first(where: { $0.title == name }) else { return }
+        let c = AppTools.choose("「\(name)」을 지울까요?", "대화 기록까지 지워지고 되돌릴 수 없다. 레포의 파일과 브랜치는 그대로 남는다. 나중에 다시 볼 수 있게 두려면 보관한다.",
+                                buttons: ["지우기", "보관", "취소"])
+        if c == "보관" { live.archiveTicket(t.id); return }
+        guard c == "지우기" else { return }
+        let id = t.id
+        if ticketID == id { snap(to: 0) }
+        Task {
+            do { try await live.store.deleteTicket(id) } catch { liveError("지우지 못했다: " + error.localizedDescription) }
+        }
+    }
 }
 
 /// 찾기 창: 위에 찾는 말, 아래에 티켓 · 보관함 · 다른 도구의 세션. ↑↓로 고르고 Enter로 연다.

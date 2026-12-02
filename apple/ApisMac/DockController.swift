@@ -115,7 +115,9 @@ extension ZoomModel {
                 }
             }
             let attached = attachPicks(to: message, turn: ticket.turns.count)
-            live.send(attached.text, to: ticketID, restore: text, images: attached.images)
+            let files = dock.files
+            dock.files = []
+            live.send(attached.text, to: ticketID, restore: text, images: attached.images, files: files)
     }
 
     // MARK: 받침 위에 쌓인 것
@@ -124,9 +126,10 @@ extension ZoomModel {
         dock.queue.append(.init(id: nextItem, text: text, born: now))
         nextItem += 1
         busy(0.4)
+        saveDrafts()
     }
 
-    func dropItem(_ id: Int) { dock.queue.removeAll { $0.id == id } }
+    func dropItem(_ id: Int) { dock.queue.removeAll { $0.id == id }; saveDrafts() }
 
     /// 쌓인 것이 마크에게 간다: 왼쪽으로 미끄러지며 사라지고, 마크가 삼킨다.
     func hand(_ id: Int, _ then: @escaping @MainActor (ZoomModel) -> Void) {
@@ -136,6 +139,7 @@ extension ZoomModel {
         later(0.26) { m in
             m.dock.queue.removeAll { $0.id == id }
             m.gulps += 1
+            m.saveDrafts()
             then(m)
         }
     }
@@ -156,6 +160,7 @@ extension ZoomModel {
         let texts = dock.queue.map(\.text)
         dock.queue = []
         if !texts.isEmpty { dock.text = texts.joined(separator: "\n") + (dock.text.isEmpty ? "" : "\n" + dock.text) }
+        saveDrafts()
         if !dock.trayShown { dockAsk(DockState.ask) } else { dock.question = DockState.ask; dock.soft = false }
     }
 
@@ -242,6 +247,7 @@ extension ZoomModel {
         if text != dock.text { keystrokes += 1 }
         dock.text = text
         stir()
+        updateMention()
     }
 
     /// 레일 마크의 몸짓(재생 중이 아닐 때): 묻는 중, 일하는 중, 끝냄, 듣는 중(채운 글이 있다), 자는 중, 깨어 있음.

@@ -77,6 +77,12 @@ struct ApisApp: App {
                 Button("마지막 답 복사") { model.copyLastAnswer() }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
                 Button("이 티켓의 대화 복사") { model.copyTranscript() }
+                Divider()
+                Button("파일 붙이기…") { model.chooseAttachments() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                Button("하던 일 멈추기") { model.halt() }
+                    .keyboardShortcut(".", modifiers: .command)
+                    .disabled(model.zoom < 0.5 || !model.dock.working)
             }
             CommandMenu("확대 단계") {
                 Button("확대") { model.step(1) }

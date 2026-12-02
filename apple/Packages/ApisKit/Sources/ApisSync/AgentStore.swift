@@ -275,7 +275,7 @@ public final class AgentStore {
             default:
                 break
             }
-            if timelines[s.payload.agentId] != nil { scheduleRefetch(s.payload.agentId) }
+            if timelines[s.payload.agentId] != nil, !applyStream(s.payload) { scheduleRefetch(s.payload.agentId) }
         case .permissionRequest(let p):
             var list = permissions[p.payload.agentId] ?? []
             if !list.contains(where: { $0.id == p.payload.request.id }) { list.append(p.payload.request) }
@@ -318,6 +318,48 @@ public final class AgentStore {
 
     @ObservationIgnored private var epochs: [String: String] = [:]
 
+    /// 스트림의 글 조각(어시스턴트 답, 생각)을 다시 받지 않고 그 자리에서 마지막 줄에 붙인다.
+    /// 데몬의 투영(timeline-projection.ts의 mergeAssistantChunks·mergeReasoningChunks)과 같은 규칙: 같은 턴이고 순서 번호가 바로 이어질 때만.
+    /// 순서가 비거나 epoch가 다르거나 다른 종류(도구, 사용자 말, 턴 끝)면 false를 돌려 다시 받게 한다.
+    private func applyStream(_ p: AgentStreamMessagePayload) -> Bool {
+        guard case .timeline(let ev) = p.event, let seq = p.seq, let epoch = p.epoch,
+              epoch == epochs[p.agentId], var list = timelines[p.agentId], let last = list.last,
+              seq == last.seqEnd + 1 else { return false }
+        func extend(_ item: TimelineItem) {
+            var e = last
+            e.item = item; e.seqEnd = seq; e.timestamp = p.timestamp
+            if var r = e.sourceSeqRanges.last, r.endSeq + 1 == seq { r.endSeq = seq; e.sourceSeqRanges[e.sourceSeqRanges.count - 1] = r }
+            else { e.sourceSeqRanges.append(.init(startSeq: seq, endSeq: seq)) }
+            list[list.count - 1] = e
+        }
+        func append(_ item: TimelineItem) {
+            list.append(TimelineEntry(provider: ev.provider, item: item, turnId: ev.turnId, timestamp: p.timestamp,
+                                      seqStart: seq, seqEnd: seq, sourceSeqRanges: [.init(startSeq: seq, endSeq: seq)], collapsed: []))
+        }
+        switch (ev.item, last.item) {
+        case (.assistantMessage(let a), .assistantMessage(let b)) where last.turnId == ev.turnId && (a.messageId == nil || a.messageId == b.messageId):
+            extend(.assistantMessage(.init(text: b.text + a.text, messageId: b.messageId)))
+        case (.assistantMessage, .userMessage):
+            return false // 데몬은 사용자 줄 너머의 같은 답에 붙이기도 한다. 그 판단은 다시 받기에 맡긴다
+        case (.assistantMessage(let a), _):
+            append(.assistantMessage(a))
+        case (.reasoning(let a), .reasoning(let b)) where last.turnId == ev.turnId:
+            extend(.reasoning(.init(text: b.text + a.text)))
+        case (.reasoning(let a), _):
+            append(.reasoning(a))
+        default:
+            return false
+        }
+        timelines[p.agentId] = list
+        timelineVersion[p.agentId, default: 0] += 1
+        streamApplied += 1
+        bump()
+        return true
+    }
+
+    /// 다시 받지 않고 바로 붙인 스트림 조각 수(확인용)
+    @ObservationIgnored public private(set) var streamApplied = 0
+
     /// 타임라인을 받는다. 이미 가진 것이 있으면 바뀔 수 있는 줄(실행 중인 도구, 마지막 줄)부터 끝까지만 받아 이어 붙인다.
     /// 일하는 동안 이벤트마다 400줄이나 진행 중인 턴 전체를 다시 받고 디코드하지 않으려는 것이다.
     /// 받은 것이 가진 것에 이어지지 않으면 마지막 턴들(wholeTurns)로, 그래도 안 되면 처음부터 받는다.
@@ -358,6 +400,9 @@ public final class AgentStore {
                 guard joins else { await fetchTimeline(agentId, mode: mode == .rows ? .turns : .full); return }
                 next = existing.filter { $0.seqStart < first.seqStart } + tail
             }
+            // 받는 동안 스트림이 더 붙였으면 받은 것이 더 오래됐다. 덮어쓰지 않는다(빈 곳이 생기면 다음 조각이 다시 받게 한다)
+            if res.payload.epoch == epochs[agentId], let now = timelines[agentId]?.last?.seqEnd, let got = next.last?.seqEnd, now > got,
+               (timelines[agentId]?.count ?? 0) >= next.count { return }
             epochs[agentId] = res.payload.epoch
             var changed = false
             if next != existing { timelines[agentId] = next; timelineVersion[agentId, default: 0] += 1; changed = true }
@@ -380,16 +425,63 @@ public final class AgentStore {
     // MARK: 시키기
 
     /// 받침에서 전달. `steer`면 일하는 중인 턴에 지금 끼워 넣는다.
-    public func send(_ agentId: String, text: String, steer: Bool = false, images: [Image] = []) async throws {
+    public func send(_ agentId: String, text: String, steer: Bool = false, images: [Image] = [], files: [Uploaded] = []) async throws {
         let behavior: String? = steer ? "steer" : nil
+        let attachments: JSONValue? = files.isEmpty ? nil : try? JSONValue.from(files.map { WorkspaceCreateRequestAgentAttachment.uploadedFile($0) })
         _ = try await conn.request { id in
             (try? JSONValue.from(SendAgentMessageRequest(
                 requestId: id, agentId: agentId, text: text,
                 messageId: UUID().uuidString.lowercased(), activeTurnBehavior: behavior,
-                images: images.isEmpty ? nil : images.map { CreateAgentRequestMessageImage(data: $0.data, mimeType: $0.mimeType) }
+                images: images.isEmpty ? nil : images.map { CreateAgentRequestMessageImage(data: $0.data, mimeType: $0.mimeType) },
+                attachments: attachments
             ))) ?? .null
         }
         watchTimeline(agentId)
+    }
+
+    public typealias Uploaded = WorkspaceCreateRequestAgentAttachmentUploadedFile
+
+    public struct UploadFailure: LocalizedError {
+        public let message: String
+        public var errorDescription: String? { message }
+        public init(message: String) { self.message = message }
+    }
+
+    /// 파일 하나를 데몬에 올린다(file.upload.request 뒤에 FileBegin·FileChunk·FileEnd 바이너리 프레임).
+    /// 데몬이 자기 쪽 uploads 폴더에 둔 경로를 돌려준다. 원격 데몬이어도 에이전트가 그 파일을 읽을 수 있다.
+    public func upload(_ url: URL, mimeType: String) async throws -> Uploaded {
+        let data = try Data(contentsOf: url)
+        let modified = ((try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date())
+        let iso = ISO8601DateFormatter().string(from: modified)
+        final class IdBox: @unchecked Sendable { var id: String? }
+        let box = IdBox()
+        let name = url.lastPathComponent, size = data.count
+        let response = Task { [conn] in
+            try await conn.request({ id in
+                box.id = id
+                return FileUploadRequest(fileName: name, mimeType: mimeType, size: size, modifiedAt: iso, requestId: id)
+            }, as: FileUploadResponse.self, timeout: 120)
+        }
+        // 요청이 먼저 닿아 데몬이 받을 자리를 만든 뒤에 프레임을 보낸다(같은 소켓이라 순서는 지켜진다)
+        try await Task.sleep(for: .milliseconds(150))
+        guard let rid = box.id else { response.cancel(); throw UploadFailure(message: "데몬에 연결되어 있지 않다") }
+        func frame(_ op: UInt8, _ body: Data) -> Data {
+            let id = Data(rid.utf8)
+            var out = Data([op, UInt8(id.count)]); out.append(id); out.append(body); return out
+        }
+        let meta = try JSONSerialization.data(withJSONObject: ["mime": mimeType, "size": data.count, "encoding": "binary", "modifiedAt": iso, "fileName": url.lastPathComponent])
+        var begin = Data([UInt8(meta.count >> 8), UInt8(meta.count & 0xff)]); begin.append(meta)
+        try await conn.sendBinary(frame(0x10, begin))
+        var at = 0
+        while at < data.count {
+            let end = min(data.count, at + 256 * 1024)
+            try await conn.sendBinary(frame(0x11, data.subdata(in: at..<end)))
+            at = end
+        }
+        try await conn.sendBinary(frame(0x12, Data()))
+        let r = try await response.value
+        if let f = r.payload.file { return f }
+        throw UploadFailure(message: r.payload.error ?? "파일을 올리지 못했다")
     }
 
     public func cancel(_ agentId: String) async throws {
@@ -563,6 +655,18 @@ public final class AgentStore {
     }
 
     /// 그 에이전트의 대화를 다른 에이전트에 넘길 첨부로 받는다(사이드 채팅).
+    /// 그 사용자 메시지 앞으로 되감는다(mode: conversation · files · both). 데몬이 타임라인을 바꿔 보낸다
+    public func rewind(_ agentId: String, messageId: String, mode: String) async throws {
+        let r = try await conn.request({ id in AgentRewindRequestMessage(agentId: agentId, messageId: messageId, mode: mode, requestId: id) },
+                                       as: AgentRewindResponseMessage.self, timeout: 120)
+        if !r.payload.ok { throw DaemonConnection.Failure.rpc(type: "agent.rewind.request", message: r.payload.error ?? "되감지 못했다", code: nil) }
+        timelines[agentId] = []
+        epochs[agentId] = nil
+        timelineVersion[agentId, default: 0] += 1
+        scheduleRefetch(agentId, delay: 0)
+        bump()
+    }
+
     public func forkContext(_ agentId: String) async throws -> JSONValue? {
         let r = try await conn.request({ id in AgentForkContextRequestMessage(agentId: agentId, requestId: id) }, as: AgentForkContextResponseMessage.self)
         if let err = r.payload.error { throw DaemonConnection.Failure.rpc(type: "agent.fork_context.request", message: err, code: nil) }

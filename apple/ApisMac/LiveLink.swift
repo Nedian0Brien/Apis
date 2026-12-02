@@ -191,7 +191,9 @@ final class LiveLink {
         side.model = model
         side.use(ticket: model.ticketID)
         if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first ?? agents.first?.snapshot.cwd }
-        if !targetChosen, Self.homeRepo != nil {
+        if let f = model.pendingFork, let a = store.agents[f] {
+            model.boardDock.captionRest = " · 「" + TimelineMapper.title(of: a, timeline: store.timelines[f]) + "」 이어받기"
+        } else if !targetChosen, Self.homeRepo != nil {
             model.boardDock.captionRest = " · 홈 레포에서 레포 찾기"
         } else {
             model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
@@ -303,6 +305,9 @@ final class LiveLink {
             if was == "running" && !running { offerMerge(a.id) }
         }
         model.liveCaption(model: a.snapshot.model ?? a.snapshot.runtimeInfo?.model ?? nil, provider: a.snapshot.provider, mode: a.snapshot.currentModeId ?? nil)
+        let u = a.snapshot.lastUsage
+        let ctx = (u?.contextWindowUsedTokens).flatMap { used in (u?.contextWindowMaxTokens).map { ContextUse(used: used, max: $0) } }
+        if model.dock.context != ctx { model.dock.context = ctx }
     }
 
     private func present(_ p: PermissionRequest, agent a: AgentStore.Agent, model: ZoomModel) {
@@ -375,11 +380,15 @@ final class LiveLink {
     // MARK: 시키기
 
     /// 보낸다. 가지 않으면 쓴 글(restore)을 받침에 되돌려 놓는다.
-    func send(_ text: String, to agentId: String, steer: Bool = false, restore: String? = nil, images: [AgentStore.Image] = []) {
+    func send(_ text: String, to agentId: String, steer: Bool = false, restore: String? = nil, images: [AgentStore.Image] = [], files: [String] = []) {
         Task {
-            do { try await store.send(agentId, text: text, steer: steer, images: images) }
+            do {
+                let up = try await LiveFiles.upload(files, store: store)
+                try await store.send(agentId, text: text, steer: steer, images: images, files: up)
+            }
             catch {
                 model?.liveError("보내지 못했다: " + error.localizedDescription)
+                if let model, model.ticketID == agentId { for f in files where !model.dock.files.contains(f) { model.dock.files.append(f) } }
                 if let restore, let model, model.ticketID == agentId {
                     model.dock.text = model.dock.text.isEmpty ? restore : restore + "\n" + model.dock.text
                     model.dock.working = store.agents[agentId]?.snapshot.status == "running"
@@ -445,6 +454,10 @@ final class LiveLink {
     func create(_ text: String) {
         let images = model?.boardImages.map(\.image) ?? []
         model?.boardImages = []
+        let files = model?.boardDock.files ?? []
+        model?.boardDock.files = []
+        let fork = model?.pendingFork
+        model?.pendingFork = nil
         var prompt = text
         var cwd = targetProject ?? NSHomeDirectory()
         if prompt.hasPrefix("@"), let space = prompt.firstIndex(of: " ") {
@@ -455,14 +468,14 @@ final class LiveLink {
             }
         }
         // 폴더를 정하지 않았으면 홈 레포의 포인터로 레포를 찾는다(시안의 「레포 찾는 중」)
-        if !prompt.hasPrefix("@"), !text.hasPrefix("@"), !targetChosen, let home = Self.homeRepo {
-            seek(prompt, home: home, images: images)
+        if fork == nil, !prompt.hasPrefix("@"), !text.hasPrefix("@"), !targetChosen, let home = Self.homeRepo {
+            seek(prompt, home: home, images: images, files: files)
             return
         }
-        launch(prompt, cwd: cwd, images: images)
+        launch(prompt, cwd: fork.flatMap { store.agents[$0]?.snapshot.cwd } ?? cwd, images: images, files: files, fork: fork)
     }
 
-    private func seek(_ prompt: String, home: String, images: [AgentStore.Image]) {
+    private func seek(_ prompt: String, home: String, images: [AgentStore.Image], files: [String]) {
         var name = ZoomModel.titleOf(prompt)
         while store.tickets.contains(where: { TimelineMapper.title(of: $0, timeline: nil) == name }) || seeking.contains(where: { $0.name == name }) { name += " " }
         let k = Seeking(name: name, prompt: prompt)
@@ -471,7 +484,7 @@ final class LiveLink {
         Task {
             let found = await findRepo(prompt, home: home)
             seeking.removeAll { $0.id == k.id }
-            launch(prompt, cwd: found ?? home, images: images)
+            launch(prompt, cwd: found ?? home, images: images, files: files)
             if found == nil { model?.liveError("홈 레포의 포인터로 레포를 찾지 못해 홈 레포에서 시작했다") }
         }
     }
@@ -503,7 +516,7 @@ final class LiveLink {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue ? path : nil
     }
 
-    private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = []) {
+    private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = [], files: [String] = [], fork: String? = nil) {
         let settings = model?.settings ?? [:]
         let provider = ZoomModel.providerIds[settings["provider"] ?? ""] ?? "claude"
         // 고른 값을 그 프로바이더의 데몬 id로(Codex·OpenCode도 모델·권한·생각 깊이를 그대로 넘긴다)
@@ -515,6 +528,11 @@ final class LiveLink {
                 let claude = provider == "claude"
                 let key = UUID().uuidString.lowercased()
                 let branch = worktreeBranch(for: cwd, prompt: prompt, key: key)
+                let up = try await LiveFiles.upload(files, store: store)
+                var list = up.compactMap { try? JSONValue.from(WorkspaceCreateRequestAgentAttachment.uploadedFile($0)) }
+                // 이어받는 대화: 그 티켓의 대화를 글 첨부로(agent.fork_context)
+                if let fork, let ctx = try await store.forkContext(fork) { list.insert(ctx, at: 0) }
+                let attachments = list.isEmpty ? nil : list
                 let id = try await store.create(
                     cwd: cwd, prompt: prompt, provider: provider,
                     model: modelId,
@@ -523,6 +541,7 @@ final class LiveLink {
                     title: nil,
                     mcpServers: Self.benchServer(key: key),
                     labels: ["apisBench": key],
+                    attachments: attachments,
                     featureValues: claude && settings["speed"] == "빠름" ? ["fast_mode": true] : nil,
                     images: images,
                     worktreeBranch: branch

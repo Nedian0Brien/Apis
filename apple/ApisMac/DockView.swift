@@ -21,6 +21,10 @@ struct DockState {
     var reelAt: Double?
     var model = "Fable 5.2"
     var captionRest = " · Claude Code · 고칠 때 묻지 않음"
+    /// 지금 티켓의 컨텍스트: 쓴 토큰과 한도(데몬의 lastUsage). 모르면 nil
+    var context: ContextUse?
+    /// 함께 보낼 파일(이미지 밖의 첨부). 전달 줄 왼쪽에 칩으로 선다
+    var files: [String] = []
 
     static let ask = "무엇을 할까요?", more = "덧붙일 말이 있나요?"
 
@@ -30,6 +34,13 @@ struct DockState {
     }
     /// 전달할 수 있는지(채운 글이나 여러 개 고른 것이 있다)
     var filled: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (asking?.multi == true && !chosen.isEmpty) }
+}
+
+/// 컨텍스트 창을 얼마나 썼는지
+struct ContextUse: Equatable {
+    var used: Double
+    var max: Double
+    var share: Double { max > 0 ? min(1, used / max) : 0 }
 }
 
 /// 받침의 치수. 시안의 CSS 값이고, 화면 밖 Chrome으로 그린 시안(`apple/parity/capture/dockref.py`)과 견줘 맞췄다.
@@ -67,6 +78,9 @@ struct DockView<MarkSlot: View, Field: View>: View {
     var onPerm: (String) -> Void = { _ in }
     /// 마이크: 이 프로토타입에서는 채우는 자리로 간다(시안과 같다)
     var onMic: () -> Void = {}
+    var onUnattach: (String) -> Void = { _ in }
+    /// 받아쓰기 중인지(마이크가 빨갛게 선다)
+    var listening = false
     /// 마크 위로 대화 줄의 선이 내려오는지(칸반의 판 아래 받침에는 없다: .kb-ask .ch-dock::before)
     var topLine = true
 
@@ -219,10 +233,14 @@ struct DockView<MarkSlot: View, Field: View>: View {
             field()
                 .frame(width: innerW, height: Self.fieldHeight(state, width: width), alignment: .topLeading)
             HStack(spacing: 4) {
+                if let c = state.context { ContextGauge(use: c).padding(.leading, 4) }
+                ForEach(state.files, id: \.self) { f in
+                    FileChip(name: f) { onUnattach(f) }
+                }
                 Spacer(minLength: 6)
                 // 마이크(말로 채우기): 이 프로토타입에서는 채우는 자리로 간다
                 Button(action: onMic) {
-                    SVGIcon(d: ChatIcon.dockMic).frame(width: 17, height: 17).foregroundStyle(Tok.muted)
+                    SVGIcon(d: ChatIcon.dockMic).frame(width: 17, height: 17).foregroundStyle(listening ? Tok.minus : Tok.muted)
                         .frame(width: 30, height: 30).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -248,6 +266,45 @@ struct DockView<MarkSlot: View, Field: View>: View {
         }
         .padding(.leading, D.innerPad)
         .frame(width: w, height: h, alignment: .topLeading)
+    }
+}
+
+/// 컨텍스트 막대: 작은 고리와 쓴 몫. 80%를 넘으면 고리가 경고 색이 된다(곧 대화 줄임이 온다)
+struct ContextGauge: View {
+    let use: ContextUse
+    var body: some View {
+        let k = use.share
+        let warn = k >= 0.8
+        HStack(spacing: 5) {
+            ZStack {
+                Circle().stroke(Tok.line, lineWidth: 2)
+                Circle().trim(from: 0, to: max(0.02, k)).stroke(warn ? Tok.minus : Tok.muted, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 12, height: 12)
+            Text("\(Int((k * 100).rounded()))%").font(.system(size: 11.5).monospacedDigit()).foregroundStyle(warn ? Tok.minus : Tok.dim)
+        }
+        .frame(height: 30)
+        .help("컨텍스트 \(TimelineMapper.tokenWords(Int(use.used))) / \(TimelineMapper.tokenWords(Int(use.max)))")
+        .accessibilityLabel("컨텍스트 \(Int((k * 100).rounded()))퍼센트 사용")
+    }
+}
+
+/// 함께 보낼 파일 하나(이름과 빼기)
+struct FileChip: View {
+    let name: String
+    let remove: () -> Void
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(URL(fileURLWithPath: name).lastPathComponent).font(.system(size: 11.5)).foregroundStyle(Tok.sub).lineLimit(1).truncationMode(.middle)
+            Button(action: remove) {
+                Image(systemName: "xmark").font(.system(size: 8, weight: .semibold)).foregroundStyle(Tok.dim).frame(width: 14, height: 14).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("첨부 빼기")
+        }
+        .padding(.leading, 8).padding(.trailing, 3).frame(height: 22).frame(maxWidth: 150)
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Tok.line, lineWidth: 1))
     }
 }
 

@@ -64,9 +64,20 @@ struct DockField: View {
                 .foregroundStyle(Tok.fg)
                 .padding(.top, top - 1).padding(.leading, 9).padding(.trailing, 9).padding(.bottom, DockMetrics.textBottom)
                 .focused($focused)
+                .onKeyPress(keys: [.upArrow, .downArrow, .tab, .escape], phases: .down) { press in
+                    guard let m = model.mention else { return .ignored }
+                    switch press.key {
+                    case .upArrow: model.moveMention(-1)
+                    case .downArrow: model.moveMention(1)
+                    case .tab: if m.results.isEmpty { return .ignored }; model.pickMention()
+                    default: model.mention = nil
+                    }
+                    return .handled
+                }
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     if press.modifiers.contains(.shift) { return .ignored }
                     if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.hasMarkedText() { return .ignored }
+                    if let m = model.mention, !m.results.isEmpty { model.pickMention(); return .handled }
                     if state.asking?.kind == "perm" || state.asking?.kind == "merge", state.text.trimmingCharacters(in: .whitespaces).isEmpty { return .handled }
                     model.give()
                     return .handled

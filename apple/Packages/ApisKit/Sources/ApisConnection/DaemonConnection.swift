@@ -355,6 +355,19 @@ public actor DaemonConnection {
         return try InboundFrame.message(R.self, from: data)
     }
 
+    /// 바이너리 프레임 하나(파일 올리기 등). 릴레이면 암호화한 바이너리 레코드로.
+    public func sendBinary(_ data: Data) async throws {
+        guard let t = task else { throw Failure.notConnected }
+        if relay != nil {
+            guard var ch = channel, ch.isOpen else { throw Failure.notConnected }
+            let message = try ch.seal(text: false, data)
+            channel = ch
+            try await t.send(message)
+        } else {
+            try await t.send(.data(data))
+        }
+    }
+
     /// 응답을 기다리지 않는 메시지.
     public func send(_ message: JSONValue) async throws {
         guard let t = task else { throw Failure.notConnected }

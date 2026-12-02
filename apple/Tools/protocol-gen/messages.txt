@@ -116,3 +116,5 @@ ScheduleDeleteRequestSchema
 ScheduleDeleteResponseSchema
 ScheduleRunOnceRequestSchema
 ScheduleRunOnceResponseSchema
+DirectorySuggestionsRequestSchema
+DirectorySuggestionsResponseSchema

@@ -81,6 +81,7 @@ extension ZoomModel {
             guard let self else { return }
             self.dock.queue.removeAll { $0.id == id }
             self.gulps += 1
+            self.saveDrafts()
             then(self)
         }
     }

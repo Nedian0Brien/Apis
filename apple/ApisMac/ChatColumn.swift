@@ -24,6 +24,8 @@ struct ChatColumn: View {
     var railMood: Mood?
     var railStart = 0.0
     var railDrive: ((CreatureModel, Double) -> Void)?
+    /// 요청 말풍선의 오른쪽 클릭 메뉴(되감기, 이 대화로 새 티켓, 복사). 턴 id와 고른 일을 넘긴다. nil이면 메뉴가 없다
+    var requestMenu: ((String, RequestAction) -> Void)?
 
     var body: some View {
         let _ = Perf.body("ChatColumn")
@@ -38,7 +40,8 @@ struct ChatColumn: View {
                 // 움직이는 턴만 움직임을 받는다. 나머지 턴은 내용이 그대로면 다시 그리지 않는다
                 TurnView(
                     box: box, width: layout.width, expanded: expanded(box.turn), hovered: hovered, selected: box.id == selected,
-                    toggle: { toggle(box.id) }, motion: motion.flatMap { $0.animating(box.id) ? $0 : nil }
+                    toggle: { toggle(box.id) }, motion: motion.flatMap { $0.animating(box.id) ? $0 : nil },
+                    requestMenu: requestMenu.map { f in { f(box.id, $0) } }
                 )
                 .equatable()
                 .offset(y: box.top - scroll)
@@ -106,6 +109,7 @@ struct Bubble: View {
     let text: String
     let lines: Int
     let rect: CGRect
+    var menu: ((RequestAction) -> Void)?
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 17, bottomLeadingRadius: 17, bottomTrailingRadius: 5, topTrailingRadius: 17)
@@ -113,9 +117,22 @@ struct Bubble: View {
             .frame(width: rect.width, height: rect.height)
             .background(shape.fill(Tok.bubble))
             .overlay(shape.strokeBorder(Tok.bubbleLine, lineWidth: 1))
+            .contentShape(shape)
+            .contextMenu {
+                if let menu {
+                    Button("이 요청 앞으로 되감기") { menu(.rewind) }
+                    Button("이 요청 앞으로 되감기(파일도)") { menu(.rewindFiles) }
+                    Divider()
+                    Button("이 대화를 이어받는 새 티켓…") { menu(.fork) }
+                    Button("요청 복사") { menu(.copy) }
+                }
+            }
             .offset(x: rect.minX, y: rect.minY)
     }
 }
+
+/// 요청 말풍선 메뉴의 일
+enum RequestAction { case rewind, rewindFiles, fork, copy }
 
 /// 턴 하나. 위에서부터 요청, 작업 줄, 과정, 답이 세로 선 하나 위에 놓인다.
 struct TurnView: View, Equatable {
@@ -133,6 +150,7 @@ struct TurnView: View, Equatable {
     let selected: Bool
     var toggle: () -> Void = {}
     var motion: ChatMotion?
+    var requestMenu: ((RequestAction) -> Void)?
     @Environment(\.colorScheme) private var scheme
 
     private typealias M = ChatMetrics
@@ -161,7 +179,7 @@ struct TurnView: View, Equatable {
 
             RingNode(edge: selected ? Tok.accentText : Tok.dim).position(x: railX, y: M.ringDrop)
             let up = motion?.rise(box.id) ?? (opacity: 1, y: 0)
-            Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble)
+            Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble, menu: requestMenu)
                 .opacity(up.opacity).offset(y: up.y)
             // 요청과 함께 전해진 줄: 말풍선 아래에 오른쪽으로 붙는다
             if !box.under.isEmpty {

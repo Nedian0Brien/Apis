@@ -5562,3 +5562,57 @@ public struct ScheduleRunOnceResponse: Codable, Sendable, Equatable {
     }
 }
 
+public struct DirectorySuggestionsRequest: Codable, Sendable, Equatable {
+    public var type: String = "directory_suggestions_request"
+    public var query: String
+    public var cwd: String?
+    public var includeFiles: Bool?
+    public var includeDirectories: Bool?
+    public var matchMode: String?
+    public var limit: Int?
+    public var requestId: String
+
+    public init(query: String, cwd: String? = nil, includeFiles: Bool? = nil, includeDirectories: Bool? = nil, matchMode: String? = nil, limit: Int? = nil, requestId: String) {
+        self.query = query
+        self.cwd = cwd
+        self.includeFiles = includeFiles
+        self.includeDirectories = includeDirectories
+        self.matchMode = matchMode
+        self.limit = limit
+        self.requestId = requestId
+    }
+}
+
+public struct DirectorySuggestionsResponsePayloadEntry: Codable, Sendable, Equatable {
+    public var path: String
+    public var kind: String
+
+    public init(path: String, kind: String) {
+        self.path = path
+        self.kind = kind
+    }
+}
+
+public struct DirectorySuggestionsResponsePayload: Codable, Sendable, Equatable {
+    public var directories: [String]
+    public var entries: [DirectorySuggestionsResponsePayloadEntry]?
+    public var error: String?
+    public var requestId: String
+
+    public init(directories: [String], entries: [DirectorySuggestionsResponsePayloadEntry]? = nil, error: String? = nil, requestId: String) {
+        self.directories = directories
+        self.entries = entries
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct DirectorySuggestionsResponse: Codable, Sendable, Equatable {
+    public var type: String = "directory_suggestions_response"
+    public var payload: DirectorySuggestionsResponsePayload
+
+    public init(payload: DirectorySuggestionsResponsePayload) {
+        self.payload = payload
+    }
+}
+

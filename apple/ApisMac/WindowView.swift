@@ -170,7 +170,8 @@ struct Talk: View {
                     // 시안의 대화 줄(.scroll)은 위아래 끝을 흐리게 하지 않는다
                     fades: false,
                     endMark: false,
-                    motion: model.motion(at: t)
+                    motion: model.motion(at: t),
+                    requestMenu: { model.requestAction($1, turn: $0) }
                 )
                 // 일하는 동안의 마크: 대화 줄의 지금 쓰는 자리에 있다. 받침과 오갈 때 미끄러진다
                 travellingMark(layout: layout, viewport: viewport, at: t, dockState: dockState)
@@ -203,9 +204,16 @@ struct Talk: View {
                 onDrop: { model.dropItem($0) },
                 onPick: { model.pick($0) },
                 onPerm: { model.answerAsk($0) },
-                onMic: { model.focusTick += 1 }
+                                onMic: { model.focusTick += 1 },
+                onUnattach: { model.unattach($0) }
             )
             .offset(x: x, y: 18 + viewport)
+
+            // `@파일` 목록: 받침 바로 위, 글 쓰는 자리의 왼쪽 끝에 맞춘다
+            if let mention = model.mention, dockState.trayShown {
+                MentionPicker(model: model, state: mention)
+                    .offset(x: x + DockMetrics.trayX + 8, y: 18 + viewport + DockMetrics.headHeight - MentionPicker.height(mention) - 6)
+            }
         }
         .frame(width: metrics.talkW, height: size.height - WindowMetrics.top, alignment: .topLeading)
         .clipped()
@@ -715,5 +723,7 @@ struct TicketMenu: View {
     var body: some View {
         Button("이름 바꾸기…") { model.renameTicket(named: name) }
         Button("보관") { model.archiveTicket(named: name) }
+        Divider()
+        Button("지우기…", role: .destructive) { model.deleteTicket(named: name) }
     }
 }

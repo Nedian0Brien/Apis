@@ -32,6 +32,9 @@ final class PaneData {
     var filePath: String?
     var fileText: String?
     var fileNote: String?
+    /// 커밋에서 뺀 파일(변경 탭의 체크를 끈 것)
+    var excluded: Set<String> = []
+    var branches: [String] = []
 
     @ObservationIgnored let store: AgentStore
     init(store: AgentStore) { self.store = store }
@@ -40,7 +43,7 @@ final class PaneData {
         guard cwd != self.cwd else { return }
         self.cwd = cwd
         files = []; selected = nil; dirs = [:]; open = [""]; filePath = nil; fileText = nil
-        note = nil; message = ""
+        note = nil; message = ""; excluded = []; branches = []
     }
 
     // MARK: 변경
@@ -194,7 +197,25 @@ struct LiveChangesPane: View {
             PaneBar {
                 PaneNote(text: data.files.isEmpty ? (data.loadingDiff ? "불러오는 중" : "바뀐 파일 없음") : "커밋하지 않은 변경 · 파일 \(data.files.count)개 · +\(total.0) −\(total.1)")
                 Spacer(minLength: 0)
-                if let branch { ChipButton(text: branch, icon: "branch") }
+                if let branch {
+                    Menu {
+                        ForEach(data.branches.filter { $0 != branch }, id: \.self) { b in
+                            Button(b) { Task { await data.switchBranch(b) } }
+                        }
+                        if !data.branches.isEmpty { Divider() }
+                        Button("새 브랜치…") {
+                            if let name = AppTools.ask("새 브랜치", "지금 변경을 가지고 새 브랜치로 옮긴다", placeholder: "feat/이름", button: "만들기") {
+                                Task { await data.newBranch(name) }
+                            }
+                        }
+                        .disabled(!data.localGit)
+                        Button("가져오기(pull)") { Task { await data.pull() } }
+                    } label: {
+                        ChipButton(text: data.busy == "브랜치 바꾸기" || data.busy == "가져오기" || data.busy == "새 브랜치" ? data.busy! + " 중" : branch, icon: "branch")
+                    }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                    .disabled(data.busy != nil)
+                }
                 Button { Task { await data.loadDiff() } } label: { SVGIcon(d: WinIcon.d("reload")).frame(width: 13, height: 13).foregroundStyle(Tok.muted) }
                     .buttonStyle(.plain).padding(.leading, 6)
             }
@@ -206,6 +227,16 @@ struct LiveChangesPane: View {
                             Button { data.selected = f.path } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 10) {
+                                        let picked = !data.excluded.contains(f.path)
+                                        Button {
+                                            if picked { data.excluded.insert(f.path) } else { data.excluded.remove(f.path) }
+                                        } label: {
+                                            Image(systemName: picked ? "checkmark.square.fill" : "square").font(.system(size: 12.5))
+                                                .foregroundStyle(picked ? Tok.sub : Tok.dim).frame(width: 14, height: 20).contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(!data.localGit)
+                                        .help(data.localGit ? "커밋에 넣기·빼기" : "원격 데몬에서는 모두 커밋한다")
                                         let dir = (f.path as NSString).deletingLastPathComponent
                                         HStack(spacing: 0) {
                                             if !dir.isEmpty { Text(dir + "/").foregroundStyle(Tok.muted) }
@@ -282,19 +313,21 @@ struct LiveChangesPane: View {
                     .padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
                     .background(Tok.card, in: RoundedRectangle(cornerRadius: 9))
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: 1))
-                    .onSubmit { Task { await data.commit() } }
+                    .onSubmit { Task { await data.commitPicked() } }
                 Button { Task { await data.createPR() } } label: { ChipButton(text: data.busy == "PR 만들기" ? "PR 만드는 중" : "PR 만들기") }
                     .buttonStyle(.plain).disabled(data.busy != nil)
                 Button { Task { await data.push() } } label: { ChipButton(text: data.busy == "푸시" ? "푸시하는 중" : "푸시") }
                     .buttonStyle(.plain).disabled(data.busy != nil)
-                Button { Task { await data.commit() } } label: { ChipButton(text: data.busy == "커밋" ? "커밋하는 중" : "커밋", pri: true) }
+                Button { Task { await data.commitPicked() } } label: {
+                    ChipButton(text: data.busy == "커밋" ? "커밋하는 중" : data.excluded.isEmpty ? "커밋" : "\(data.files.count - data.excluded.intersection(data.files.map(\.path)).count)개 커밋", pri: true)
+                }
                     .buttonStyle(.plain).disabled(data.busy != nil || data.files.isEmpty)
             }
             .padding(.vertical, 10).padding(.horizontal, 12)
             .background(Tok.panelTop)
             .overlay(alignment: .top) { if data.note == nil { Rectangle().fill(Tok.line).frame(height: 1) } }
         }
-        .task(id: data.cwd) { await data.loadDiff() }
+        .task(id: data.cwd) { await data.loadDiff(); await data.loadBranches() }
     }
 }
 

@@ -103,6 +103,11 @@ final class ZoomModel {
     var finderSearching = false
     /// 닫은 티켓 오류(같은 오류는 다시 띄우지 않는다)
     var dismissedProblem: String?
+    /// 입력칸의 `@` 뒤 글로 찾은 레포 파일(받침 위 작은 목록). nil이면 목록이 없다
+    var mention: MentionState?
+    /// 「이 대화를 이어받는 새 티켓」: 판 아래에서 다음에 시키는 새 티켓이 이 티켓의 대화를 함께 받는다
+    var pendingFork: String?
+    @ObservationIgnored var mentionTask: Task<Void, Never>?
     /// 연 티켓에서 고른 값(데몬이 새 값을 알려 오기 전까지 보인다)
     var ticketPicks: [String: [String: String]] = [:]
     @ObservationIgnored var finderSearchTask: Task<Void, Never>?
@@ -112,6 +117,7 @@ final class ZoomModel {
     /// 티켓마다 쓰던 글과 쌓인 말
     @ObservationIgnored var liveDrafts: [String: (text: String, queue: [DockState.Item])] = [:]
     @ObservationIgnored var previousTicket: String?
+    @ObservationIgnored var draftsLoaded = false
 
     /// 티켓 목록(데몬의 에이전트)
     var tickets: [Ticket] = []
@@ -341,11 +347,13 @@ final class ZoomModel {
         ticketID = id
         resetFolding()
         // 쓰던 글과 쌓인 말은 티켓마다 남긴다
-        if let prev = previousTicket, prev != id { liveDrafts[prev] = (dock.text, dock.queue) }
+        loadDrafts()
+        if let prev = previousTicket, prev != id { liveDrafts[prev] = (dock.text, dock.queue.filter { $0.goneAt == nil }) }
         previousTicket = id
         dockRun += 1
         dock = DockState()
         if let d = liveDrafts.removeValue(forKey: id) { dock.text = d.text; dock.queue = d.queue }
+        saveDrafts()
         // 다른 티켓의 자리에서 미끄러져 오지 않게 한다
         markSwitchAt = -100; markLastY = nil
         live.open(id)

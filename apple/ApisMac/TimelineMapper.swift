@@ -97,6 +97,17 @@ enum TimelineMapper {
             case .error(let err):
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }
                 drafts.append(.say("오류: " + err.message))
+            case .compaction(let c):
+                // 대화 줄임: 에이전트가 앞 대화를 요약해 컨텍스트를 비웠다. 같은 자리의 시작·끝은 한 줄로 둔다
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                let done = c.status != "loading"
+                let size = c.preTokens.map { " · " + Self.tokenWords(Int($0)) + "에서" } ?? ""
+                let why = c.trigger == "manual" ? "요청으로 " : ""
+                var step = ToolStep(kind: .read, glyph: .canvas, name: "대화 줄임", target: done ? why + "앞 대화를 요약했다" + size : "앞 대화를 요약하는 중")
+                step.key = "compaction"
+                step.running = !done
+                if case .tool(let prev)? = drafts.last, prev.key == "compaction", prev.running { drafts[drafts.count - 1] = .tool(step) }
+                else { drafts.append(.tool(step)) }
             default:
                 break
             }
@@ -118,6 +129,11 @@ enum TimelineMapper {
             if let t = x.turnId { last = t }
         }
         return last
+    }
+
+    /// 토큰 수를 읽기 쉬운 말로(12.3만, 8,400)
+    static func tokenWords(_ n: Int) -> String {
+        n >= 10_000 ? String(format: "%.1f만 토큰", Double(n) / 10_000).replacingOccurrences(of: ".0만", with: "만") : "\(n.formatted()) 토큰"
     }
 
     static func metricText(_ metrics: [AgentSnapshotSessionMetric]) -> (String, String) {

@@ -232,6 +232,7 @@ struct KanbanCard: View {
             ZStack(alignment: .topTrailing) {
                 // 어느 카드든 눌러 그 티켓의 대화로 들어간다(사용자 결정 2026-12-01)
                 Button { model.open(ticketNamed: t.name) } label: { Color.clear.contentShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).accessibilityLabel(t.name + "로 들어가기")
+                    .contextMenu { TicketMenu(model: model, name: t.name) }
                 // 끝내기: 결과를 봤거나 쉬는 티켓. 포인터를 올렸을 때만 보인다
                 if over && (t.state == .new || t.state == .idle) {
                     Button { model.boardFinish(t.name) } label: {
@@ -272,7 +273,8 @@ struct KanbanDock: View {
             },
             onSend: { model.boardGive() },
             onPick: { model.guide?.dockPick($0) },
-            onMic: { model.focusTick += 1 },
+                        onMic: { model.focusTick += 1 },
+            onUnattach: { model.unattach($0) },
             topLine: false
         )
     }

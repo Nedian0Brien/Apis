@@ -40,9 +40,14 @@ enum LiveImages {
             if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 took = true
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url, let img = NSImage(contentsOf: url) else { return }
-                    let name = url.lastPathComponent
-                    Task { @MainActor in model.attachImage(img, name: name) }
+                    guard let url else { return }
+                    // 그림이면 그림으로(보이는 것), 아니면 파일로 올린다
+                    if LiveFiles.isImage(url), let img = NSImage(contentsOf: url) {
+                        let name = url.lastPathComponent
+                        Task { @MainActor in model.attachImage(img, name: name) }
+                    } else {
+                        Task { @MainActor in model.attachFile(url) }
+                    }
                 }
             } else if p.canLoadObject(ofClass: NSImage.self) {
                 took = true
