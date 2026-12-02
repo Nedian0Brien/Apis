@@ -61,6 +61,13 @@ struct ApisApp: App {
                 }
                 Button("이 Mac의 데몬으로") { AppTools.relaunch(remote: nil) }
                     .disabled(AppTools.remoteHost == nil)
+                Button("데몬 다시 시작") {
+                    if AppTools.choose("데몬을 다시 시작할까요?", "일하던 티켓은 멈추고, 데몬이 다시 뜬 뒤 이어서 시킬 수 있다.", buttons: ["다시 시작", "취소"]) == "다시 시작" {
+                        Task { await DaemonHost.shared.restart() }
+                    }
+                }
+                .disabled(AppTools.remoteHost != nil || UserDefaults.standard.string(forKey: "daemon") != nil)
+                Button("데몬 로그 보기") { DaemonHost.shared.openLog() }
                 Button("명령줄 도구 설치") { AppTools.tell(AppTools.installCLI()) }
                 PairMenuButton()
                     .disabled(AppTools.remoteHost != nil)

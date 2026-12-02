@@ -1,10 +1,13 @@
+import AppKit
 import Foundation
+import Observation
 
 /// 앱이 싣고 다니는 데몬을 띄우고 감시한다.
 /// - 이미 그 포트에 데몬이 떠 있으면 붙기만 한다. 앱을 닫아도 데몬은 남아 에이전트가 하던 일을 이어 간다.
 /// - Node는 번들의 `Resources/runtime/node`, 데몬은 `Resources/daemon`을 쓴다. 개발 빌드는 `APIS_DAEMON_DIR`(레포 루트)를 쓴다.
 /// - 로그인 셸의 환경(PATH 등)을 읽어 데몬에 넘긴다. Finder에서 연 앱에는 셸의 PATH가 없어 claude, codex, git을 못 찾는다.
 @MainActor
+@Observable
 final class DaemonHost {
     struct Config {
         var port: Int
@@ -17,10 +20,12 @@ final class DaemonHost {
     }
 
     private(set) var status: Status = .idle
-    let config: Config
-    private var process: Process?
-    private var restarts = 0
-    private var stopping = false
+    /// 다시 시작하는 중(오류 띠의 단추가 돌고 있는 동안)
+    private(set) var restarting = false
+    @ObservationIgnored let config: Config
+    @ObservationIgnored private var process: Process?
+    @ObservationIgnored private var restarts = 0
+    @ObservationIgnored private var stopping = false
 
     var url: URL { URL(string: "ws://127.0.0.1:\(config.port)/ws")! }
 
@@ -114,15 +119,44 @@ final class DaemonHost {
         }
     }
 
-    /// 앱이 띄운 데몬을 멈춘다(메뉴의 「데몬 다시 시작」).
+    /// 데몬을 멈추고 다시 띄운다(메뉴와 오류 띠의 「데몬 다시 시작」).
+    /// 앱을 닫아도 데몬은 남으므로, 지난번에 띄운 데몬(이 앱의 데몬 폴더의 paseo.pid)도 멈춘다. 다른 폴더의 데몬은 건드리지 않는다.
     func restart() async {
+        guard !restarting else { return }
+        restarting = true
+        defer { restarting = false }
         stopping = true
-        process?.terminate()
+        if let p = process {
+            p.terminate()
+        } else if let pid = ownDaemonPID() {
+            kill(pid, SIGTERM)
+        }
         process = nil
-        try? await Task.sleep(for: .seconds(1))
+        // 포트가 풀릴 때까지(길어야 8초) 기다린다
+        for _ in 0..<32 {
+            try? await Task.sleep(for: .milliseconds(250))
+            if !(await Self.listening(port: config.port)) { break }
+        }
         stopping = false
         restarts = 0
+        status = .starting
         await ensureRunning()
+        if case .starting = status, await Self.listening(port: config.port) { status = .external }
+    }
+
+    /// 이 앱의 데몬 폴더에 적힌 데몬 pid(살아 있을 때만)
+    private func ownDaemonPID() -> pid_t? {
+        let file = config.home.appendingPathComponent("paseo.pid")
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        // pid 파일은 숫자 하나 또는 {"pid": n, ...} 꼴이다
+        let digits = text.range(of: #"\d+"#, options: .regularExpression).map { String(text[$0]) }
+        guard let n = digits.flatMap({ Int32($0) }), n > 1, kill(n, 0) == 0 else { return nil }
+        return n
+    }
+
+    /// 데몬 로그를 콘솔 앱으로 연다
+    func openLog() {
+        NSWorkspace.shared.open(config.logFile)
     }
 
     // MARK: 릴레이

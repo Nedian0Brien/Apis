@@ -101,6 +101,8 @@ final class ZoomModel {
     /// 대화 내용에 찾는 말이 든 티켓(티켓 id → 자리 수)
     var finderMatches: [String: Int] = [:]
     var finderSearching = false
+    /// 닫은 티켓 오류(같은 오류는 다시 띄우지 않는다)
+    var dismissedProblem: String?
     @ObservationIgnored var finderSearchTask: Task<Void, Never>?
     var sentPicks: [String: [Int: [CtxLine]]] = [:]
     /// 티켓마다 에이전트가 쓸 수 있는 명령(이름, 설명)

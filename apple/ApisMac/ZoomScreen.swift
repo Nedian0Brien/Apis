@@ -42,6 +42,20 @@ struct ZoomScreen: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                 }
 
+                // 일을 막는 문제: 제목 줄 아래 가운데에 남아 있는다(풀리면 사라진다)
+                if let problem = model.problem {
+                    // 제목 줄의 가운데(사이드바를 뺀 본문 위)에 얹는다
+                    let side = WindowView.sideWidth(model, size, board: model.zoom < 0.5)
+                    // 오른쪽에 붙여 왼쪽의 제목(티켓 이름)을 가리지 않는다
+                    let room = size.width - side
+                    ProblemBanner(problem: problem, model: model)
+                        .frame(width: min(560, max(320, room * (model.zoom < 0.5 ? 0.62 : 0.4))))
+                        .frame(width: room - 112, alignment: .trailing)
+                        .offset(x: side, y: 4)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .animation(.easeOut(duration: 0.2), value: problem)
+                }
+
                 // 데몬이 돌려준 오류: 제목 줄 아래 가운데에 잠시 선다
                 if let message = model.liveMessage {
                     Text(message)

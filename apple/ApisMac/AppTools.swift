@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 
 /// 메뉴의 도구: 명령줄 도구 설치, 원격 데몬(SSH 터널)에 연결.
 @MainActor
@@ -53,8 +54,23 @@ enum AppTools {
                        "-L", "\(local):127.0.0.1:\(remotePort)", host]
         p.environment = DaemonHost.loginEnvironment
         p.standardOutput = FileHandle.nullDevice
-        p.standardError = FileHandle.nullDevice
-        try? p.run()
+        // ssh가 남기는 말(호스트를 못 찾음, 키 거부, 포트 사용 중)을 모아 터널이 끊기면 오류 띠에 보인다
+        let err = Pipe()
+        p.standardError = err
+        let box = TunnelLog()
+        err.fileHandleForReading.readabilityHandler = { h in
+            let d = h.availableData
+            if d.isEmpty { h.readabilityHandler = nil; return }
+            box.append(String(decoding: d, as: UTF8.self))
+        }
+        p.terminationHandler = { proc in
+            let text = box.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let line = text.split(separator: "\n").last.map(String.init)
+            Task { @MainActor in
+                AppHealth.shared.tunnelError = "SSH 터널이 닫혔다(\(host), 종료 코드 \(proc.terminationStatus))" + (line.map { ": " + $0 } ?? "")
+            }
+        }
+        do { try p.run() } catch { AppHealth.shared.tunnelError = "ssh를 띄우지 못했다: " + error.localizedDescription }
         tunnel = p
         remoteHost = host
         // 앱이 끝나면 터널도 닫는다
@@ -130,4 +146,19 @@ enum AppTools {
         alert.messageText = text
         alert.runModal()
     }
+}
+
+/// 앱 쪽 상태(데몬 밖): SSH 터널의 오류
+@MainActor
+@Observable
+final class AppHealth {
+    static let shared = AppHealth()
+    var tunnelError: String?
+}
+
+private final class TunnelLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var buffer = ""
+    func append(_ s: String) { lock.lock(); buffer = String((buffer + s).suffix(2000)); lock.unlock() }
+    var text: String { lock.lock(); defer { lock.unlock() }; return buffer }
 }

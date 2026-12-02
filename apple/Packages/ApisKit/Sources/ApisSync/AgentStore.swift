@@ -39,7 +39,35 @@ public final class AgentStore {
         public let id: String
         public let label: String
         public let isDefault: Bool
+        /// 고를 수 있는 생각 깊이(id, 이름)와 기본값
+        public var thinking: [Choice] = []
+        public var defaultThinking: String?
+        public var contextWindow: Double?
     }
+
+    public struct Choice: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let label: String
+        public init(id: String, label: String) { self.id = id; self.label = label }
+    }
+
+    /// 공급자 하나의 상태(데몬의 공급자 목록에서): ready, loading, error, unavailable
+    public struct ProviderState: Sendable, Equatable {
+        public let id: String
+        public let label: String
+        public let status: String
+        public let error: String?
+        public let docsUrl: String?
+        public let modes: [Choice]
+        public let defaultMode: String?
+    }
+
+    /// 공급자마다의 상태(켜 둔 것만)
+    public private(set) var providers: [String: ProviderState] = [:]
+    /// 연결이 끊긴 때(다시 붙으면 nil)
+    public private(set) var disconnectedSince: Date?
+    /// 4초 넘게 붙지 못했다(화면의 오류 띠가 이 값을 본다)
+    public private(set) var connectionLost = false
 
     /// 다른 도구에서 하던 세션(가져올 수 있는 것)
     public struct ImportableSession: Sendable, Identifiable, Equatable {
@@ -85,6 +113,20 @@ public final class AgentStore {
             guard let self else { return }
             for await s in self.conn.states {
                 self.connection = s
+                switch s {
+                case .connected: self.disconnectedSince = nil; self.connectionLost = false
+                // 붙지 못한 채 다시 붙기를 되풀이하는 동안은 「연결 중」과 「끊김」을 오간다: 처음 못 붙은 때부터 잰다
+                case .connecting, .disconnected:
+                    if self.disconnectedSince == nil {
+                        let since = Date()
+                        self.disconnectedSince = since
+                        Task { [weak self] in
+                            try? await Task.sleep(for: .seconds(4))
+                            if let self, self.disconnectedSince == since { self.connectionLost = true }
+                        }
+                    }
+                case .idle: break
+                }
                 self.bump()
                 if case .connected = s { await self.onConnected() }
             }
@@ -119,14 +161,24 @@ public final class AgentStore {
             guard let r = try? await conn.request({ id in GetProvidersSnapshotRequestMessage(requestId: id) },
                                                   as: GetProvidersSnapshotResponseMessage.self) else { return }
             var out: [String: [ProviderModel]] = [:]
+            var states: [String: ProviderState] = [:]
             var loading = false
             for e in r.payload.entries where e.enabled != false {
                 if e.status == "loading" { loading = true }
                 let list = (e.models ?? []).filter { $0.isSelectable != false }
-                    .map { ProviderModel(id: $0.id, label: $0.label, isDefault: $0.isDefault ?? false) }
+                    .map { m in
+                        ProviderModel(id: m.id, label: m.label, isDefault: m.isDefault ?? false,
+                                      thinking: (m.thinkingOptions ?? []).map { Choice(id: $0.id, label: $0.label) },
+                                      defaultThinking: m.defaultThinkingOptionId, contextWindow: m.contextWindowMaxTokens)
+                    }
                 if !list.isEmpty { out[e.provider] = list }
+                states[e.provider] = ProviderState(id: e.provider, label: e.label ?? e.provider, status: e.status, error: e.error,
+                                                   docsUrl: e.docsUrl, modes: (e.modes ?? []).map { Choice(id: $0.id, label: $0.label) },
+                                                   defaultMode: e.defaultModeId)
             }
-            if !out.isEmpty { models = out; bump() }
+            if !out.isEmpty { models = out }
+            if states != providers { providers = states }
+            bump()
             if !loading { return }
             try? await Task.sleep(for: .seconds(3))
         }
