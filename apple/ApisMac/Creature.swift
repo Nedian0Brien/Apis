@@ -435,18 +435,32 @@ struct CreatureView: View {
     }
 
     /// 시각마다 몸짓을 그린다. 보이지 않으면 멈추고, 앱이 뒤에 있거나 몸짓이 조용하면 덜 자주 그린다.
-    private func ticker(_ mk: Double) -> some View {
+    private func ticker(_ mk: Double) -> AnyView {
         let calm = [.sleep, .awake, .done, .think].contains(mood) && drive == nil
         let interval = Self.frozen != nil ? 1.0 / 60 : AppActivity.shared.interval(calm: calm, quiet: quiet)
-        return TimelineView(.animation(minimumInterval: interval ?? 1, paused: Self.frozen != nil || interval == nil)) { tl in
+        // 스스로 사는 마크는 따로 떼어 낸 그림 판에서 그린다: 몸짓이 바뀌어도 창의 SwiftUI 그래프가 다시 돌지 않는다
+        if Self.frozen == nil, clock == nil, drive == nil, !Self.inline {
+            // 몸통에서 읽어 둔다: 테마·바탕색이 바뀌면 SwiftUI가 이 뷰를 다시 만들어 판에 새 값이 간다
+            let hot = hotFace, scheme = scheme, back = back, backCorner = backCorner, mood = mood
+            return AnyView(CreatureCanvas(mk: mk, interval: interval, scheme: scheme) { now in
+                let m = current(now)
+                var p = m.pose(at: now, mk: mk)
+                if let h = hot, h >= 0, h < 6 { p.frame.glow[h] = 0.92 }
+                return CreaturePicture(p: p, mk: mk, mood: mood, back: back, backCorner: backCorner, scheme: scheme)
+            })
+        }
+        return AnyView(TimelineView(.animation(minimumInterval: interval ?? 1, paused: Self.frozen != nil || interval == nil)) { tl in
             let now = clock ?? tl.date.timeIntervalSinceReferenceDate
             let m = drive.map { d in let c = CreatureModel(mood: .awake, seed: seed, at: driveStart); d(c, now); return c } ?? current(now)
             let t = Self.frozen.map { m.moodAt + $0 } ?? now
             var p = m.pose(at: t, mk: mk)
             let _ = { if let h = hotFace, h >= 0, h < 6 { p.frame.glow[h] = 0.92 } }()
             body(p, mk: mk)
-        }
+        })
     }
+
+    /// 확인용: `-markinline YES`면 마크를 예전처럼 창의 SwiftUI 안에서 그린다(견주기)
+    static let inline = UserDefaults.standard.bool(forKey: "markinline")
 
     private func current(_ now: Double) -> CreatureModel {
         let start = Self.frozen != nil ? 0 : now
@@ -471,7 +485,21 @@ struct CreatureView: View {
         return m
     }
 
-    @ViewBuilder private func body(_ p: CreaturePose, mk: Double) -> some View {
+    private func body(_ p: CreaturePose, mk: Double) -> some View {
+        CreaturePicture(p: p, mk: mk, mood: mood, back: back, backCorner: backCorner, scheme: scheme)
+    }
+}
+
+/// 마크 한 장: 그 시각의 자세로 그린 마크(바탕 육각형, 면과 가운데 셀, 눈 자리 글자, 수면 모자, 떠오르는 z).
+struct CreaturePicture: View {
+    let p: CreaturePose
+    let mk: Double
+    let mood: Mood
+    let back: ThemeColor
+    let backCorner: ThemeColor?
+    let scheme: ColorScheme
+
+    var body: some View {
         ZStack {
             ZStack {
                 // 육각형 바탕(시안의 .cr .mark::before)
