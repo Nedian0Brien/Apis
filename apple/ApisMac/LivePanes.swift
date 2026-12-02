@@ -54,6 +54,7 @@ final class PaneData {
         guard !cwd.isEmpty else { return }
         loadingDiff = true
         defer { loadingDiff = false }
+        await readCurrent()
         let cwd = self.cwd
         do {
             let r = try await store.conn.request({ id in

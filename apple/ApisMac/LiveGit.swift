@@ -18,10 +18,7 @@ extension PaneData {
     func loadBranches() async {
         guard !cwd.isEmpty else { return }
         let cwd = self.cwd
-        if localGit {
-            let cur = await Task.detached { Self.git(["branch", "--show-current"], in: cwd) }.value
-            current = cur.ok && !cur.out.isEmpty ? cur.out : nil
-        }
+        await readCurrent()
         let r = try? await store.conn.request({ id in BranchSuggestionsRequest(cwd: cwd, limit: 30, requestId: id) }, as: BranchSuggestionsResponse.self)
         // 데몬은 ref 전체(refs/heads/main, refs/remotes/origin/x)를 준다. 고르고 바꿀 때는 짧은 이름을 쓴다
         var seen: Set<String> = []
@@ -29,6 +26,14 @@ extension PaneData {
             for p in ["refs/heads/", "refs/remotes/"] where b.hasPrefix(p) { return String(b.dropFirst(p.count)) }
             return b
         }.filter { seen.insert($0).inserted }
+    }
+
+    /// 이 Mac의 git으로 지금 브랜치를 읽는다(원격 데몬이면 데몬의 값을 쓴다)
+    func readCurrent() async {
+        guard localGit, !cwd.isEmpty else { current = nil; return }
+        let cwd = self.cwd
+        let cur = await Task.detached { Self.git(["branch", "--show-current"], in: cwd) }.value
+        current = cur.ok && !cur.out.isEmpty ? cur.out : nil
     }
 
     func switchBranch(_ branch: String) async {

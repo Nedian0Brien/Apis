@@ -22,6 +22,8 @@ extension ParityCheck {
             _ = await work(id, limit)
         }
         var main: String?
+        /// 이름을 콕 집어 부른 단계만(모두 돌릴 때는 빠진다)
+        func only(_ step: String) -> Bool { (UserDefaults.standard.string(forKey: "parityonly") ?? "").split(separator: ",").contains { $0 == step } }
 
         // 3a: 글자 단위 스트리밍. 긴 답(코드 블록·표)을 받는 동안 다시 받지 않고 붙인 조각 수와, 끝난 뒤 새로 받은 것과의 일치
         if wants("stream") {
@@ -151,6 +153,16 @@ extension ParityCheck {
             await pause(1)
             shot("schedules")
             if let s = made {
+                // 지금 한 번: 예약이 새 티켓을 만든다
+                let before = Set(store.tickets.map(\.id))
+                await data.act(s.id, "run")
+                let end = Date().addingTimeInterval(40)
+                var ran: String?
+                while Date() < end, ran == nil {
+                    ran = store.tickets.first { !before.contains($0.id) && ($0.snapshot.title ?? "").hasPrefix("parity 인사") }?.id
+                    await pause(0.5)
+                }
+                note("지금 한 번: \(ran == nil ? "FAIL 티켓 없음 \(data.error ?? "")" : "새 티켓 생김(\(store.agents[ran!]?.snapshot.cwd ?? "-"))")")
                 await data.act(s.id, "pause"); await data.load()
                 note("멈춤 뒤 상태: \(data.items.first { $0.id == s.id }?.status ?? "-") \(data.error ?? "")")
                 await data.act(s.id, "resume"); await data.load()
@@ -173,6 +185,24 @@ extension ParityCheck {
             await pause(1)
             shot("launcher")
             m.rightTab = "bench"
+        }
+
+        // 정리: 시험 레포(/tmp/apis-parity, /tmp/apis-dogfood)에서 만든 티켓만. cleanup-list는 보기만 한다
+        if only("cleanup-list") || only("cleanup") {
+            let tests = ["/tmp/apis-parity", "/private/tmp/apis-parity", "/tmp/apis-dogfood", "/private/tmp/apis-dogfood"]
+            let picked = store.tickets.filter { t in
+                let cwd = t.snapshot.cwd
+                return tests.contains { cwd == $0 || cwd.hasPrefix($0 + "/") } || ["apis-parity", "apis-dogfood"].contains(t.project?.projectName ?? "")
+            }
+            for t in picked { note("  시험 티켓: \(t.project?.projectName ?? "-") · \(t.snapshot.title ?? "-") · \(t.snapshot.cwd)") }
+            note("시험 티켓 \(picked.count)개 / 전체 \(store.tickets.count)개")
+            if only("cleanup") {
+                for t in picked { try? await store.deleteTicket(t.id) }
+                await pause(2)
+                note("지운 뒤 남은 시험 티켓: \(picked.filter { store.agents[$0.id] != nil }.count)개")
+            }
+            await live.schedules.load()
+            note("예약 \(live.schedules.items.count)개")
         }
 
         // 4: 티켓 지우기(데몬에서 지움)

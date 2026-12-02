@@ -2,7 +2,7 @@
 title: 첫 실행 안내
 slug: onboarding
 stage: intent
-status: accepted
+status: done
 author: Dennis
 date: 2026-12-03
 ---
@@ -40,3 +40,8 @@ date: 2026-12-03
 ## 열린 질문
 
 없음.
+
+## 결과
+
+- 첫 실행 안내(인사, 에이전트 고르기, 사이드바 선 긋기, 판, 권한, 받침, 마침)를 넣었다. 2026-12-03 작업 계정에서 처음 사용자로 열어(`onboard.sh`, `-onboardingAuto`) 라이트·다크 모두 끝까지 돌고 받침에 닿는 것을 캡처로 확인했다.
+- 화면 미확인: 휴대폰 연결 단계에서 실제 휴대폰으로 연결 창을 끝까지 따라가는 흐름.
