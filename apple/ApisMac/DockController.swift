@@ -237,6 +237,8 @@ extension ZoomModel {
 
     /// 글을 쓴다.
     func typed(_ text: String) {
+        // 글자가 바뀔 때마다 마크가 한 번 반응한다(타이핑하지 않을 때는 움직이지 않는다)
+        if text != dock.text { keystrokes += 1 }
         dock.text = text
         stir()
     }

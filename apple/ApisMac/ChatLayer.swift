@@ -16,7 +16,7 @@ struct RailMark: View {
         Button(action: action) {
         CreatureView(
             mood: mood ?? model.railMood, tool: tool,
-            settles: model.landings, gulps: model.gulps, hops: model.hops, pointer: model.railPointer,
+            settles: model.landings, gulps: model.gulps, hops: model.hops, keys: model.keystrokes, pointer: model.railPointer,
             backCorner: trayShown ? Tok.card : nil
         )
         .scaleEffect(hover ? 1.07 : 1)

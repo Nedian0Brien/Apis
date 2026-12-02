@@ -155,6 +155,10 @@ enum PerfReplay {
                 sample("놓기")
                 _ = r
             }
+            // 일하는 중이지만 새로 올 것이 없는 구간: 마크만 움직인다
+            try? await Task.sleep(for: .seconds(1))
+            sample("-")
+            for _ in 0..<3 { try? await Task.sleep(for: .seconds(5)); sample("일함·쉼") }
             // 일을 마친다: 마크가 받침으로 돌아온다
             m.dock.working = false
             var slept = 0.0
@@ -239,6 +243,33 @@ enum PerfCheck {
             }
             note("턴 \(m.ticket.turns.count), 타임라인 \(live.store.timelines[id]?.count ?? 0)줄")
             _ = try? await live.store.delete(id)
+            exit(0)
+        }
+    }
+}
+
+/// 받침에 글을 칠 때 마크가 글자마다 반응하는지 찍는다(데몬 없이).
+/// `-typecheck <폴더>`: 쉬는 동안 0.5초 간격 4장, 한 글자씩 칠 때 글자마다 2장(0.05초, 0.2초 뒤), 멈춘 뒤 0.5초 간격 4장.
+@MainActor
+enum TypeCheck {
+    static func run(_ m: ZoomModel) {
+        guard let dir = UserDefaults.standard.string(forKey: "typecheck") else { return }
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? await Task.sleep(for: .seconds(2))
+            for w in NSApp.windows { w.ignoresMouseEvents = true }
+            m.snap(to: 1)
+            try? await Task.sleep(for: .seconds(1.5))
+            for i in 0..<4 { WindowShot.write(dir + "/a-idle-\(i).png"); try? await Task.sleep(for: .seconds(0.5)) }
+            var text = ""
+            for (i, ch) in "현재 맥 시스템".enumerated() {
+                text.append(ch); m.typed(text)
+                try? await Task.sleep(for: .seconds(0.05)); WindowShot.write(dir + "/b-key-\(i)-a.png")
+                try? await Task.sleep(for: .seconds(0.15)); WindowShot.write(dir + "/b-key-\(i)-b.png")
+                try? await Task.sleep(for: .seconds(0.2))
+            }
+            try? await Task.sleep(for: .seconds(0.6))
+            for i in 0..<4 { WindowShot.write(dir + "/c-still-\(i).png"); try? await Task.sleep(for: .seconds(0.5)) }
             exit(0)
         }
     }

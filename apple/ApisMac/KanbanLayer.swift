@@ -247,7 +247,7 @@ struct KanbanDock: View {
         DockView(
             state: model.boardDock, width: width, now: now,
             mark: {
-                CreatureView(mood: model.boardDock.text.isEmpty ? .awake : .listen, seed: 11, hops: model.boardAppHops)
+                CreatureView(mood: model.boardDock.text.isEmpty ? .awake : .listen, seed: 11, hops: model.boardAppHops, keys: model.keystrokes)
                     .frame(width: 54, height: 54)
             },
             field: {
@@ -270,7 +270,7 @@ struct BoardField: View {
                 Text(model.boardDock.placeholder).font(.system(size: 15.5)).foregroundStyle(Tok.dim)
                     .padding(.top, DockMetrics.textTop + 2.2).padding(.leading, 14).allowsHitTesting(false)
             }
-            TextEditor(text: Binding(get: { model.boardDock.text }, set: { model.boardDock.text = $0 }))
+            TextEditor(text: Binding(get: { model.boardDock.text }, set: { if $0 != model.boardDock.text { model.keystrokes += 1 }; model.boardDock.text = $0 }))
                 .font(.system(size: 15.5)).lineSpacing(15.5 * 0.55 - 3)
                 .scrollContentBackground(.hidden).background(.clear).foregroundStyle(Tok.fg)
                 .padding(.top, DockMetrics.textTop - 1).padding(.horizontal, 9).padding(.bottom, DockMetrics.textBottom)

@@ -41,7 +41,7 @@ struct ApisApp: App {
             ZoomScreen(model: model)
                 .preferredColorScheme(Self.scheme)
                 .background(WindowTuner())
-                .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model); DogfoodCheck.run(model); PerfCheck.run(model); PerfReplay.run(model) }
+                .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model); DogfoodCheck.run(model); PerfCheck.run(model); PerfReplay.run(model); TypeCheck.run(model) }
         }
         .defaultSize(width: 1240, height: 800)
         Window("iPhone·iPad 연결", id: "pair") {

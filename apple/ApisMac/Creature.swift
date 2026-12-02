@@ -129,7 +129,7 @@ final class CreatureModel {
     private var gx: Tween, gy: Tween, tilt: Tween
     private var blinks: [Double] = [], nods: [Double] = [], ticks: [Double] = []
     private var timers: [(Double, (CreatureModel, Double) -> Void)] = []
-    private var nextIdle: Double, nextListen: Double
+    private var nextIdle: Double
     private var hopAt = -100.0, glintAt = -100.0, winceAt = -100.0
     private var started = false
     /// 벌어짐(채팅 모션 시안의 Mark): 안쪽 꼭짓점마다의 스프링, 그려지는 도구 그림, 움츠림
@@ -156,6 +156,11 @@ final class CreatureModel {
     func gazeAt(_ p: CGSize, at t: Double) { look(p.width, p.height, t) }
     /// 받은 것을 삼킨다: 한 번 부푼다.
     func gulp(at t: Double) { gulpAt = t }
+    /// 글자가 하나 들어왔다(입력 영역 시안의 input): 받침 쪽을 보고, 한 번 끄덕이고(.15초), 받침 쪽 면이 반짝인다(.26초).
+    func keystroke(at t: Double) {
+        look(Mood.listen.gaze.width, Mood.listen.gaze.height, t)
+        nods.append(t); ticks.append(t)
+    }
     /// 폴짝 뛴다(잠에서 깰 때).
     func hop(at t: Double) { hopAt = t }
     /// 포인터가 올라온 쪽을 한 번 본다(16 떨어진 곳)과 고개를 그쪽으로 갸웃(.52초). nil이면 앞을 본다.
@@ -178,7 +183,7 @@ final class CreatureModel {
         gx = Tween(from: mood.gaze.width, to: mood.gaze.width, start: t, duration: 0, ease: MarkMotion.tiltEase)
         gy = Tween(from: mood.gaze.height, to: mood.gaze.height, start: t, duration: 0, ease: MarkMotion.tiltEase)
         tilt = Tween(from: 0, to: 0, start: t, duration: 0, ease: MarkMotion.tiltEase)
-        nextIdle = t + 1.4; nextListen = t + 0.24
+        nextIdle = t + 1.4
     }
 
     // MARK: 시안의 look, glance, blink, tilt, feel
@@ -219,11 +224,6 @@ final class CreatureModel {
             nextIdle = at + rng.between(1.4, 3.2)
             timers.sort { $0.0 < $1.0 }
             while let first = timers.first, first.0 <= min(t, nextIdle) { timers.removeFirst(); first.1(self, first.0) }
-        }
-        while nextListen <= t {
-            let at = nextListen
-            nextListen += 0.24
-            if mood == .listen && rng.next() >= 0.3 { nods.append(at); ticks.append(at) }
         }
         let horizon = t - 2
         blinks.removeAll { $0 < horizon }; nods.removeAll { $0 < horizon }; ticks.removeAll { $0 < horizon }
@@ -397,6 +397,8 @@ struct CreatureView: View {
     /// 삼킨 수와 폴짝 뛴 수. 바뀔 때마다 그 몸짓을 한 번 한다.
     var gulps = 0
     var hops = 0
+    /// 받침에 들어온 글자 수. 바뀔 때마다 한 번 끄덕이고 받침 쪽 면이 반짝인다(타이핑하지 않을 때는 움직이지 않는다).
+    var keys = 0
     /// 포인터가 마크 위에 있을 때 마크 가운데에서 포인터까지(없으면 nil)
     var pointer: CGSize? = nil
     /// 마크 뒤 육각형의 오른쪽 아래 사분면의 색(받침이 나와 있을 때 받침 색, 시안의 --back conic-gradient)
@@ -413,7 +415,7 @@ struct CreatureView: View {
     var quiet = false
     @State private var holder = Holder()
     /// 몸짓 상태를 담는 상자. 그리는 중에 바꿔도 화면을 다시 그리게 하지 않으려고 참조로 둔다.
-    @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var pointer: CGSize?; var pointerSet = false; var gaze: CGSize?; var gazeSet = false }
+    @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var keys = 0; var pointer: CGSize?; var pointerSet = false; var gaze: CGSize?; var gazeSet = false }
     @Environment(\.colorScheme) private var scheme
 
 
@@ -456,6 +458,7 @@ struct CreatureView: View {
             if holder.settles != settles { holder.settles = settles; m.settle(at: start) }
             if holder.gulps != gulps { holder.gulps = gulps; m.gulp(at: start) }
             if holder.hops != hops { holder.hops = hops; m.hop(at: start) }
+            if holder.keys != keys { holder.keys = keys; m.keystroke(at: start) }
             if holder.pointer != pointer || !holder.pointerSet { if holder.pointerSet { m.notice(pointer, at: start) }; holder.pointer = pointer; holder.pointerSet = true }
             if holder.gaze != gaze || !holder.gazeSet { if holder.gazeSet { m.gazeAt(gaze ?? .zero, at: start) }; holder.gaze = gaze; holder.gazeSet = true }
             return m
@@ -464,7 +467,7 @@ struct CreatureView: View {
         // 처음부터 도구를 쓰는 중이면 벌어진 채로 둔다(정지 그림)
         if let tool { m.unfurl(tool, at: start - 10) }
         holder.model = m
-        holder.settles = settles; holder.gulps = gulps; holder.hops = hops
+        holder.settles = settles; holder.gulps = gulps; holder.hops = hops; holder.keys = keys
         return m
     }
 
