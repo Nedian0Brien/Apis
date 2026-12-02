@@ -229,6 +229,7 @@ private struct PickRow: View {
                 Spacer(minLength: 12)
                 Button(action: toggle) {
                     HStack(spacing: 6) {
+                        if ProviderLogo.has(current) { ProviderLogo(name: current, size: 16).padding(.trailing, 1) }
                         Text(current).font(.system(size: 14.5)).foregroundStyle(Tok.fg)
                         Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Tok.muted)
                             .rotationEffect(.degrees(open ? 180 : 0))
@@ -248,7 +249,11 @@ private struct PickRow: View {
                         let on = o.0 == current
                         Button { choose(o.0) } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(o.0).font(.system(size: 14.5, weight: on ? .semibold : .regular)).foregroundStyle(on ? Tok.fg : Tok.sub)
+                                // 프로바이더는 로고를 앞에 둔다(첫 실행 안내의 에이전트 고르기와 같은 로고)
+                                HStack(spacing: 7) {
+                                    if ProviderLogo.has(o.0) { ProviderLogo(name: o.0, size: 16) }
+                                    Text(o.0).font(.system(size: 14.5, weight: on ? .semibold : .regular)).foregroundStyle(on ? Tok.fg : Tok.sub)
+                                }
                                 if !o.1.isEmpty { Text(o.1).font(.system(size: 12.5)).foregroundStyle(Tok.muted) }
                                 Spacer(minLength: 0)
                             }
