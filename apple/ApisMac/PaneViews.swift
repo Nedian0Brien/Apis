@@ -169,8 +169,8 @@ struct RightPane: View {
             case "browser": LiveBrowserPane(data: model.live.browser, onPick: { model.pick($0, content: $1) })
             case "files": LiveFilesPane(data: model.live.panes, narrow: metrics.narrow, onPick: { model.pick($0, content: $1) })
             case "changes": LiveChangesPane(data: model.live.panes, narrow: metrics.narrow, branch: model.branchName, onPick: { model.pick($0, content: $1) })
-            // 새 탭: 아직 고를 것이 없어 빈 칸으로 둔다
-            case "pick": Color.clear
+            // 새 탭: 이 칸에서 열 수 있는 것을 고른다
+            case "pick": PaneLauncher(model: model)
             // 작업대가 움직이지 않을 때는 시각을 주지 않는다: 대화 칸만 움직이는 동안 작업대를 다시 그리지 않는다
             default: BenchPane(model: model, metrics: metrics, now: model.benchBusy ? now : .distantFuture)
             }
@@ -179,7 +179,6 @@ struct RightPane: View {
         .background(Tok.panel)
         .clipped()
         .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
-        .allowsHitTesting(model.rightTab != "pick")
     }
 }
 

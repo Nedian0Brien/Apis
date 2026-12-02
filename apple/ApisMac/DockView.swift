@@ -76,7 +76,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
     var onDrop: (Int) -> Void = { _ in }
     var onPick: (Int) -> Void = { _ in }
     var onPerm: (String) -> Void = { _ in }
-    /// 마이크: 이 프로토타입에서는 채우는 자리로 간다(시안과 같다)
+    /// 마이크: 받아쓰기를 켜고 끈다(Dictation.swift)
     var onMic: () -> Void = {}
     var onUnattach: (String) -> Void = { _ in }
     /// 받아쓰기 중인지(마이크가 빨갛게 선다)
@@ -238,7 +238,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
                     FileChip(name: f) { onUnattach(f) }
                 }
                 Spacer(minLength: 6)
-                // 마이크(말로 채우기): 이 프로토타입에서는 채우는 자리로 간다
+                // 마이크(말로 채우기): 받아쓰는 동안 경고 색
                 Button(action: onMic) {
                     SVGIcon(d: ChatIcon.dockMic).frame(width: 17, height: 17).foregroundStyle(listening ? Tok.minus : Tok.muted)
                         .frame(width: 30, height: 30).contentShape(Rectangle())

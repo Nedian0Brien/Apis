@@ -273,8 +273,9 @@ struct KanbanDock: View {
             },
             onSend: { model.boardGive() },
             onPick: { model.guide?.dockPick($0) },
-                        onMic: { model.focusTick += 1 },
+                        onMic: { model.toggleDictation(board: true) },
             onUnattach: { model.unattach($0) },
+            listening: Dictation.shared.listening,
             topLine: false
         )
     }

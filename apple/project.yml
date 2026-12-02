@@ -43,6 +43,8 @@ targets:
         CFBundleName: Apis
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHighResolutionCapable: true
+        NSMicrophoneUsageDescription: 입력칸의 마이크 단추를 누르면 말한 것을 글로 받아 적습니다.
+        NSSpeechRecognitionUsageDescription: 말한 것을 이 Mac 안에서 글로 바꿔 입력칸에 채웁니다.
         LSMinimumSystemVersion: "27.0"
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

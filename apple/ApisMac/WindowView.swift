@@ -209,8 +209,9 @@ struct Talk: View {
                 onDrop: { model.dropItem($0) },
                 onPick: { model.pick($0) },
                 onPerm: { model.answerAsk($0) },
-                                onMic: { model.focusTick += 1 },
-                onUnattach: { model.unattach($0) }
+                                onMic: { model.toggleDictation(board: false) },
+                onUnattach: { model.unattach($0) },
+                listening: Dictation.shared.listening
             )
             .offset(x: x, y: 18 + viewport)
 
@@ -541,10 +542,9 @@ struct TitleBar: View {
                         if model.rightTab == "pick" {
                             TabItem(tab: ("pick", "새 탭", "", false), on: true, narrow: false) {}
                         }
-                        BarButton(icon: "plus", on: false, size: 15) { model.rightTab = "pick" }
+                        BarButton(icon: "plus", on: model.rightTab == "pick", size: 15) { model.rightTab = "pick" }
                             .padding(.leading, 2)
-                            .opacity(0.4)
-                            .allowsHitTesting(false)
+                            .help("새 탭")
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
