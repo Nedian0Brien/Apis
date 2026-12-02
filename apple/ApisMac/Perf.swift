@@ -9,6 +9,9 @@ enum Perf {
     static var syncs = 0, syncSeconds = 0.0
     static var layouts = 0, layoutSeconds = 0.0
     static var frames = 0
+    /// 화면 조각마다 몸통(body)을 계산한 횟수(재생 확인용)
+    static var bodies: [String: Int] = [:]
+    @inline(__always) static func body(_ name: String) { if on { bodies[name, default: 0] += 1 } }
 
     static func measure<T>(_ add: (Double) -> Void, _ body: () -> T) -> T {
         guard on else { return body() }
@@ -25,11 +28,131 @@ enum Perf {
         return Double(String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? -1
     }
 
+    /// 실행한 명령 수(백만). 코어 종류·클럭에 덜 흔들려 견주기에 낫다.
+    static func instructions() -> Double {
+        var info = rusage_info_v6()
+        let r = withUnsafeMutablePointer(to: &info) { p in
+            p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0) }
+        }
+        return r == 0 ? Double(info.ri_instructions) / 1e6 : 0
+    }
+
     /// CPU 시간(초): 사용자 + 시스템
     static func cpuTime() -> Double {
         var u = rusage()
         getrusage(RUSAGE_SELF, &u)
         return Double(u.ru_utime.tv_sec) + Double(u.ru_utime.tv_usec) / 1e6 + Double(u.ru_stime.tv_sec) + Double(u.ru_stime.tv_usec) / 1e6
+    }
+}
+
+/// 대화 칸만 재는 재생(데몬 없이): 긴 티켓(끝난 턴 25개 + 일하는 턴 하나)을 띄우고 2.6초마다 새 말이나 도구를 놓는다.
+/// `-perfreplay <폴더> -forceActive YES -daemon ws://127.0.0.1:9/ws`: 놓는 구간과 쉬는 구간의 CPU·프레임을 5초마다 쓴다.
+@MainActor
+enum PerfReplay {
+    /// 재생 중에는 데몬 동기화가 티켓을 덮어쓰지 않는다
+    static let active = UserDefaults.standard.string(forKey: "perfreplay") != nil
+    static func run(_ m: ZoomModel) {
+        guard let dir = UserDefaults.standard.string(forKey: "perfreplay") else { return }
+        Perf.on = true
+        let words = "The module keeps a plain array of todo items and exposes add, remove, toggle and list helpers that never mutate their input, so every call returns a fresh array and the tests can compare snapshots directly without worrying about shared state between cases"
+            .split(separator: " ").map(String.init)
+        func say(_ n: Int, _ seed: Int) -> String { (0..<n).map { words[($0 + seed) % words.count] }.joined(separator: " ") }
+        func tool(_ i: Int) -> ToolStep {
+            switch i % 4 {
+            case 0: ToolStep(kind: .read, name: "Read", target: "src/todo\(i).js", summary: "48줄", time: "0.2s",
+                             out: (0..<6).map { CodeLine("", "export function f\($0)(list) { return list.map(x => x) }") })
+            case 1: ToolStep(kind: .search, name: "Grep", target: "toggle", summary: "3곳", time: "0.1s",
+                             hits: (0..<3).map { SearchHit(path: "src/todo.js", line: 10 + $0, before: "function ", match: "toggle", after: "(list, id) {") })
+            case 2: ToolStep(kind: .edit, name: "Edit", target: "src/todo.js", added: 6, removed: 1, time: "0.3s",
+                             diff: [CodeLine("h", "@@ 12"), CodeLine("d", "  return list"), CodeLine("a", "  return list.filter(Boolean)"), CodeLine("a", "}")])
+            default: ToolStep(kind: .terminal, name: "Bash", target: "npm test", summary: "12 통과", time: "1.4s", code: 0, pass: 12, fail: 0,
+                              out: (0..<5).map { CodeLine("", "✓ todo case \($0)") })
+            }
+        }
+        var turns: [Turn] = (0..<(Int(UserDefaults.standard.string(forKey: "replayTurns") ?? "") ?? 25)).map { t in
+            Turn(id: "r\(t)", request: say(18, t), time: "42s", tokens: "8.1k", [
+                .say(say(30, t)), .tool(tool(t)), .tool(tool(t + 1)), .say(say(24, t + 3)), .tool(tool(t + 2)), .tool(tool(t + 3)), .say(say(60, t + 5)),
+            ])
+        }
+        var live = Turn(id: "r25", request: say(20, 7), time: "", tokens: "", done: false, [.say(say(30, 2)), .tool(tool(0))])
+        turns.append(live)
+        func publish() {
+            m.tickets = [Ticket(id: "replay", title: "재생", repo: "apis", state: .running, column: .working, lastLine: "", turns: turns)]
+        }
+        publish()
+        var log: [String] = []
+        let start = Date()
+        func note(_ s: String) {
+            let line = String(format: "%6.1f ", Date().timeIntervalSince(start)) + s
+            print(line); log.append(line)
+            try? log.joined(separator: "\n").write(toFile: dir + "/perf.txt", atomically: true, encoding: .utf8)
+        }
+        var last = (t: Date(), cpu: Perf.cpuTime(), frames: 0, layouts: 0, layoutS: 0.0, ins: Perf.instructions())
+        var phase: [String: [(cpu: Double, fps: Double, ins: Double)]] = [:]
+        func sample(_ label: String) {
+            let now = Date(), dt = now.timeIntervalSince(last.t)
+            let cpu = (Perf.cpuTime() - last.cpu) / dt * 100, frames = Double(Perf.frames - last.frames) / dt
+            let ins = (Perf.instructions() - last.ins) / dt
+            let layouts = Perf.layouts - last.layouts
+            let layoutMs = layouts > 0 ? (Perf.layoutSeconds - last.layoutS) / Double(layouts) * 1000 : 0
+            let nf = max(1, Perf.frames - last.frames)
+            let per = Perf.bodies.sorted { $0.key < $1.key }.map { String(format: "%@ %.1f", $0.key, Double($0.value) / Double(nf)) }.joined(separator: ", ")
+            Perf.bodies = [:]
+            let runningRows = m.layout(in: m.boardSize == .zero ? CGSize(width: 1200, height: 900) : CGSize(width: m.boardSize.width + 300, height: m.boardSize.height), at: .distantFuture).turns.last?.rows.filter(\.running).count ?? 0
+            note(String(format: "%@ CPU %5.1f%% · 명령 %6.0fM/s · 프레임 %4.0f/s · 배치 %.2fms · 실행 중 줄 %d · 프레임당 몸통: %@", label, cpu, ins, frames, layoutMs, runningRows, per))
+            phase[label, default: []].append((cpu, frames, ins))
+            last = (now, Perf.cpuTime(), Perf.frames, Perf.layouts, Perf.layoutSeconds, Perf.instructions())
+        }
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? await Task.sleep(for: .seconds(1.5))
+            // 재는 동안 지나가는 포인터가 값을 흔들지 않게
+            for w in NSApp.windows { w.ignoresMouseEvents = true }
+            publish()
+            m.ticketID = "replay"; m.resetFolding(); m.snap(to: 1); m.rightShown = false
+            try? await Task.sleep(for: .seconds(2))
+            sample("준비")
+            for _ in 0..<2 { try? await Task.sleep(for: .seconds(5)); sample("쉼") }
+            // 놓기: 말 → 도구 → 말 … (실제 markNew처럼 놓인 시각을 주고 그동안만 다시 그린다)
+            var n = 2
+            let rounds = Int(UserDefaults.standard.string(forKey: "replayRounds") ?? "") ?? 6
+            for r in 0..<rounds {
+                for _ in 0..<2 {
+                    let id = "r25-\(n)"
+                    // 앞의 도구는 끝났다(markNew가 하듯 끝난 시각을 준다)
+                    if let i = live.steps.indices.last, case .tool(var prev) = live.steps[i], prev.running {
+                        prev.running = false; live.steps[i] = .tool(prev); m.landedAt[prev.id] = m.now
+                    }
+                    if n % 2 == 0 {
+                        live.steps.append(.say(id: id, text: say(40, n)))
+                        m.bornAt[id] = m.now
+                        m.chatBusy(ChatMotion.sayDuration)
+                    } else {
+                        var t = tool(n); t.id = id; t.running = true
+                        live.steps.append(.tool(t))
+                        m.bornAt[id] = m.now
+                        m.chatBusy(0.8)
+                    }
+                    n += 1
+                    turns[turns.count - 1] = live
+                    publish()
+                    if r == 1 {
+                        try? await Task.sleep(for: .seconds(0.5)); WindowShot.write(dir + "/mid-\(n).png")
+                        try? await Task.sleep(for: .seconds(2.1))
+                    } else { try? await Task.sleep(for: .seconds(2.6)) }
+                }
+                sample("놓기")
+                _ = r
+            }
+            WindowShot.write(dir + "/after.png")
+            for _ in 0..<2 { try? await Task.sleep(for: .seconds(5)); sample("쉼(끝)") }
+            for (k, v) in phase.sorted(by: { $0.key < $1.key }) where !v.isEmpty {
+                let cpu = v.map(\.cpu).reduce(0, +) / Double(v.count), fps = v.map(\.fps).reduce(0, +) / Double(v.count)
+                let ins = v.map(\.ins).reduce(0, +) / Double(v.count)
+                note(String(format: "평균 %@: CPU %.1f%% · 명령 %.0fM/s · 프레임 %.0f/s (%d회)", k, cpu, ins, fps, v.count))
+            }
+            exit(0)
+        }
     }
 }
 

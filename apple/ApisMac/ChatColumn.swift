@@ -26,11 +26,15 @@ struct ChatColumn: View {
     var railDrive: ((CreatureModel, Double) -> Void)?
 
     var body: some View {
+        let _ = Perf.body("ChatColumn")
         let below = layout.height - scroll - viewport
         let railX = ChatMetrics.rail / 2
         let endTop = layout.height - ChatMetrics.endHeight
+        // 보이는 자리 근처의 턴만 그린다. 화면 밖의 턴까지 두면 줄이 움직이는 동안 매 프레임 SwiftUI가 그 턴들을 모두 다시 훑는다(긴 티켓일수록 무겁다)
+        let margin = 400.0
+        let shown = layout.turns.filter { $0.top + $0.height >= scroll - margin && $0.top <= scroll + viewport + margin }
         ZStack(alignment: .topLeading) {
-            ForEach(layout.turns) { box in
+            ForEach(shown) { box in
                 // 움직이는 턴만 움직임을 받는다. 나머지 턴은 내용이 그대로면 다시 그리지 않는다
                 TurnView(
                     box: box, width: layout.width, expanded: expanded(box.turn), hovered: hovered, selected: box.id == selected,
@@ -141,6 +145,7 @@ struct TurnView: View, Equatable {
     private var jumpHover: String? { if case .jump(let id) = hovered { id } else { nil } }
 
     var body: some View {
+        let _ = Perf.body("TurnView")
         ZStack(alignment: .topLeading) {
             rail
 
@@ -193,16 +198,8 @@ struct TurnView: View, Equatable {
         .clipIf(box.grow < 1)
     }
 
-    /// 마크의 말: 낱말마다 나타나는 동안은 낱말을 늘어놓고, 다 나타나면 보통의 글로 둔다.
-    @ViewBuilder
     private func said(_ id: String, _ text: String, lines: Int, color: ThemeColor) -> some View {
-        let n = text.split(separator: " ").count
-        if let motion, motion.revealing(id, words: n) {
-            WordReveal(text: text, width: messageWidth, color: color) { motion.word(id, $0) }
-                .frame(width: messageWidth, height: Double(lines) * M.lineBox, alignment: .topLeading)
-        } else {
-            Prose(text: text, lines: lines, width: messageWidth, color: color)
-        }
+        Said(id: id, text: text, lines: lines, width: messageWidth, color: color, motion: motion)
     }
 
     /// 세로 선은 첫 요청의 고리 위(24)에서 끝까지 끊기지 않는다. 과정이 접힌 턴에서는 선 왼쪽의 꺾쇠가 요청의 고리와 답의 점을 잇고, 펼치면 사라진다.
@@ -235,27 +232,14 @@ struct TurnView: View, Equatable {
     private var process: some View {
         ZStack(alignment: .topLeading) {
             ForEach(box.rows) { row in
-                Group {
-                    switch row.content {
-                    case .say(let text, let lines):
-                        ZStack(alignment: .topLeading) {
-                            LandingDot(size: 7, color: Tok.dim, since: motion?.landAge(row.id, words: text.split(separator: " ").count))
-                                .position(x: railX, y: M.dotDrop)
-                            said(row.id, text, lines: lines, color: Tok.sub)
-                                .offset(x: M.rail, y: M.sayTop)
-                        }
-                        .frame(width: width, height: row.fullHeight, alignment: .topLeading)
-                    case .user(let text, let bubble, let lines):
-                        let up = motion?.rise(row.id) ?? (opacity: 1, y: 0)
-                        ZStack(alignment: .topLeading) {
-                            RingNode().position(x: railX, y: M.ringDrop)
-                            Bubble(text: text, lines: lines, rect: bubble).opacity(up.opacity).offset(y: up.y)
-                        }
-                        .frame(width: width, height: row.fullHeight, alignment: .topLeading)
-                    case .run(let run):
-                        ToolRun(run: run, spread: box.fold.spread, width: width, moreHover: moreHover, jumpHover: jumpHover, motion: motion)
-                    }
-                }
+                // 움직이는 줄만 움직임을 받는다(실행 중인 도구는 빛이 지나가므로 늘). 나머지 줄은 내용이 그대로면 다시 그리지 않는다
+                ProcessRow(
+                    row: row, width: width, spread: box.fold.spread,
+                    moreHover: moreHover.flatMap { id in row.cardIDs.contains(id) ? id : nil },
+                    jumpHover: jumpHover.flatMap { id in row.cardIDs.contains(id) ? id : nil },
+                    motion: motion.flatMap { $0.moving(row.motionIDs) || row.running ? $0 : nil }
+                )
+                .equatable()
                 .frame(height: row.height, alignment: .top)
                 .clipIf(row.grow < 1)
                 .offset(y: row.top)
@@ -266,6 +250,67 @@ struct TurnView: View, Equatable {
         .clipped()
         .opacity(box.open)
         .offset(y: box.processTop - M.foldRise * (1 - box.open))
+    }
+}
+
+/// 과정 안의 한 줄(말, 사람이 답한 말, 이어서 쓴 도구). 움직이지 않고 내용·폭·펼침·포인터가 같으면 다시 그리지 않는다.
+struct ProcessRow: View, Equatable {
+    nonisolated static func == (a: ProcessRow, b: ProcessRow) -> Bool {
+        a.motion == nil && b.motion == nil && a.row == b.row && a.width == b.width && a.spread == b.spread
+            && a.moreHover == b.moreHover && a.jumpHover == b.jumpHover
+    }
+
+    let row: RowBox
+    let width: Double
+    let spread: Double
+    let moreHover: String?
+    let jumpHover: String?
+    let motion: ChatMotion?
+
+    private typealias M = ChatMetrics
+
+    var body: some View {
+        let _ = Perf.body("ProcessRow")
+        let railX = M.rail / 2, messageWidth = min(M.messageMax, width - M.rail)
+        switch row.content {
+        case .say(let text, let lines):
+            ZStack(alignment: .topLeading) {
+                LandingDot(size: 7, color: Tok.dim, since: motion?.landAge(row.id, words: text.split(separator: " ").count))
+                    .position(x: railX, y: M.dotDrop)
+                Said(id: row.id, text: text, lines: lines, width: messageWidth, color: Tok.sub, motion: motion)
+                    .offset(x: M.rail, y: M.sayTop)
+            }
+            .frame(width: width, height: row.fullHeight, alignment: .topLeading)
+        case .user(let text, let bubble, let lines):
+            let up = motion?.rise(row.id) ?? (opacity: 1, y: 0)
+            ZStack(alignment: .topLeading) {
+                RingNode().position(x: railX, y: M.ringDrop)
+                Bubble(text: text, lines: lines, rect: bubble).opacity(up.opacity).offset(y: up.y)
+            }
+            .frame(width: width, height: row.fullHeight, alignment: .topLeading)
+        case .run(let run):
+            ToolRun(run: run, spread: spread, width: width, moreHover: moreHover, jumpHover: jumpHover, motion: motion)
+        }
+    }
+}
+
+/// 마크의 말: 낱말마다 나타나는 동안은 낱말을 늘어놓고, 다 나타나면 보통의 글로 둔다.
+struct Said: View {
+    let id: String
+    let text: String
+    let lines: Int
+    let width: Double
+    let color: ThemeColor
+    let motion: ChatMotion?
+
+    var body: some View {
+        let _ = Perf.body("Said")
+        if let motion, motion.revealing(id, words: text.split(separator: " ").count) {
+            WordReveal(text: text, width: width, color: color) { motion.word(id, $0) }
+                .frame(width: width, height: Double(lines) * ChatMetrics.lineBox, alignment: .topLeading)
+        } else {
+            Prose(text: text, lines: lines, width: width, color: color)
+        }
     }
 }
 

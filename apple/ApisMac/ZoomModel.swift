@@ -150,7 +150,8 @@ final class ZoomModel {
     /// 줄이 나타나는 움직임: 데몬에서 막 온 턴·걸음·답이 놓인 시각.
     func motion(at now: Date) -> ChatMotion? {
         var m = ChatMotion(now: now.timeIntervalSinceReferenceDate)
-        for (k, v) in bornAt { m.born[k] = v }
+        m.born = bornAt
+        m.landed = landedAt
         return m.born.isEmpty ? nil : m
     }
 
@@ -163,6 +164,8 @@ final class ZoomModel {
 
     var dock = DockState()
     var bornAt: [String: Double] = [:]
+    /// 놓인 도구가 끝난 시각(육각형이 닫히고 결과가 나타난다)
+    var landedAt: [String: Double] = [:]
     /// 받침이 움직이는 동안(그리기, 감기, 쌓인 것) 화면이 프레임마다 다시 그린다
     var dockBusy = false
     /// 레일 마크: 끝낸 뒤 「마침」을 보이는 때, 삼킨 횟수, 놓인 줄의 수, 포인터의 자리(마크 가운데에서), 잠
@@ -182,6 +185,10 @@ final class ZoomModel {
     @ObservationIgnored var dockRun = 0
     @ObservationIgnored var dockBusyUntil = 0.0
     @ObservationIgnored var dockBusyTask: Task<Void, Never>?
+    /// 대화 줄에 새로 놓인 줄이 움직이는 중(대화 줄만 프레임마다 다시 그린다)
+    var chatMoving = false
+    @ObservationIgnored var chatBusyUntil = 0.0
+    @ObservationIgnored var chatBusyTask: Task<Void, Never>?
     @ObservationIgnored var stirredAt = Date.now.timeIntervalSinceReferenceDate
     @ObservationIgnored var asks: [AskSpec] = []
     @ObservationIgnored var askedOne = 0

@@ -423,8 +423,6 @@ struct CreatureView: View {
     var body: some View {
         GeometryReader { geo in
             let mk = min(geo.size.width, geo.size.height)
-            // 마크는 따로 떼어 낸 호스팅 뷰에서 그린다. 마크가 움직일 때 창 전체의 SwiftUI 그래프와 레이아웃이 다시 돌지 않는다.
-            // 화면 밖에서 그림으로 찍을 때(ImageRenderer)는 떼어 내지 않는다.
             ticker(mk)
             .frame(width: mk, height: mk)
             .position(x: geo.size.width / 2, y: geo.size.height / 2)

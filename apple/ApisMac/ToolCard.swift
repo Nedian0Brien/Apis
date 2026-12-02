@@ -19,6 +19,7 @@ struct ToolCard: View {
     private var step: ToolStep { card.step }
 
     var body: some View {
+        let _ = Perf.body("ToolCard")
         let shape = RoundedRectangle(cornerRadius: M.cardRadius)
         ZStack(alignment: .topLeading) {
             shape.fill(Tok.card)

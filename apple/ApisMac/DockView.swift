@@ -101,6 +101,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
     }
 
     var body: some View {
+        let _ = Perf.body("DockView")
         let trayW = width - D.trayX
         let trayH = Self.trayHeight(state, width: width)
         let draw = DockMotion.draw(state.drawAt, now: now)

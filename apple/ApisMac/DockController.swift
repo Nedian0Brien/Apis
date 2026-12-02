@@ -27,6 +27,19 @@ extension ZoomModel {
         }
     }
 
+    /// 대화 줄에 새로 놓인 줄이 움직이는 동안 대화 줄만 프레임마다 다시 그리게 한다(창 전체는 그대로 둔다).
+    func chatBusy(_ seconds: Double) {
+        chatBusyUntil = max(chatBusyUntil, now + seconds)
+        chatMoving = true
+        chatBusyTask?.cancel()
+        let left = chatBusyUntil - now
+        chatBusyTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(left + 0.05))
+            guard let self, !Task.isCancelled else { return }
+            self.chatMoving = false
+        }
+    }
+
     /// 마크가 묻는다: 받침이 나온다(빛의 선이 그려지고, 받침이 차오르고, 물음이 낱말마다).
     func dockAsk(_ text: String, soft: Bool = false) {
         dock.question = text

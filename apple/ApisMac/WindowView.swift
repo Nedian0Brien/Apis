@@ -131,10 +131,10 @@ struct Talk: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let _ = Perf.body("Talk")
         let size = metrics.size
         let layout = model.layout(in: size, at: now)
         let viewport = model.viewport(size)
-        let scroll = model.scroll(for: layout, viewport: viewport)
         let dockState: DockState = {
             var s = model.dockState(at: now)
             if metrics.tight { s.captionRest = "" }
@@ -148,17 +148,23 @@ struct Talk: View {
         ZStack(alignment: .topLeading) {
             LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0), .init(color: Tok.panel.color(scheme), location: 1)],
                            startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 200 / max(200, size.height - WindowMetrics.top)))
-            ChatColumn(
-                layout: layout, scroll: scroll, viewport: viewport, state: model.ticket.state,
-                hovered: model.hovered,
-                selected: m.right ? selectedTurn : nil,
-                expanded: { model.expanded($0) },
-                toggle: { model.toggle(turn: $0, in: size) },
-                // 시안의 대화 줄(.scroll)은 위아래 끝을 흐리게 하지 않는다
-                fades: false,
-                endMark: false,
-                motion: model.motion(at: now)
-            )
+            // 새로 놓인 줄이 움직이는 동안에는 대화 줄만 프레임마다 다시 그린다(창 전체는 그대로)
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !model.chatMoving)) { context in
+                let t = model.chatMoving ? context.date : now
+                let _ = Perf.on && model.chatMoving ? (Perf.frames += 1) : ()
+                let layout = t == now ? layout : model.layout(in: size, at: t)
+                ChatColumn(
+                    layout: layout, scroll: model.scroll(for: layout, viewport: viewport), viewport: viewport, state: model.ticket.state,
+                    hovered: model.hovered,
+                    selected: m.right ? selectedTurn : nil,
+                    expanded: { model.expanded($0) },
+                    toggle: { model.toggle(turn: $0, in: size) },
+                    // 시안의 대화 줄(.scroll)은 위아래 끝을 흐리게 하지 않는다
+                    fades: false,
+                    endMark: false,
+                    motion: model.motion(at: t)
+                )
+            }
             .frame(width: metrics.columnWidth, height: viewport, alignment: .topLeading)
             .offset(x: x, y: 18)
 

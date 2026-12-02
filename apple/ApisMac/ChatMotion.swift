@@ -31,6 +31,14 @@ struct ChatMotion {
         return born.contains { mine($0.key) && now - $0.value < window } || landed.contains { mine($0.key) && now - $0.value < window }
     }
 
+    /// 그 줄(걸음 id들)이 아직 움직이는 중인지. 아니면 그 줄은 다시 그리지 않아도 된다.
+    func moving(_ ids: [String]) -> Bool {
+        let window = Self.sayDuration + 0.6
+        return ids.contains { id in
+            (born[id].map { now - $0 < window } ?? false) || (landed[id].map { now - $0 < window } ?? false)
+        }
+    }
+
     /// 줄의 열린 정도(0~1). 놓인 시각이 없는 줄은 처음부터 있던 것이다.
     func grow(_ id: String) -> Double {
         guard let a = age(id) else { return 1 }
@@ -76,12 +84,6 @@ struct ChatMotion {
     func enter(_ id: String) -> Double {
         guard let a = age(id) else { return 1 }
         return Self.soft(clamp01((a - 0.02) / 0.55))
-    }
-    /// 실행 중인지. 놓인 시각이 없는 도구(정지 그림)는 `running` 목록으로 정한다.
-    func running(_ id: String) -> Bool {
-        guard born[id] != nil else { return false }
-        guard let l = landed[id] else { return true }
-        return l > now
     }
     /// 끝난 뒤 결과가 나타난 정도(.5초 --soft).
     func result(_ id: String) -> Double {

@@ -63,7 +63,10 @@ enum TimelineMapper {
                 if !text.isEmpty { drafts.append(.say(text)) }
             case .toolCall(let call):
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }
-                if let step = toolStep(call, cwd: cwd) { drafts.append(.tool(step)) }
+                if var step = toolStep(call, cwd: cwd) {
+                    if case .running = call { step.running = true }
+                    drafts.append(.tool(step))
+                }
             case .reasoning(let r):
                 // 생각: 이어진 생각은 한 장으로 모은다
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }

@@ -103,7 +103,7 @@ final class LiveLink {
     }
 
     private func syncNow() {
-        guard let model else { return }
+        guard let model, !PerfReplay.active else { return }
         let agents = store.tickets
         var rows: [TicketRow] = []
         var tickets: [Ticket] = []
@@ -192,7 +192,7 @@ final class LiveLink {
     /// 새로 생긴 턴과 걸음에 나타나는 시각을 준다. 처음 받은 타임라인은 움직이지 않는다.
     private func markNew(_ tickets: [Ticket], model: ZoomModel) {
         // 새로 놓인 것이 있을 때만, 그 움직임이 끝날 때까지 화면이 매 프레임 다시 그린다
-        var motion = 0.0
+        var motion = 0.0, landed = 0.0
         for t in tickets {
             let first = !loaded.contains(t.id) && store.timelines[t.id] != nil && !(store.timelines[t.id] ?? []).isEmpty
             for turn in t.turns {
@@ -201,6 +201,8 @@ final class LiveLink {
                     if !first, loaded.contains(t.id) {
                         model.bornAt[turn.id] = model.now
                         motion = max(motion, 0.8)
+                        // 새 턴은 레일 마크도 반응한다: 창 전체가 다시 그린다
+                        landed = 0.8
                         model.landings += 1
                         if t.id == model.ticketID {
                             if let prev = model.ticket.turns.last?.id, prev != turn.id { model.pins[prev] = nil }
@@ -216,6 +218,12 @@ final class LiveLink {
                         if case .say = step { motion = max(motion, ChatMotion.sayDuration) } else { motion = max(motion, 0.8) }
                     }
                 }
+                // 놓인 도구가 끝났다: 끝난 시각을 준다(실행 중인 턴이 아니면 데몬의 상태와 관계없이 끝난 것이다)
+                let open = !turn.done && !turn.stopped
+                for case .tool(let step) in turn.steps where model.bornAt[step.id] != nil && model.landedAt[step.id] == nil && !(open && step.running) {
+                    model.landedAt[step.id] = model.now
+                    motion = max(motion, 1.1)
+                }
                 if turn.done, let answer = turn.steps.last, !seenSteps.contains(answer.id + "-answer") {
                     seenSteps.insert(answer.id + "-answer")
                     if !first, loaded.contains(t.id) { model.bornAt[turn.id + "-answer"] = model.now; motion = max(motion, ChatMotion.sayDuration) }
@@ -223,7 +231,12 @@ final class LiveLink {
             }
             if first { loaded.insert(t.id) }
         }
-        if motion > 0 { model.busy(motion) }
+        // 움직임이 다 끝난 줄은 놓인 시각을 지운다(움직임을 견줄 때 매 프레임 훑는 양이 늘지 않게)
+        let stale = model.now - 30
+        if model.bornAt.values.contains(where: { $0 <= stale }) { model.bornAt = model.bornAt.filter { $0.value > stale } }
+        if model.landedAt.values.contains(where: { $0 <= stale }) { model.landedAt = model.landedAt.filter { $0.value > stale } }
+        if motion > 0 { model.chatBusy(motion) }
+        if landed > 0 { model.busy(landed) }
     }
 
     private func rowState(_ a: AgentStore.Agent) -> TicketRow.State {

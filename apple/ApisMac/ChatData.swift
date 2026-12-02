@@ -45,6 +45,8 @@ struct ToolStep: Identifiable, Sendable, Equatable {
     var diff: [CodeLine]?
     var hits: [SearchHit]?
     var note: String?
+    /// 데몬이 아직 실행 중이라고 한 도구(명령 위로 빛이 지나가고 결과는 아직)
+    var running = false
 
     /// 묶은 도구 줄에 남는 결과(chat_kit의 `briefOf`).
     var brief: String {

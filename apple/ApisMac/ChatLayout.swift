@@ -236,6 +236,13 @@ struct RowBox: Identifiable, Equatable {
     /// 새로 놓여 열리는 정도(1이면 다 열림)와 다 열렸을 때의 높이
     var grow = 1.0
     var fullHeight = 0.0
+
+    /// 이 줄의 카드 id(포인터가 이 줄에 있는지 볼 때)
+    var cardIDs: [String] { if case .run(let r) = content { r.cards.map(\.id) } else { [] } }
+    /// 이 줄이 움직이는지 볼 id: 줄 자신과 그 안의 카드
+    var motionIDs: [String] { [id] + cardIDs }
+    /// 실행 중인 카드가 있는지(빛이 지나간다)
+    var running: Bool { if case .run(let r) = content { r.cards.contains(where: \.running) } else { false } }
 }
 
 /// 턴 하나의 자리. 좌표는 턴의 왼쪽 위가 원점이다. 위에서부터 요청, 작업 줄, 과정, 답이다.
@@ -389,12 +396,10 @@ struct ChatLayout {
         _ turn: Turn, fold: Fold, width: Double, top: Double, isFirst: Bool, isLast: Bool, full: Set<String>, expanded: Bool, motion: ChatMotion?, tight: Bool = false
     ) -> TurnBox {
         func grow(_ id: String) -> Double { motion?.grow(id) ?? 1 }
-        // 실행 중인 도구: 끝나지 않은 턴의 마지막 걸음이 도구이면(정지 그림), 움직이는 턴에서는 다음 걸음이 아직 오지 않은 도구
-        let lastTool = turn.answer == nil ? turn.steps.last?.tool?.id : nil
-        func running(_ id: String) -> Bool {
-            if let motion, motion.born[id] != nil { return motion.running(id) }
-            return id == lastTool
-        }
+        // 실행 중인 도구: 데몬이 아직 실행 중이라고 한 도구(끝난 턴과 멈춘 턴에는 없다)
+        let open = turn.answer == nil && !turn.stopped
+        let runningIDs = Set(open ? turn.tools.filter(\.running).map(\.id) : [])
+        func running(_ id: String) -> Bool { runningIDs.contains(id) }
         typealias M = ChatMetrics
 
         let (bubble, bubbleLines) = bubbleBox(turn.request, width: width)
