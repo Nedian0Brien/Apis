@@ -6,13 +6,16 @@ struct RailMark: View {
     let model: ZoomModel
     let now: Date
     let trayShown: Bool
+    /// 대화 줄에서 펼칠 도구 그림과 그 자리의 몸짓(받침에 있을 때는 없음)
+    var tool: String? = nil
+    var mood: Mood? = nil
     var action: () -> Void = {}
     @State private var hover = false
 
     var body: some View {
         Button(action: action) {
         CreatureView(
-            mood: model.railMood,
+            mood: mood ?? model.railMood, tool: tool,
             settles: model.landings, gulps: model.gulps, hops: model.hops, pointer: model.railPointer,
             backCorner: trayShown ? Tok.card : nil
         )

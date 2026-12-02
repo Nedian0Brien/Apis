@@ -40,6 +40,19 @@ extension ZoomModel {
         }
     }
 
+    static func markAway(_ d: DockState) -> Bool { d.working && d.asking == nil }
+
+    /// 마크가 받침과 대화 줄 사이를 오간다: 0.75초 동안 미끄러진다
+    func markSwitched() {
+        markAway = Self.markAway(dock)
+        markSwitchAt = now
+        busy(MarkSpot.glide + 0.05)
+        chatBusy(MarkSpot.glide + 0.05)
+    }
+
+    /// 받침이 마크를 품고 있는지(대화 줄에 가 있거나 오가는 중이면 아니다)
+    func markHome(at t: Double) -> Bool { !markAway && t - markSwitchAt >= MarkSpot.glide }
+
     /// 마크가 묻는다: 받침이 나온다(빛의 선이 그려지고, 받침이 차오르고, 물음이 낱말마다).
     func dockAsk(_ text: String, soft: Bool = false) {
         dock.question = text

@@ -153,6 +153,7 @@ struct Talk: View {
                 let t = model.chatMoving ? context.date : now
                 let _ = Perf.on && model.chatMoving ? (Perf.frames += 1) : ()
                 let layout = t == now ? layout : model.layout(in: size, at: t)
+                ZStack(alignment: .topLeading) {
                 ChatColumn(
                     layout: layout, scroll: model.scroll(for: layout, viewport: viewport), viewport: viewport, state: model.ticket.state,
                     hovered: model.hovered,
@@ -164,6 +165,10 @@ struct Talk: View {
                     endMark: false,
                     motion: model.motion(at: t)
                 )
+                // 일하는 동안의 마크: 대화 줄의 지금 쓰는 자리에 있다. 받침과 오갈 때 미끄러진다
+                travellingMark(layout: layout, viewport: viewport, at: t, dockState: dockState)
+                }
+                .frame(width: metrics.columnWidth, height: viewport, alignment: .topLeading)
             }
             .frame(width: metrics.columnWidth, height: viewport, alignment: .topLeading)
             .offset(x: x, y: 18)
@@ -171,7 +176,16 @@ struct Talk: View {
             // 받침(입력 영역): 대화 줄의 선이 받침의 레일 마크로 들어온다
             DockView(
                 state: dockState, width: metrics.columnWidth, now: now.timeIntervalSinceReferenceDate,
-                mark: { RailMark(model: model, now: now, trayShown: dockState.trayShown, action: { model.tapMark() }) },
+                mark: {
+                    if model.markHome(at: now.timeIntervalSinceReferenceDate) {
+                        RailMark(model: model, now: now, trayShown: dockState.trayShown, action: { model.tapMark() })
+                    } else {
+                        // 마크가 대화 줄에 가 있는 동안 받침의 자리에는 선만 마크의 가운데 높이까지 이어진다
+                        Rectangle().fill(Tok.railLine).frame(width: 1.5, height: 8 + ChatMetrics.mark / 2)
+                            .frame(width: ChatMetrics.mark, height: ChatMetrics.mark, alignment: .top)
+                            .offset(y: -8)
+                    }
+                },
                 field: {
                     DockField(model: model, state: dockState)
                 },
@@ -188,6 +202,32 @@ struct Talk: View {
         }
         .frame(width: metrics.talkW, height: size.height - WindowMetrics.top, alignment: .topLeading)
         .clipped()
+    }
+}
+
+extension Talk {
+    /// 받침을 떠난 마크(대화 칸 좌표). 대화 줄에 있으면 지금 쓰는 자리에, 오가는 동안은 받침과 그 자리 사이에 있다.
+    @ViewBuilder
+    func travellingMark(layout: ChatLayout, viewport: Double, at date: Date, dockState: DockState) -> some View {
+        let t = date.timeIntervalSinceReferenceDate
+        let home = viewport + 8 + ChatMetrics.mark / 2
+        let k = ChatMotion.glide(clamp01((t - model.markSwitchAt) / MarkSpot.glide))
+        let scroll = model.scroll(for: layout, viewport: viewport)
+        if model.markAway, let spot = MarkSpot.live(layout, motion: model.motion(at: date), now: t) {
+            // 위로 넘어간 자리는 대화 칸 위 끝에, 아래는 받침 자리에 멈춘다
+            let away = min(home, max(ChatMetrics.mark / 2, spot.y - scroll))
+            let _ = { model.markLastY = away }()
+            mark(y: home + (away - home) * k, spot: spot)
+        } else if !model.markAway, !model.markHome(at: t), let from = model.markLastY {
+            mark(y: from + (home - from) * k, spot: nil)
+        }
+    }
+
+    private func mark(y: Double, spot: MarkSpot?) -> some View {
+        RailMark(model: model, now: now, trayShown: false, tool: spot?.tool, mood: spot.map { $0.writing ? .speak : .work },
+                 action: { model.tapMark() })
+            .frame(width: ChatMetrics.mark, height: ChatMetrics.mark)
+            .position(x: ChatMetrics.rail / 2, y: y)
     }
 }
 

@@ -115,6 +115,13 @@ enum PerfReplay {
             for _ in 0..<2 { try? await Task.sleep(for: .seconds(5)); sample("쉼") }
             // 놓기: 말 → 도구 → 말 … (실제 markNew처럼 놓인 시각을 주고 그동안만 다시 그린다)
             var n = 2
+            // 일을 시작한다: 마크가 받침을 떠나 대화 줄로 간다(그 사이를 찍는다)
+            m.dock.working = true
+            var went = 0.0
+            for (i, w) in [0.0, 0.15, 0.3, 0.5, 0.9].enumerated() {
+                try? await Task.sleep(for: .seconds(w - went)); went = w
+                WindowShot.write(dir + "/go-\(i).png")
+            }
             let rounds = Int(UserDefaults.standard.string(forKey: "replayRounds") ?? "") ?? 6
             for r in 0..<rounds {
                 for _ in 0..<2 {
@@ -137,12 +144,23 @@ enum PerfReplay {
                     turns[turns.count - 1] = live
                     publish()
                     if r == 1 {
-                        try? await Task.sleep(for: .seconds(0.5)); WindowShot.write(dir + "/mid-\(n).png")
-                        try? await Task.sleep(for: .seconds(2.1))
+                        var slept = 0.0
+                        for (i, w) in [0.15, 0.5, 1.0, 1.6].enumerated() {
+                            try? await Task.sleep(for: .seconds(w - slept)); slept = w
+                            WindowShot.write(dir + "/mid-\(n)-\(i).png")
+                        }
+                        try? await Task.sleep(for: .seconds(2.6 - slept))
                     } else { try? await Task.sleep(for: .seconds(2.6)) }
                 }
                 sample("놓기")
                 _ = r
+            }
+            // 일을 마친다: 마크가 받침으로 돌아온다
+            m.dock.working = false
+            var slept = 0.0
+            for (i, w) in [0.0, 0.2, 0.4, 0.9].enumerated() {
+                try? await Task.sleep(for: .seconds(w - slept)); slept = w
+                WindowShot.write(dir + "/back-\(i).png")
             }
             WindowShot.write(dir + "/after.png")
             for _ in 0..<2 { try? await Task.sleep(for: .seconds(5)); sample("쉼(끝)") }

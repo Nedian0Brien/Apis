@@ -162,7 +162,15 @@ final class ZoomModel {
 
     // MARK: 받침(입력 영역)
 
-    var dock = DockState()
+    var dock = DockState() {
+        // 일하는 동안 마크는 받침을 떠나 대화 줄의 지금 쓰는 자리로 간다(허가나 결정을 물을 때는 받침으로 돌아온다)
+        didSet { if Self.markAway(dock) != Self.markAway(oldValue) { markSwitched() } }
+    }
+    /// 마크가 받침을 떠나 대화 줄에 있는지와 마지막으로 오간 시각
+    var markAway = false
+    @ObservationIgnored var markSwitchAt = -100.0
+    /// 대화 줄에서 마지막으로 그린 마크의 자리(대화 칸 좌표). 돌아올 때 여기서 출발한다
+    @ObservationIgnored var markLastY: Double?
     var bornAt: [String: Double] = [:]
     /// 놓인 도구가 끝난 시각(육각형이 닫히고 결과가 나타난다)
     var landedAt: [String: Double] = [:]
@@ -308,6 +316,8 @@ final class ZoomModel {
         dockRun += 1
         dock = DockState()
         if let d = liveDrafts.removeValue(forKey: id) { dock.text = d.text; dock.queue = d.queue }
+        // 다른 티켓의 자리에서 미끄러져 오지 않게 한다
+        markSwitchAt = -100; markLastY = nil
         live.open(id)
     }
 
