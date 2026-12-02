@@ -9,6 +9,7 @@ import type {
   CheckoutCommitsListRequest,
   CheckoutCommitFileDiffRequest,
   CheckoutRefreshRequest,
+  CheckoutDeleteBranchRequest,
   CheckoutRenameBranchRequest,
   CheckoutStatusRequest,
   CheckoutWorktreesListRequest,
@@ -674,6 +675,26 @@ export class CheckoutSession {
           error: toCheckoutError(error),
           requestId,
         },
+      });
+    }
+  }
+
+  // Deletes an already-merged local branch with `git branch -d`, which refuses
+  // unmerged branches and the branch checked out in cwd.
+  async handleCheckoutDeleteBranchRequest(msg: CheckoutDeleteBranchRequest): Promise<void> {
+    const { cwd, branch, requestId } = msg;
+    try {
+      assertSafeGitRef(branch, "branch");
+      await runGitCommand(["branch", "-d", "--", branch], { cwd: expandTilde(cwd) });
+      await this.gitMutation.notifyGitMutation(cwd, "delete-branch");
+      this.host.emit({
+        type: "checkout.delete_branch.response",
+        payload: { cwd, branch, success: true, error: null, requestId },
+      });
+    } catch (error) {
+      this.host.emit({
+        type: "checkout.delete_branch.response",
+        payload: { cwd, branch, success: false, error: toCheckoutError(error), requestId },
       });
     }
   }

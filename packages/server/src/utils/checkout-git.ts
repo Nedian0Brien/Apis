@@ -82,6 +82,7 @@ export type GitMutationRefreshReason =
   | "create-pr"
   | "switch-branch"
   | "rename-branch"
+  | "delete-branch"
   | "create-branch"
   | "stash-push"
   | "stash-pop"
