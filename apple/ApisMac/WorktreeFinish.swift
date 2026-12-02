@@ -42,8 +42,11 @@ extension LiveLink {
                 try await self.store.archiveWorktree(st.cwd)
                 // 데몬의 워크트리 정리는 폴더만 지운다: 티켓도 보관한다
                 try? await self.store.archive(agentId)
-                try? await self.store.deleteMergedBranch(st.branch, in: st.mainRepoRoot, mergedInto: st.base)
-                self.model?.liveError("\(st.branch)를 \(st.base)에 합치고 워크트리를 정리했다")
+                if let why = await self.deleteBranch(st) {
+                    self.model?.liveError("합치고 워크트리를 정리했지만 브랜치 \(st.branch)를 지우지 못했다: " + why)
+                } else {
+                    self.model?.liveError("\(st.branch)를 \(st.base)에 합치고 워크트리를 정리했다")
+                }
             } catch {
                 self.model?.liveError("합쳤지만 워크트리를 정리하지 못했다: " + Self.reason(error))
             }
@@ -77,7 +80,7 @@ extension LiveLink {
                 do {
                     try await self.store.archiveWorktree(cwd)
                     try? await self.store.archive(agentId)
-                    try? await self.store.deleteMergedBranch(st.branch, in: st.mainRepoRoot, mergedInto: st.base)
+                    if let why = await self.deleteBranch(st) { self.model?.liveError("브랜치 \(st.branch)를 지우지 못했다: " + why) }
                 } catch { self.model?.liveError("워크트리를 정리하지 못했다: " + Self.reason(error)) }
                 return
             }
@@ -93,6 +96,20 @@ extension LiveLink {
             default: break
             }
         }
+    }
+
+    /// 합쳐진 워크트리 브랜치를 지운다. 워크트리를 막 지운 직후에는 git이 아직 그 브랜치를 쓰는 중으로 볼 수 있어 세 번까지 다시 해 본다.
+    /// 지우지 못하면 마지막 이유를 돌려준다.
+    func deleteBranch(_ st: AgentStore.WorktreeStatus) async -> String? {
+        var why: String?
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(1)) }
+            do {
+                try await store.deleteMergedBranch(st.branch, in: st.mainRepoRoot, mergedInto: st.base)
+                return nil
+            } catch { why = Self.reason(error) }
+        }
+        return why
     }
 
     static func reason(_ error: Error) -> String {

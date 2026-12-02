@@ -63,12 +63,50 @@ extension ZoomModel {
         finderQuery = ""
         finderOpen = true
         finderSessions = []
+        finderMatches = [:]
+        finderSessionsError = nil
+        finderSessionsLoading = true
         Task {
-            let list = (try? await live.store.recentSessions()) ?? []
-            finderSessions = list.map { s in
-                FinderItem(id: s.id, title: s.title, place: URL(fileURLWithPath: s.cwd).lastPathComponent + " · " + s.providerLabel,
-                           when: TimelineMapper.when(s.lastActivityAt), kind: .session(s))
+            // 데몬이 Claude Code·Codex의 세션 기록을 훑느라 몇 초 걸릴 수 있다. 실패하면 이유를 남긴다
+            do {
+                let list = try await live.store.recentSessions()
+                finderSessions = list.map { s in
+                    FinderItem(id: s.id, title: s.title, place: URL(fileURLWithPath: s.cwd).lastPathComponent + " · " + s.providerLabel,
+                               when: TimelineMapper.when(s.lastActivityAt), kind: .session(s))
+                }
+            } catch {
+                finderSessionsError = error.localizedDescription
             }
+            finderSessionsLoading = false
+        }
+    }
+
+    /// 찾는 말이 두 글자 이상이면 티켓들의 대화 내용을 데몬에서 찾는다(최근 티켓 60개까지, 쉬었다가)
+    func searchConversations() {
+        let q = finderQuery.trimmingCharacters(in: .whitespaces)
+        finderSearchTask?.cancel()
+        guard q.count >= 2 else { finderMatches = [:]; finderSearching = false; return }
+        let ids = live.store.agents.values
+            .filter { $0.snapshot.internal != true && $0.snapshot.background != true }
+            .sorted { $0.snapshot.updatedAt > $1.snapshot.updatedAt }
+            .prefix(60).map(\.id)
+        finderSearching = true
+        finderSearchTask = Task {
+            try? await Task.sleep(for: .seconds(0.3))
+            guard !Task.isCancelled else { return }
+            var found: [String: Int] = [:]
+            await withTaskGroup(of: (String, Int).self) { group in
+                for id in ids {
+                    group.addTask { [store = live.store] in
+                        let hits = (try? await store.searchTimeline(id, query: q)) ?? []
+                        return (id, hits.count)
+                    }
+                }
+                for await (id, n) in group where n > 0 { found[id] = n }
+            }
+            guard !Task.isCancelled, finderQuery.trimmingCharacters(in: .whitespaces) == q else { return }
+            finderMatches = found
+            finderSearching = false
         }
     }
 
@@ -99,7 +137,16 @@ struct TicketFinder: View {
         let all = live.finderTickets(model.finderQuery)
         let q = model.finderQuery.trimmingCharacters(in: .whitespaces).lowercased()
         let sessions = model.finderSessions.filter { q.isEmpty || $0.title.lowercased().contains(q) || $0.place.lowercased().contains(q) }
+        let named = Set(all.map(\.id))
+        let said = live.finderTickets("").filter { model.finderMatches[$0.id] != nil && !named.contains($0.id) }
+            .map { item -> FinderItem in
+                var i = item
+                i = FinderItem(id: item.id, title: item.title, place: "대화 \(model.finderMatches[item.id] ?? 0)곳", when: item.when,
+                               kind: item.kind, state: item.state)
+                return i
+            }
         return [("티켓", Array(all.filter { $0.kind == .ticket }.prefix(12))),
+                ("대화에 든 티켓", Array(said.prefix(10))),
                 ("보관함", Array(all.filter { $0.kind == .archived }.prefix(8))),
                 ("다른 도구에서 하던 세션", Array(sessions.prefix(8)))].filter { !$0.1.isEmpty }
     }
@@ -122,7 +169,7 @@ struct TicketFinder: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    if flat.isEmpty {
+                    if flat.isEmpty, !model.finderSearching, !model.finderSessionsLoading {
                         Text(model.finderQuery.isEmpty ? "티켓이 없다" : "「\(model.finderQuery)」이(가) 든 티켓이 없다")
                             .font(.system(size: 13)).foregroundStyle(Tok.muted).padding(16)
                     }
@@ -141,13 +188,33 @@ struct TicketFinder: View {
             }
             // 찾은 것만큼만 높아진다(많으면 420에서 굴린다)
             .frame(height: min(420, flat.isEmpty ? 50 : Double(flat.count) * 38 + Double(groups.count) * 34 + 12))
+            status
         }
         .frame(width: 600)
         .background(Tok.panel, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Tok.line, lineWidth: 1))
         .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.14), radius: 24, y: 10)
         .onAppear { focused = true; cursor = 0 }
-        .onChange(of: model.finderQuery) { _, _ in cursor = 0 }
+        .onChange(of: model.finderQuery) { _, _ in cursor = 0; model.searchConversations() }
+    }
+
+    /// 아래 줄: 불러오는 중인 것, 불러오지 못한 이유
+    @ViewBuilder private var status: some View {
+        let busy = [model.finderSessionsLoading ? "다른 도구의 세션" : nil, model.finderSearching ? "대화 내용" : nil].compactMap { $0 }
+        if !busy.isEmpty || model.finderSessionsError != nil {
+            HStack(spacing: 8) {
+                if !busy.isEmpty {
+                    ProgressView().controlSize(.mini)
+                    Text(busy.joined(separator: ", ") + " 찾는 중").foregroundStyle(Tok.muted)
+                }
+                if let err = model.finderSessionsError {
+                    Text("다른 도구의 세션을 불러오지 못했다: " + err).foregroundStyle(Tok.minus).lineLimit(1)
+                }
+                Spacer()
+            }
+            .font(.system(size: 12)).padding(.horizontal, 16).frame(height: 30)
+            .overlay(alignment: .top) { Rectangle().fill(Tok.line).frame(height: 1) }
+        }
     }
 
     private func row(_ item: FinderItem, on: Bool) -> some View {

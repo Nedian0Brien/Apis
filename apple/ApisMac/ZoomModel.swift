@@ -95,6 +95,13 @@ final class ZoomModel {
     var finderOpen = false
     var finderQuery = ""
     var finderSessions: [FinderItem] = []
+    /// 다른 도구의 세션을 불러오는 중이거나 불러오지 못한 이유
+    var finderSessionsLoading = false
+    var finderSessionsError: String?
+    /// 대화 내용에 찾는 말이 든 티켓(티켓 id → 자리 수)
+    var finderMatches: [String: Int] = [:]
+    var finderSearching = false
+    @ObservationIgnored var finderSearchTask: Task<Void, Never>?
     var sentPicks: [String: [Int: [CtxLine]]] = [:]
     /// 티켓마다 에이전트가 쓸 수 있는 명령(이름, 설명)
     var liveCommands: [String: [(String, String)]] = [:]

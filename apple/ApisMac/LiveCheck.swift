@@ -445,11 +445,16 @@ enum DogfoodCheck {
             m.snap(to: 0)
             try? await Task.sleep(for: .seconds(1))
             m.openFinder()
-            try? await Task.sleep(for: .seconds(2.5))
-            note("찾기: 세션 \(m.finderSessions.count)개")
+            let finderStart = Date()
+            while m.finderSessionsLoading, Date().timeIntervalSince(finderStart) < 40 { try? await Task.sleep(for: .seconds(0.3)) }
+            note(String(format: "찾기: 세션 %d개 (%.1f초)", m.finderSessions.count, Date().timeIntervalSince(finderStart))
+                 + (m.finderSessionsError.map { " · 오류 " + $0 } ?? ""))
             shot("6-finder")
-            m.finderQuery = "concurrent"
-            try? await Task.sleep(for: .seconds(0.8))
+            m.finderQuery = "concurrent"; m.searchConversations()
+            let searchStart = Date()
+            try? await Task.sleep(for: .seconds(0.4))
+            while m.finderSearching, Date().timeIntervalSince(searchStart) < 20 { try? await Task.sleep(for: .seconds(0.2)) }
+            note("찾기 「concurrent」: 대화에 든 티켓 \(m.finderMatches.count)개")
             shot("7-finder-query")
             m.finderOpen = false
             // 쉬는 동안의 CPU: 찍기가 끝난 뒤 5초 동안 쓴 CPU 시간으로 잰다(ps의 %cpu는 앞의 찍기까지 섞인다)

@@ -524,6 +524,14 @@ public final class AgentStore {
         }
     }
 
+    /// 그 티켓의 대화에서 찾는 말이 든 자리(사용자·에이전트 줄의 seq)
+    public func searchTimeline(_ agentId: String, query: String) async throws -> [Int] {
+        let r = try await conn.request({ id in AgentTimelineSearchRequestMessage(agentId: agentId, requestId: id, query: query) },
+                                       as: AgentTimelineSearchResponseMessage.self, timeout: 20)
+        if let err = r.payload.error { throw DaemonConnection.Failure.rpc(type: "agent.timeline.search.request", message: err, code: nil) }
+        return r.payload.locations.map(\.seq)
+    }
+
     /// 데몬에 아무 요청이나 보낸다(생성하지 않은 메시지: 변경, 파일, 터미널).
     public func raw(_ build: @escaping @Sendable (String) -> JSONValue, timeout: TimeInterval = 30) async throws -> JSONValue {
         try await conn.request(build, timeout: timeout)

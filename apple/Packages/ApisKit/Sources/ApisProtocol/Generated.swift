@@ -4806,3 +4806,759 @@ public struct CheckoutRefreshResponse: Codable, Sendable, Equatable {
     }
 }
 
+public struct AgentRewindRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "agent.rewind.request"
+    public var agentId: String
+    public var messageId: String
+    public var mode: String
+    public var requestId: String
+
+    public init(agentId: String, messageId: String, mode: String, requestId: String) {
+        self.agentId = agentId
+        self.messageId = messageId
+        self.mode = mode
+        self.requestId = requestId
+    }
+}
+
+public struct AgentRewindResponseMessagePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var agentId: String
+    public var ok: Bool
+    public var error: String?
+
+    public init(requestId: String, agentId: String, ok: Bool, error: String? = nil) {
+        self.requestId = requestId
+        self.agentId = agentId
+        self.ok = ok
+        self.error = error
+    }
+}
+
+public struct AgentRewindResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "agent.rewind.response"
+    public var payload: AgentRewindResponseMessagePayload
+
+    public init(payload: AgentRewindResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct AgentTimelineSearchRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "agent.timeline.search.request"
+    public var agentId: String
+    public var requestId: String
+    public var query: String
+    public var cursor: Int?
+
+    public init(agentId: String, requestId: String, query: String, cursor: Int? = nil) {
+        self.agentId = agentId
+        self.requestId = requestId
+        self.query = query
+        self.cursor = cursor
+    }
+}
+
+public struct AgentTimelineSearchResponseMessagePayloadLocation: Codable, Sendable, Equatable {
+    public var seq: Int
+    public var role: String
+    public var count: Int?
+
+    public init(seq: Int, role: String, count: Int? = nil) {
+        self.seq = seq
+        self.role = role
+        self.count = count
+    }
+}
+
+public struct AgentTimelineSearchResponseMessagePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var agentId: String
+    public var epoch: String
+    public var locations: [AgentTimelineSearchResponseMessagePayloadLocation]
+    public var nextCursor: Int?
+    public var error: String?
+
+    public init(requestId: String, agentId: String, epoch: String, locations: [AgentTimelineSearchResponseMessagePayloadLocation], nextCursor: Int? = nil, error: String? = nil) {
+        self.requestId = requestId
+        self.agentId = agentId
+        self.epoch = epoch
+        self.locations = locations
+        self.nextCursor = nextCursor
+        self.error = error
+    }
+}
+
+public struct AgentTimelineSearchResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "agent.timeline.search.response"
+    public var payload: AgentTimelineSearchResponseMessagePayload
+
+    public init(payload: AgentTimelineSearchResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ListProviderModelsRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "list_provider_models_request"
+    public var provider: String
+    public var cwd: String?
+    public var requestId: String
+
+    public init(provider: String, cwd: String? = nil, requestId: String) {
+        self.provider = provider
+        self.cwd = cwd
+        self.requestId = requestId
+    }
+}
+
+public struct ListProviderModelsResponseMessagePayload: Codable, Sendable, Equatable {
+    public var provider: String
+    public var models: [GetProvidersSnapshotResponseMessagePayloadEntryModel]?
+    public var error: String?
+    public var fetchedAt: String
+    public var requestId: String
+
+    public init(provider: String, models: [GetProvidersSnapshotResponseMessagePayloadEntryModel]? = nil, error: String? = nil, fetchedAt: String, requestId: String) {
+        self.provider = provider
+        self.models = models
+        self.error = error
+        self.fetchedAt = fetchedAt
+        self.requestId = requestId
+    }
+}
+
+public struct ListProviderModelsResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "list_provider_models_response"
+    public var payload: ListProviderModelsResponseMessagePayload
+
+    public init(payload: ListProviderModelsResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ListProviderModesRequestMessage: Codable, Sendable, Equatable {
+    public var type: String = "list_provider_modes_request"
+    public var provider: String
+    public var cwd: String?
+    public var requestId: String
+
+    public init(provider: String, cwd: String? = nil, requestId: String) {
+        self.provider = provider
+        self.cwd = cwd
+        self.requestId = requestId
+    }
+}
+
+public struct ListProviderModesResponseMessagePayload: Codable, Sendable, Equatable {
+    public var provider: String
+    public var modes: [AgentSnapshotAvailableMode]?
+    public var error: String?
+    public var fetchedAt: String
+    public var requestId: String
+
+    public init(provider: String, modes: [AgentSnapshotAvailableMode]? = nil, error: String? = nil, fetchedAt: String, requestId: String) {
+        self.provider = provider
+        self.modes = modes
+        self.error = error
+        self.fetchedAt = fetchedAt
+        self.requestId = requestId
+    }
+}
+
+public struct ListProviderModesResponseMessage: Codable, Sendable, Equatable {
+    public var type: String = "list_provider_modes_response"
+    public var payload: ListProviderModesResponseMessagePayload
+
+    public init(payload: ListProviderModesResponseMessagePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutPullRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout_pull_request"
+    public var cwd: String
+    public var requestId: String
+
+    public init(cwd: String, requestId: String) {
+        self.cwd = cwd
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutPullResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout_pull_response"
+    public var payload: CheckoutCommitResponsePayload
+
+    public init(payload: CheckoutCommitResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct CheckoutSwitchBranchRequest: Codable, Sendable, Equatable {
+    public var type: String = "checkout_switch_branch_request"
+    public var cwd: String
+    public var branch: String
+    public var requestId: String
+
+    public init(cwd: String, branch: String, requestId: String) {
+        self.cwd = cwd
+        self.branch = branch
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutSwitchBranchResponsePayload: Codable, Sendable, Equatable {
+    public var cwd: String
+    public var success: Bool
+    public var branch: String
+    public var source: String?
+    public var error: CheckoutDiffGetResponsePayloadError?
+    public var requestId: String
+
+    public init(cwd: String, success: Bool, branch: String, source: String? = nil, error: CheckoutDiffGetResponsePayloadError? = nil, requestId: String) {
+        self.cwd = cwd
+        self.success = success
+        self.branch = branch
+        self.source = source
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct CheckoutSwitchBranchResponse: Codable, Sendable, Equatable {
+    public var type: String = "checkout_switch_branch_response"
+    public var payload: CheckoutSwitchBranchResponsePayload
+
+    public init(payload: CheckoutSwitchBranchResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct BranchSuggestionsRequest: Codable, Sendable, Equatable {
+    public var type: String = "branch_suggestions_request"
+    public var cwd: String
+    public var query: String?
+    public var limit: Int?
+    public var refMode: String = "exact"
+    public var requestId: String
+
+    public init(cwd: String, query: String? = nil, limit: Int? = nil, requestId: String) {
+        self.cwd = cwd
+        self.query = query
+        self.limit = limit
+        self.requestId = requestId
+    }
+}
+
+public struct BranchSuggestionsResponsePayloadBranchDetail: Codable, Sendable, Equatable {
+    public var name: String
+    public var committerDate: Double
+    public var hasLocal: Bool?
+    public var hasRemote: Bool?
+    public var localAhead: Int?
+    public var localBehind: Int?
+
+    public init(name: String, committerDate: Double, hasLocal: Bool? = nil, hasRemote: Bool? = nil, localAhead: Int? = nil, localBehind: Int? = nil) {
+        self.name = name
+        self.committerDate = committerDate
+        self.hasLocal = hasLocal
+        self.hasRemote = hasRemote
+        self.localAhead = localAhead
+        self.localBehind = localBehind
+    }
+}
+
+public struct BranchSuggestionsResponsePayload: Codable, Sendable, Equatable {
+    public var branches: [String]
+    public var branchDetails: [BranchSuggestionsResponsePayloadBranchDetail]?
+    public var error: String?
+    public var requestId: String
+
+    public init(branches: [String], branchDetails: [BranchSuggestionsResponsePayloadBranchDetail]? = nil, error: String? = nil, requestId: String) {
+        self.branches = branches
+        self.branchDetails = branchDetails
+        self.error = error
+        self.requestId = requestId
+    }
+}
+
+public struct BranchSuggestionsResponse: Codable, Sendable, Equatable {
+    public var type: String = "branch_suggestions_response"
+    public var payload: BranchSuggestionsResponsePayload
+
+    public init(payload: BranchSuggestionsResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct FileUploadRequest: Codable, Sendable, Equatable {
+    public var type: String = "file.upload.request"
+    public var fileName: String
+    public var mimeType: String
+    public var size: Int
+    public var modifiedAt: String
+    public var requestId: String
+
+    public init(fileName: String, mimeType: String, size: Int, modifiedAt: String, requestId: String) {
+        self.fileName = fileName
+        self.mimeType = mimeType
+        self.size = size
+        self.modifiedAt = modifiedAt
+        self.requestId = requestId
+    }
+}
+
+public struct FileUploadResponsePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var file: WorkspaceCreateRequestAgentAttachmentUploadedFile?
+    public var error: String?
+
+    public init(requestId: String, file: WorkspaceCreateRequestAgentAttachmentUploadedFile? = nil, error: String? = nil) {
+        self.requestId = requestId
+        self.file = file
+        self.error = error
+    }
+}
+
+public struct FileUploadResponse: Codable, Sendable, Equatable {
+    public var type: String = "file.upload.response"
+    public var payload: FileUploadResponsePayload
+
+    public init(payload: FileUploadResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ScheduleCreateRequestCadenceEvery: Codable, Sendable, Equatable {
+    public var type: String = "every"
+    public var everyMs: Int
+
+    public init(everyMs: Int) {
+        self.everyMs = everyMs
+    }
+}
+
+public struct ScheduleCreateRequestCadenceCron: Codable, Sendable, Equatable {
+    public var type: String = "cron"
+    public var expression: String
+    public var timezone: String?
+
+    public init(expression: String, timezone: String? = nil) {
+        self.expression = expression
+        self.timezone = timezone
+    }
+}
+
+public enum ScheduleCreateRequestCadence: Codable, Sendable, Equatable {
+    case every(ScheduleCreateRequestCadenceEvery)
+    case cron(ScheduleCreateRequestCadenceCron)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "type"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["type"]?.stringValue {
+        case "every":
+            if let v = try? ScheduleCreateRequestCadenceEvery(from: decoder) { self = .every(v) } else { self = .unrecognized(raw) }
+        case "cron":
+            if let v = try? ScheduleCreateRequestCadenceCron(from: decoder) { self = .cron(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .every(let v): try v.encode(to: encoder)
+        case .cron(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
+public struct ScheduleCreateRequestTargetSelf: Codable, Sendable, Equatable {
+    public var type: String = "self"
+    public var agentId: String
+
+    public init(agentId: String) {
+        self.agentId = agentId
+    }
+}
+
+public struct ScheduleCreateRequestTargetAgent: Codable, Sendable, Equatable {
+    public var type: String = "agent"
+    public var agentId: String
+
+    public init(agentId: String) {
+        self.agentId = agentId
+    }
+}
+
+public struct ScheduleCreateRequestTargetNewAgentConfig: Codable, Sendable, Equatable {
+    public var provider: String
+    public var cwd: String
+    public var modeId: String?
+    public var model: String?
+    public var thinkingOptionId: String?
+    public var archiveOnFinish: Bool?
+    public var isolation: String?
+    public var title: String?
+    public var providerOptions: [String: JSONValue]?
+    public var featureValues: [String: JSONValue]?
+    public var systemPrompt: String?
+    public var mcpServers: [String: JSONValue]?
+
+    public init(provider: String, cwd: String, modeId: String? = nil, model: String? = nil, thinkingOptionId: String? = nil, archiveOnFinish: Bool? = nil, isolation: String? = nil, title: String? = nil, providerOptions: [String: JSONValue]? = nil, featureValues: [String: JSONValue]? = nil, systemPrompt: String? = nil, mcpServers: [String: JSONValue]? = nil) {
+        self.provider = provider
+        self.cwd = cwd
+        self.modeId = modeId
+        self.model = model
+        self.thinkingOptionId = thinkingOptionId
+        self.archiveOnFinish = archiveOnFinish
+        self.isolation = isolation
+        self.title = title
+        self.providerOptions = providerOptions
+        self.featureValues = featureValues
+        self.systemPrompt = systemPrompt
+        self.mcpServers = mcpServers
+    }
+}
+
+public struct ScheduleCreateRequestTargetNewAgent: Codable, Sendable, Equatable {
+    public var type: String = "new-agent"
+    public var config: ScheduleCreateRequestTargetNewAgentConfig
+
+    public init(config: ScheduleCreateRequestTargetNewAgentConfig) {
+        self.config = config
+    }
+}
+
+public enum ScheduleCreateRequestTarget: Codable, Sendable, Equatable {
+    case `self`(ScheduleCreateRequestTargetSelf)
+    case agent(ScheduleCreateRequestTargetAgent)
+    case newAgent(ScheduleCreateRequestTargetNewAgent)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "type"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["type"]?.stringValue {
+        case "self":
+            if let v = try? ScheduleCreateRequestTargetSelf(from: decoder) { self = .`self`(v) } else { self = .unrecognized(raw) }
+        case "agent":
+            if let v = try? ScheduleCreateRequestTargetAgent(from: decoder) { self = .agent(v) } else { self = .unrecognized(raw) }
+        case "new-agent":
+            if let v = try? ScheduleCreateRequestTargetNewAgent(from: decoder) { self = .newAgent(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .`self`(let v): try v.encode(to: encoder)
+        case .agent(let v): try v.encode(to: encoder)
+        case .newAgent(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
+public struct ScheduleCreateRequest: Codable, Sendable, Equatable {
+    public var type: String = "schedule/create"
+    public var requestId: String
+    public var prompt: String
+    public var name: String?
+    public var cadence: ScheduleCreateRequestCadence
+    public var target: ScheduleCreateRequestTarget
+    public var maxRuns: Int?
+    public var expiresAt: String?
+    public var runOnCreate: Bool?
+
+    public init(requestId: String, prompt: String, name: String? = nil, cadence: ScheduleCreateRequestCadence, target: ScheduleCreateRequestTarget, maxRuns: Int? = nil, expiresAt: String? = nil, runOnCreate: Bool? = nil) {
+        self.requestId = requestId
+        self.prompt = prompt
+        self.name = name
+        self.cadence = cadence
+        self.target = target
+        self.maxRuns = maxRuns
+        self.expiresAt = expiresAt
+        self.runOnCreate = runOnCreate
+    }
+}
+
+public enum ScheduleCreateResponsePayloadScheduleTarget: Codable, Sendable, Equatable {
+    case agent(ScheduleCreateRequestTargetAgent)
+    case newAgent(ScheduleCreateRequestTargetNewAgent)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "type"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["type"]?.stringValue {
+        case "agent":
+            if let v = try? ScheduleCreateRequestTargetAgent(from: decoder) { self = .agent(v) } else { self = .unrecognized(raw) }
+        case "new-agent":
+            if let v = try? ScheduleCreateRequestTargetNewAgent(from: decoder) { self = .newAgent(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .agent(let v): try v.encode(to: encoder)
+        case .newAgent(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
+public struct ScheduleCreateResponsePayloadSchedule: Codable, Sendable, Equatable {
+    public var id: String
+    public var name: String?
+    public var prompt: String
+    public var cadence: ScheduleCreateRequestCadence
+    public var target: ScheduleCreateResponsePayloadScheduleTarget
+    public var status: String
+    public var createdAt: String
+    public var updatedAt: String
+    public var nextRunAt: String?
+    public var lastRunAt: String?
+    public var pausedAt: String?
+    public var expiresAt: String?
+    public var maxRuns: Int?
+
+    public init(id: String, name: String? = nil, prompt: String, cadence: ScheduleCreateRequestCadence, target: ScheduleCreateResponsePayloadScheduleTarget, status: String, createdAt: String, updatedAt: String, nextRunAt: String? = nil, lastRunAt: String? = nil, pausedAt: String? = nil, expiresAt: String? = nil, maxRuns: Int? = nil) {
+        self.id = id
+        self.name = name
+        self.prompt = prompt
+        self.cadence = cadence
+        self.target = target
+        self.status = status
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.nextRunAt = nextRunAt
+        self.lastRunAt = lastRunAt
+        self.pausedAt = pausedAt
+        self.expiresAt = expiresAt
+        self.maxRuns = maxRuns
+    }
+}
+
+public struct ScheduleCreateResponsePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var schedule: ScheduleCreateResponsePayloadSchedule?
+    public var error: String?
+
+    public init(requestId: String, schedule: ScheduleCreateResponsePayloadSchedule? = nil, error: String? = nil) {
+        self.requestId = requestId
+        self.schedule = schedule
+        self.error = error
+    }
+}
+
+public struct ScheduleCreateResponse: Codable, Sendable, Equatable {
+    public var type: String = "schedule/create/response"
+    public var payload: ScheduleCreateResponsePayload
+
+    public init(payload: ScheduleCreateResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ScheduleListRequest: Codable, Sendable, Equatable {
+    public var type: String = "schedule/list"
+    public var requestId: String
+
+    public init(requestId: String) {
+        self.requestId = requestId
+    }
+}
+
+public struct ScheduleListResponsePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var schedules: [ScheduleCreateResponsePayloadSchedule]
+    public var error: String?
+
+    public init(requestId: String, schedules: [ScheduleCreateResponsePayloadSchedule], error: String? = nil) {
+        self.requestId = requestId
+        self.schedules = schedules
+        self.error = error
+    }
+}
+
+public struct ScheduleListResponse: Codable, Sendable, Equatable {
+    public var type: String = "schedule/list/response"
+    public var payload: ScheduleListResponsePayload
+
+    public init(payload: ScheduleListResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct SchedulePauseRequest: Codable, Sendable, Equatable {
+    public var type: String = "schedule/pause"
+    public var requestId: String
+    public var scheduleId: String
+
+    public init(requestId: String, scheduleId: String) {
+        self.requestId = requestId
+        self.scheduleId = scheduleId
+    }
+}
+
+public struct SchedulePauseResponse: Codable, Sendable, Equatable {
+    public var type: String = "schedule/pause/response"
+    public var payload: ScheduleCreateResponsePayload
+
+    public init(payload: ScheduleCreateResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ScheduleResumeRequest: Codable, Sendable, Equatable {
+    public var type: String = "schedule/resume"
+    public var requestId: String
+    public var scheduleId: String
+
+    public init(requestId: String, scheduleId: String) {
+        self.requestId = requestId
+        self.scheduleId = scheduleId
+    }
+}
+
+public struct ScheduleResumeResponse: Codable, Sendable, Equatable {
+    public var type: String = "schedule/resume/response"
+    public var payload: ScheduleCreateResponsePayload
+
+    public init(payload: ScheduleCreateResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ScheduleDeleteRequest: Codable, Sendable, Equatable {
+    public var type: String = "schedule/delete"
+    public var requestId: String
+    public var scheduleId: String
+
+    public init(requestId: String, scheduleId: String) {
+        self.requestId = requestId
+        self.scheduleId = scheduleId
+    }
+}
+
+public struct ScheduleDeleteResponsePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var scheduleId: String
+    public var error: String?
+
+    public init(requestId: String, scheduleId: String, error: String? = nil) {
+        self.requestId = requestId
+        self.scheduleId = scheduleId
+        self.error = error
+    }
+}
+
+public struct ScheduleDeleteResponse: Codable, Sendable, Equatable {
+    public var type: String = "schedule/delete/response"
+    public var payload: ScheduleDeleteResponsePayload
+
+    public init(payload: ScheduleDeleteResponsePayload) {
+        self.payload = payload
+    }
+}
+
+public struct ScheduleRunOnceRequest: Codable, Sendable, Equatable {
+    public var type: String = "schedule/run-once"
+    public var requestId: String
+    public var scheduleId: String
+
+    public init(requestId: String, scheduleId: String) {
+        self.requestId = requestId
+        self.scheduleId = scheduleId
+    }
+}
+
+public struct ScheduleRunOnceResponsePayloadScheduleRun: Codable, Sendable, Equatable {
+    public var id: String
+    public var scheduledFor: String
+    public var startedAt: String
+    public var endedAt: String?
+    public var status: String
+    public var agentId: String?
+    public var workspaceId: String?
+    public var output: String?
+    public var error: String?
+
+    public init(id: String, scheduledFor: String, startedAt: String, endedAt: String? = nil, status: String, agentId: String? = nil, workspaceId: String? = nil, output: String? = nil, error: String? = nil) {
+        self.id = id
+        self.scheduledFor = scheduledFor
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.status = status
+        self.agentId = agentId
+        self.workspaceId = workspaceId
+        self.output = output
+        self.error = error
+    }
+}
+
+public struct ScheduleRunOnceResponsePayloadSchedule: Codable, Sendable, Equatable {
+    public var id: String
+    public var name: String?
+    public var prompt: String
+    public var cadence: ScheduleCreateRequestCadence
+    public var target: ScheduleCreateResponsePayloadScheduleTarget
+    public var status: String
+    public var createdAt: String
+    public var updatedAt: String
+    public var nextRunAt: String?
+    public var lastRunAt: String?
+    public var pausedAt: String?
+    public var expiresAt: String?
+    public var maxRuns: Int?
+    public var runs: [ScheduleRunOnceResponsePayloadScheduleRun]
+
+    public init(id: String, name: String? = nil, prompt: String, cadence: ScheduleCreateRequestCadence, target: ScheduleCreateResponsePayloadScheduleTarget, status: String, createdAt: String, updatedAt: String, nextRunAt: String? = nil, lastRunAt: String? = nil, pausedAt: String? = nil, expiresAt: String? = nil, maxRuns: Int? = nil, runs: [ScheduleRunOnceResponsePayloadScheduleRun]) {
+        self.id = id
+        self.name = name
+        self.prompt = prompt
+        self.cadence = cadence
+        self.target = target
+        self.status = status
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.nextRunAt = nextRunAt
+        self.lastRunAt = lastRunAt
+        self.pausedAt = pausedAt
+        self.expiresAt = expiresAt
+        self.maxRuns = maxRuns
+        self.runs = runs
+    }
+}
+
+public struct ScheduleRunOnceResponsePayload: Codable, Sendable, Equatable {
+    public var requestId: String
+    public var schedule: ScheduleRunOnceResponsePayloadSchedule?
+    public var error: String?
+
+    public init(requestId: String, schedule: ScheduleRunOnceResponsePayloadSchedule? = nil, error: String? = nil) {
+        self.requestId = requestId
+        self.schedule = schedule
+        self.error = error
+    }
+}
+
+public struct ScheduleRunOnceResponse: Codable, Sendable, Equatable {
+    public var type: String = "schedule/run-once/response"
+    public var payload: ScheduleRunOnceResponsePayload
+
+    public init(payload: ScheduleRunOnceResponsePayload) {
+        self.payload = payload
+    }
+}
+
