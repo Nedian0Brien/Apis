@@ -430,7 +430,10 @@ enum DogfoodCheck {
                     live.archiveTicket(wtId)
                     let gone = Date().addingTimeInterval(60)
                     while Date() < gone, FileManager.default.fileExists(atPath: wtCwd) { try? await Task.sleep(for: .milliseconds(500)) }
-                    try? await Task.sleep(for: .seconds(2))
+                    // 브랜치는 워크트리를 치우고 티켓을 보관한 뒤에 지운다
+                    let branchGone = Date().addingTimeInterval(20)
+                    while Date() < branchGone, !git(["branch", "--list", wtBranch]).isEmpty { try? await Task.sleep(for: .milliseconds(500)) }
+                    try? await Task.sleep(for: .seconds(1))
                     UserDefaults.standard.removeObject(forKey: "chooseAnswer")
                     note("보관 → 합치고 정리 뒤 레포 main: " + git(["log", "--oneline", "-2", "main"]).replacingOccurrences(of: "\n", with: " | ")
                          + " · 워크트리 폴더 " + (FileManager.default.fileExists(atPath: wtCwd) ? "남음" : "없음")

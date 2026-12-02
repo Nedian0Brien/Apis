@@ -57,4 +57,7 @@ date: 2026-12-03
 
 ## 진행 상태
 
-- 2026-12-03: intent·spec·plan 작성. 구현 전.
+- 2026-12-03: intent·spec·plan 작성.
+- 2026-12-03: 0–5단계 구현·확인, `main`에 넣음(e9593f3aa … e3a775b7f). 시안 단계는 Dennis의 「끝까지 진행」 지시로 건너뜀.
+- 2026-12-03: 6단계 `make-app.sh --dmg` 추가. 공증(키체인 프로필)과 자동 업데이트(배포 주소, Sparkle 내려받기 허락)는 Dennis의 답을 기다림.
+- 확인 단계: `apple/ApisMac/ParityMore.swift`(stream, compact, mention, attach, rewind, git, schedule, launcher, delete). 작업 계정에서 `parity-only.txt`에 단계를 적고 `parity-prep.sh` → `aw run parity.sh`.
