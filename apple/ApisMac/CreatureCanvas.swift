@@ -19,7 +19,7 @@ struct CreatureCanvas: NSViewRepresentable {
 
     func updateNSView(_ view: CreatureNSView, context: Context) {
         view.mk = mk
-        view.picture = picture
+        view.make = picture
         view.run(every: interval)
         view.redraw()
     }
@@ -33,13 +33,27 @@ struct CreatureCanvas: NSViewRepresentable {
 
 final class CreatureNSView: NSView {
     var mk = 54.0
-    var picture: (@MainActor (Double) -> CreaturePicture)?
+    var make: (@MainActor (Double) -> CreaturePicture)?
     private var timer: Timer?
     private var every: Double?
     private var image: CGImage?
     private let renderer = ImageRenderer(content: AnyView(EmptyView()))
 
     override var isFlipped: Bool { true }
+    /// 그림을 층(layer)에 바로 건넨다: 그릴 때 그림을 다시 옮겨 그리지 않는다. 마크 밖의 여백까지 펼친 아래층을 쓴다
+    private let picture = CALayer()
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { placeContents() }
+    private func placeContents() {
+        guard let layer else { return }
+        if picture.superlayer !== layer { layer.addSublayer(picture); layer.masksToBounds = false }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let out = mk * CreatureCanvas.pad
+        picture.frame = CGRect(x: -out, y: -out, width: mk + 2 * out, height: mk + 2 * out)
+        picture.contentsScale = window?.backingScaleFactor ?? 2
+        picture.contents = image
+        CATransaction.commit()
+    }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override var acceptsFirstResponder: Bool { false }
 
@@ -58,19 +72,20 @@ final class CreatureNSView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        wantsLayer = true
         if window == nil { timer?.invalidate(); timer = nil; every = nil }
     }
 
     func redraw() {
-        guard let picture, window != nil else { return }
+        guard let make, window != nil else { return }
         let side = mk * (1 + 2 * CreatureCanvas.pad)
-        let pic = picture(Date().timeIntervalSinceReferenceDate)
+        let pic = make(Date().timeIntervalSinceReferenceDate)
         // 그림 판은 창의 환경을 물려받지 않는다: 테마를 직접 건넨다
         renderer.content = AnyView(pic.frame(width: side, height: side).environment(\.colorScheme, pic.scheme))
         renderer.scale = window?.backingScaleFactor ?? 2
         renderer.isOpaque = false
         image = renderer.cgImage
-        needsDisplay = true
+        if layer != nil { placeContents() } else { needsDisplay = true }
     }
 
     override func draw(_ dirtyRect: NSRect) {
