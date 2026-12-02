@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// 에이전트 프로바이더의 로고. 경로는 Paseo 앱의 아이콘(`packages/app/src/components/icons/claude-icon.tsx`,
-/// `codex-icon.tsx`, `opencode-icon.tsx`)에서 그대로 옮겼고, 그 아이콘처럼 글자 색 한 가지로 칠한다.
+/// `codex-icon.tsx`, `opencode-icon.tsx`)에서 그대로 옮겼다. 색은 각 브랜드의 것이다.
+///   Claude Code  #D97757 (LobeHub 아이콘 `claudecode-color.svg`의 fill)
+///   OpenCode     잉크 #1F1F1F, 안쪽 20% / 어두운 바탕 #EEEEEE, 안쪽 28% (opencode.ai/brand)
+///   Codex        OpenAI 마크는 한 색(흑백)으로만 쓰므로 글자 색
 struct ProviderLogo: View {
     let name: String
     var size = 18.0
-    var color: ThemeColor = Tok.fg
+    /// 정하지 않으면 브랜드 색
+    var color: ThemeColor?
     @Environment(\.colorScheme) private var scheme
 
     /// 로고가 있는 프로바이더(설정·첫 실행 안내의 이름)
@@ -16,8 +20,18 @@ struct ProviderLogo: View {
         switch name {
         case "Claude Code": return (CGRect(x: 0, y: 0, width: 24, height: 24), [(claude, 1)])
         case "Codex": return (CGRect(x: 0, y: 0, width: 24, height: 24), [(codex, 1)])
-        case "OpenCode": return (CGRect(x: 96, y: 64, width: 288, height: 384), [(openCodeInner, 0.4), (openCodeOuter, 1)])
+        case "OpenCode": return (CGRect(x: 96, y: 64, width: 288, height: 384), [(openCodeInner, -1), (openCodeOuter, 1)])
         default: return nil
+        }
+    }
+
+    /// 브랜드 색(정하지 않으면 글자 색)
+    private var ink: ThemeColor {
+        if let color { return color }
+        switch name {
+        case "Claude Code": return ThemeColor(light: 0xD97757, dark: 0xD97757)
+        case "OpenCode": return ThemeColor(light: 0x1F1F1F, dark: 0xEEEEEE)
+        default: return Tok.fg
         }
     }
 
@@ -28,8 +42,11 @@ struct ProviderLogo: View {
             let k = min(sz.width / box.width, sz.height / box.height)
             let t = CGAffineTransform(translationX: (sz.width - box.width * k) / 2, y: (sz.height - box.height * k) / 2)
                 .scaledBy(x: k, y: k).translatedBy(x: -box.minX, y: -box.minY)
+            let base = ink.color(scheme)
             for (d, a) in parts {
-                c.fill(SVGPath.path(d).applying(t), with: .color(color.color(scheme).opacity(a)), style: FillStyle(eoFill: true))
+                // -1: OpenCode 안쪽 칸(브랜드의 잉크 20%, 어두운 바탕 28%)
+                let op = a < 0 ? (color == nil && name == "OpenCode" ? (scheme == .dark ? 0.28 : 0.2) : 0.4) : a
+                c.fill(SVGPath.path(d).applying(t), with: .color(base.opacity(op)), style: FillStyle(eoFill: true))
             }
         }
         .frame(width: size, height: size)
