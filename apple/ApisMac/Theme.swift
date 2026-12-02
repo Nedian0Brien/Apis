@@ -43,7 +43,7 @@ struct ThemeColor: ShapeStyle, Sendable {
 }
 
 /// 프로토타입의 색. 값은 design 레포 `works/2026-11-apis-logo/chat-levels.html`의 두 테마에서 옮겼다.
-/// 밝은 테마의 포인트 색은 페일 티타늄이고, 어두운 테마의 포인트 색은 웜 플래티넘이다.
+/// 포인트 색은 두 테마 모두 티타늄 계열이다(어두운 테마는 바탕에 맞게 밝힌 것, Dennis 2026-12-02). 마크 자체의 색은 따로 둔다.
 enum Theme {
     static let background = ThemeColor(light: 0xf3f4f5, dark: 0x000000)
     static let panel = ThemeColor(light: 0xffffff, dark: 0x0a0a0c)
@@ -60,9 +60,9 @@ enum Theme {
     static let muted = ThemeColor(light: 0x6b7178, dark: 0x7c8289)
     static let dim = ThemeColor(light: 0x868b93, dark: 0x8a8f98)
     /// 답 앞의 점.
-    static let accent = ThemeColor(light: 0x7088a9, dark: 0xbdb5a8)
+    static let accent = ThemeColor(light: 0x7088a9, dark: 0x8fa5c4)
     /// "펼치기"와 "접기" 글자.
-    static let accentText = ThemeColor(light: 0x4a6282, dark: 0xbdb5a8)
+    static let accentText = ThemeColor(light: 0x4a6282, dark: 0xa9bdd9)
     /// 통계 사이의 가운뎃점.
     static let separator = ThemeColor(light: 0xb4b8be, dark: 0x4b4e55)
     static let plus = ThemeColor(light: 0x3f7d5a, dark: 0x8fb09a)

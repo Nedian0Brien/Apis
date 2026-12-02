@@ -122,6 +122,8 @@ final class ZoomModel {
         boardDock.model = "새 티켓"
         settings["model"] = "Opus 5.5"
         settings["effort"] = "보통"
+        // 설정의 「새 티켓」 기본값
+        if let saved = defaults.dictionary(forKey: "ticketDefaults") as? [String: String] { for (k, v) in saved { settings[k] = v } }
         boardDock.captionRest = ""
         goal = zoom
         level = zoom.rounded()
@@ -175,6 +177,10 @@ final class ZoomModel {
     var bornAt: [String: Double] = [:]
     /// 놓인 도구가 끝난 시각(육각형이 닫히고 결과가 나타난다)
     var landedAt: [String: Double] = [:]
+    /// 설정이 본문 자리에 펼쳐져 있는지(사이드바의 다른 것을 누르면 닫힌다)
+    var settingsOpen = false
+    /// 설정에서 펼쳐 둔 고르는 줄
+    var settingsPick: String?
     /// 받침에서 묻고 있는 워크트리 끝맺기(티켓, 상태)
     @ObservationIgnored var pendingMerge: (String, AgentStore.WorktreeStatus)?
     /// 받침이 움직이는 동안(그리기, 감기, 쌓인 것) 화면이 프레임마다 다시 그린다
@@ -313,6 +319,7 @@ final class ZoomModel {
     /// 칸반에서 티켓으로 들어갈 때 부른다. 같은 티켓에 다시 들어가도 접고 펼친 상태와 스크롤이 처음으로 돌아간다.
     func select(ticket id: String) {
         guard tickets.contains(where: { $0.id == id }) else { return }
+        settingsOpen = false
         ticketID = id
         resetFolding()
         // 쓰던 글과 쌓인 말은 티켓마다 남긴다
@@ -332,6 +339,7 @@ final class ZoomModel {
     /// 칸반 카드나 사이드바 줄을 눌렀다: 그 티켓으로 가고, 칸반이면 들어간다.
     func open(ticketNamed name: String) {
         guard let t = tickets.first(where: { $0.title == name }) else { return }
+        settingsOpen = false
         if t.id != ticketID { select(ticket: t.id) }
         if zoom < 0.5 { snap(to: 1) }
     }
@@ -526,6 +534,7 @@ final class ZoomModel {
     /// 목표 단계로 스프링처럼 다가간다. 넘치지 않고 멎는 감쇠를 쓴다.
     /// 단계가 바뀌면 클릭으로 따로 접고 펼친 턴을 기본으로 되돌린다. 확대는 모든 턴의 기준을 다시 정하는 조작이다.
     func snap(to target: Double) {
+        settingsOpen = false
         let next = min(3, max(0, target))
         if next != level {
             if level < 1 { anchor = .bottom }

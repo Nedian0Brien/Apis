@@ -33,7 +33,7 @@ extension LiveLink {
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                try await self.store.mergeToBase(st)
+                try await self.store.mergeToBase(st, squash: UserDefaults.standard.string(forKey: "mergeStrategy") == "squash")
             } catch {
                 self.model?.liveError("\(st.base)에 합치지 못했다: " + Self.reason(error))
                 return

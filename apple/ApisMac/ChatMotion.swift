@@ -191,6 +191,6 @@ struct Shimmer: View {
 
 /// 물결과 선 끝의 빛 색(design `src/chat_kit.css`의 --ch-wave, --ch-trail).
 enum MotionTone {
-    static let wave = ThemeColor(light: Tok.accent.light.opacity(0.55), dark: Color(.sRGB, red: 189 / 255, green: 181 / 255, blue: 168 / 255, opacity: 0.55))
+    static let wave = ThemeColor(light: Tok.accent.light.opacity(0.55), dark: Color(.sRGB, red: 143 / 255, green: 165 / 255, blue: 196 / 255, opacity: 0.55))
     static let trail = ThemeColor(light: Tok.accent.light.opacity(0.6), dark: Color(.sRGB, red: 236 / 255, green: 238 / 255, blue: 241 / 255, opacity: 0.55))
 }

@@ -114,6 +114,12 @@ struct WindowView: View {
                     .opacity(chatIn)
                     .allowsHitTesting(e > 0.98)
                 }
+                // 설정: 본문 자리(칸반·대화 위)에 펼쳐진다
+                if model.settingsOpen {
+                    SettingsView(model: model)
+                        .frame(width: mainW, height: size.height)
+                        .transition(.opacity)
+                }
             }
             .frame(width: mainW, height: size.height, alignment: .topLeading)
         }
@@ -245,7 +251,7 @@ struct Sidebar: View {
             Lights().frame(height: 44, alignment: .center).padding(.leading, 8)
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: { model.newTicket() })
-                SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5, action: { model.snap(to: 0) })
+                SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5 && !model.settingsOpen, action: { model.snap(to: 0) })
                 SideButton(icon: "find", text: "찾기", key: "⌘K", action: { model.openFinder() })
                 SideButton(icon: "clock", text: "예약 작업")
             }
@@ -312,7 +318,7 @@ struct Sidebar: View {
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "프로젝트 추가", action: { model.addProject() })
                 SideButton(icon: "host", text: AppTools.remoteHost ?? "이 Mac", small: model.connectionLabel)
-                SideButton(icon: "gear", text: "설정")
+                SideButton(icon: "gear", text: "설정", key: "⌘,", on: model.settingsOpen, action: { model.settingsOpen = true })
             }
         }
         .padding(.horizontal, 10).padding(.bottom, 10)

@@ -136,6 +136,15 @@ final class DaemonHost {
         return (d.bool(forKey: "relayEnabled"), endpoint, tls)
     }
 
+    /// 설정의 「밖에서 접속」: 데몬을 다시 띄워야 하므로 먼저 묻는다(일하던 티켓이 멈춘다).
+    func setRelay(_ on: Bool) async {
+        guard Self.relaySettings.enabled != on else { return }
+        let verb = on ? "켜기" : "끄기"
+        guard AppTools.choose("밖에서 접속을 \(on ? "켤" : "끌")까요?", "데몬이 다시 뜨고, 일하던 티켓은 멈춘다.", buttons: [verb, "취소"]) == verb else { return }
+        UserDefaults.standard.set(on, forKey: "relayEnabled")
+        await restart()
+    }
+
     /// 릴레이를 켜고 데몬을 다시 띄운다(하던 에이전트는 멈춘다).
     func enableRelay() async {
         UserDefaults.standard.set(true, forKey: "relayEnabled")

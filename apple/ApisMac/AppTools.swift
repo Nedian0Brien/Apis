@@ -104,6 +104,27 @@ enum AppTools {
         return buttons.indices.contains(r) ? buttons[r] : ""
     }
 
+    /// 폴더를 고른다(프로젝트 추가, 홈 레포)
+    static func chooseFolder(_ prompt: String, _ message: String) -> String? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = prompt
+        panel.message = message
+        return panel.runModal() == .OK ? panel.url?.path : nil
+    }
+
+    /// 에이전트가 일하는 곳을 바꾼다: 원격 호스트를 적거나 이 Mac으로 돌아간다
+    static func chooseHost() {
+        if remoteHost != nil, choose("이 Mac의 데몬으로 돌아갈까요?", "앱이 다시 열린다.", buttons: ["이 Mac으로", "취소"]) == "이 Mac으로" {
+            relaunch(remote: nil); return
+        }
+        if let host = ask("원격 데몬에 연결", "SSH로 들어갈 수 있는 호스트의 이름을 적는다(키로 들어가는 호스트). 그 호스트의 데몬(기본 포트 6767)에 붙는다. 다른 포트면 호스트:포트로 적는다.", placeholder: "devbox 또는 devbox:6767") {
+            relaunch(remote: host)
+        }
+    }
+
     static func tell(_ text: String) {
         let alert = NSAlert()
         alert.messageText = text

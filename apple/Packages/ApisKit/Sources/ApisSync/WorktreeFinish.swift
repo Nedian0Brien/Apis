@@ -28,8 +28,8 @@ extension AgentStore {
     }
 
     /// 워크트리의 브랜치를 기준 브랜치에 합친다. 실패하면 그 까닭을 던진다(충돌 등).
-    public func mergeToBase(_ status: WorktreeStatus) async throws {
-        let r = try await conn.request({ id in CheckoutMergeRequest(cwd: status.cwd, baseRef: status.base, strategy: "merge", requireCleanTarget: true, requestId: id) },
+    public func mergeToBase(_ status: WorktreeStatus, squash: Bool = false) async throws {
+        let r = try await conn.request({ id in CheckoutMergeRequest(cwd: status.cwd, baseRef: status.base, strategy: squash ? "squash" : "merge", requireCleanTarget: true, requestId: id) },
                                        as: CheckoutMergeResponse.self, timeout: 120)
         if !r.payload.success { throw DaemonConnection.Failure.rpc(type: "checkout_merge_request", message: r.payload.error?.message ?? "합치지 못했다", code: nil) }
     }

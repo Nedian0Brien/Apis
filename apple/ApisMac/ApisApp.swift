@@ -12,14 +12,7 @@ struct PairMenuButton: View {
 struct ApisApp: App {
     @State private var model: ZoomModel
 
-    /// 실행 인자 `-theme light`나 `-theme dark`로 테마를 고정한다. 없으면 시스템을 따른다.
-    static let scheme: ColorScheme? = {
-        switch UserDefaults.standard.string(forKey: "theme") {
-        case "light": .light
-        case "dark": .dark
-        default: nil
-        }
-    }()
+    // 테마는 `AppTheme`이 앱 전체에 건다(`-theme light|dark` 실행 인자, 설정의 테마).
 
     /// 앱이 띄운 데몬(또는 `-daemon ws://…`, `-ssh 호스트`로 정한 데몬)에 붙는다.
     init() {
@@ -39,18 +32,20 @@ struct ApisApp: App {
     var body: some Scene {
         WindowGroup("Apis") {
             ZoomScreen(model: model)
-                .preferredColorScheme(Self.scheme)
                 .background(WindowTuner())
-                .onAppear { WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model); DogfoodCheck.run(model); PerfCheck.run(model); PerfReplay.run(model); TypeCheck.run(model) }
+                .onAppear { AppTheme.apply(); WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model); DogfoodCheck.run(model); PerfCheck.run(model); PerfReplay.run(model); TypeCheck.run(model) }
         }
         .defaultSize(width: 1240, height: 800)
         Window("iPhone·iPad 연결", id: "pair") {
             PairWindow(model: model)
-                .preferredColorScheme(Self.scheme)
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("설정…") { model.settingsOpen = true }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("새 티켓") { model.newTicket() }
                     .keyboardShortcut("n", modifiers: .command)

@@ -16,6 +16,8 @@ enum WindowShot {
                 model.select(ticket: t.id)
             }
             if d.object(forKey: "shotzoom") != nil { model.snap(to: d.double(forKey: "shotzoom")) }
+            // `-shotsettings <줄>`: 설정을 열고 그 줄을 펼친다(none이면 펼치지 않는다)
+            if let pick = d.string(forKey: "shotsettings") { model.settingsOpen = true; model.settingsPick = pick == "none" ? nil : pick }
             try? await Task.sleep(for: .seconds(1.2))
             // `-shotinput <글>`: 터미널 탭이면 그 글과 Enter를 넣고 출력이 올 때까지 기다린다
             if let text = d.string(forKey: "shotinput"), let id = model.live.terminal.current {

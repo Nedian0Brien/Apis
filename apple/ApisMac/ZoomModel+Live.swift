@@ -134,6 +134,7 @@ extension ZoomModel {
 
     /// 새 티켓(⌘N): 칸반으로 가서 판 아래의 받침을 꺼낸다.
     func newTicket() {
+        settingsOpen = false
         snap(to: 0)
         boardDock.question = "무엇을 할까요?"
         boardDock.drawAt = now
