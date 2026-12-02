@@ -412,17 +412,18 @@ final class LiveLink {
     static let effortIds = ["낮음": "low", "보통": "medium", "높음": "high", "아주 높음": "xhigh", "최대": "max"]
     static let modeIds = ["매번 묻기": "default", "고칠 때 묻지 않음": "acceptEdits", "계획만": "plan", "묻지 않음": "bypassPermissions"]
 
-    /// 지금 보는 티켓에 바로 적용한다(다음 턴부터).
-    func apply(_ key: String, _ value: String, to agentId: String) {
+    /// 지금 보는 티켓에 바로 적용한다(다음 턴부터). `id`는 데몬의 id(모델, 생각 깊이, 권한 모드)다.
+    /// 데몬이 거절하면 고른 값을 거두고 이유를 보인다.
+    func apply(_ key: String, id: String, to agentId: String) {
         Task {
             do {
                 switch key {
-                case "model": if let id = self.modelId(value) { try await store.setModel(agentId, model: id) }
-                case "effort": if let id = Self.effortIds[value] { try await store.setThinking(agentId, option: id) }
-                case "perm": if let id = Self.modeIds[value] { try await store.setMode(agentId, mode: id) }
+                case "model": try await store.setModel(agentId, model: id)
+                case "effort": try await store.setThinking(agentId, option: id)
+                case "perm": try await store.setMode(agentId, mode: id)
                 case "speed":
                     // Claude의 빠른 모드(controls의 fast_mode)
-                    let on = value == "빠름"
+                    let on = id == "on"
                     let r = try await store.conn.request({ rid in
                         SetAgentFeatureRequestMessage(agentId: agentId, featureId: "fast_mode", value: .bool(on), requestId: rid)
                     }, as: SetAgentFeatureResponseMessage.self)
@@ -433,7 +434,8 @@ final class LiveLink {
                 default: break
                 }
             } catch {
-                model?.liveError(error.localizedDescription)
+                model?.ticketPicks[agentId]?[key] = nil
+                model?.liveError("바꾸지 못했다: " + Self.reason(error))
             }
         }
     }
@@ -503,7 +505,11 @@ final class LiveLink {
 
     private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = []) {
         let settings = model?.settings ?? [:]
-        let provider = ["Codex": "codex", "OpenCode": "opencode"][settings["provider"] ?? ""] ?? "claude"
+        let provider = ZoomModel.providerIds[settings["provider"] ?? ""] ?? "claude"
+        // 고른 값을 그 프로바이더의 데몬 id로(Codex·OpenCode도 모델·권한·생각 깊이를 그대로 넘긴다)
+        let modelId = model?.optionId("model", settings["model"] ?? "", provider: provider)
+        let modeId = model?.optionId("perm", settings["perm"] ?? "", provider: provider)
+        let thinkingId = model?.options("effort", provider: provider, model: modelId).first { $0.label == settings["effort"] }?.id
         Task {
             do {
                 let claude = provider == "claude"
@@ -511,9 +517,9 @@ final class LiveLink {
                 let branch = worktreeBranch(for: cwd, prompt: prompt, key: key)
                 let id = try await store.create(
                     cwd: cwd, prompt: prompt, provider: provider,
-                    model: claude ? settings["model"].flatMap { self.modelId($0) } : nil,
-                    modeId: claude ? settings["perm"].flatMap { Self.modeIds[$0] } : nil,
-                    thinking: claude ? settings["effort"].flatMap { Self.effortIds[$0] } : nil,
+                    model: modelId,
+                    modeId: modeId,
+                    thinking: thinkingId,
                     title: nil,
                     mcpServers: Self.benchServer(key: key),
                     labels: ["apisBench": key],

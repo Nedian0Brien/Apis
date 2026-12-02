@@ -33,7 +33,7 @@ struct ApisApp: App {
         WindowGroup("Apis") {
             ZoomScreen(model: model)
                 .background(WindowTuner())
-                .onAppear { AppTheme.apply(); WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model); DogfoodCheck.run(model); PerfCheck.run(model); PerfReplay.run(model); TypeCheck.run(model) }
+                .onAppear { AppTheme.apply(); WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model); DogfoodCheck.run(model); ParityCheck.run(model); PerfCheck.run(model); PerfReplay.run(model); TypeCheck.run(model) }
         }
         .defaultSize(width: 1240, height: 800)
         Window("iPhone·iPad 연결", id: "pair") {

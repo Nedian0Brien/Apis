@@ -517,7 +517,18 @@ public final class AgentStore {
 
     /// 에이전트를 지운다(도우미 에이전트 정리, 시험 정리).
     public func delete(_ agentId: String) async {
-        _ = try? await conn.request { id in (try? JSONValue.from(DeleteAgentRequestMessage(agentId: agentId, requestId: id))) ?? .null }
+        try? await deleteTicket(agentId)
+    }
+
+    /// 티켓을 지운다(되돌릴 수 없다: 데몬의 기록과 대화가 지워진다). 데몬은 지운 클라이언트에 agent_deleted로만 답하므로 여기서 목록에서 뺀다.
+    public func deleteTicket(_ agentId: String) async throws {
+        _ = try await conn.request({ id in (try? JSONValue.from(DeleteAgentRequestMessage(agentId: agentId, requestId: id))) ?? .null }, timeout: 60)
+        agents[agentId] = nil
+        timelines[agentId] = nil
+        timelineVersion[agentId, default: 0] += 1
+        permissions[agentId] = nil
+        watched.remove(agentId)
+        bump()
     }
 
     /// 보관한 티켓을 되살린다.

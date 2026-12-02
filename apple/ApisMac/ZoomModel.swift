@@ -103,6 +103,8 @@ final class ZoomModel {
     var finderSearching = false
     /// 닫은 티켓 오류(같은 오류는 다시 띄우지 않는다)
     var dismissedProblem: String?
+    /// 연 티켓에서 고른 값(데몬이 새 값을 알려 오기 전까지 보인다)
+    var ticketPicks: [String: [String: String]] = [:]
     @ObservationIgnored var finderSearchTask: Task<Void, Never>?
     var sentPicks: [String: [Int: [CtxLine]]] = [:]
     /// 티켓마다 에이전트가 쓸 수 있는 명령(이름, 설명)

@@ -170,8 +170,8 @@ struct MarkOverlay: View {
     private func body(_ role: MarkRole, hot: Bool, right: Bool) -> some View {
         if !hot {
             HStack(spacing: 8) {
-                Text(role.pick ? model.setting(role.key) : role.hint)
-                if role.key == "effort" { Pips(role: role, value: model.setting("effort")) }
+                Text(role.pick ? (model.shown(role.key).isEmpty ? "없음" : model.shown(role.key)) : role.hint)
+                if role.key == "effort" { Pips(names: model.options("effort").map(\.label), value: model.shown("effort")) }
             }
             .font(.system(size: 16.5, weight: .semibold)).tracking(-0.165)
             .foregroundStyle(Tok.fg)
@@ -222,12 +222,12 @@ struct FaceShape: Shape {
 
 /// 생각 깊이의 단계(막대 다섯, 높이 5부터 2씩)
 struct Pips: View {
-    let role: MarkRole
+    let names: [String]
     let value: String
     var body: some View {
-        let level = role.items.firstIndex { $0.0 == value } ?? 0
+        let level = names.firstIndex { $0 == value } ?? 0
         HStack(alignment: .bottom, spacing: 2) {
-            ForEach(role.items.indices, id: \.self) { i in
+            ForEach(names.indices, id: \.self) { i in
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(i <= level ? AnyShapeStyle(.foreground) : AnyShapeStyle(Tok.bracket.opacity(0.45)))
                     .frame(width: 3, height: 5 + Double(i) * 2)
@@ -245,11 +245,11 @@ struct OptionList: View {
     @State private var appeared = false
 
     var body: some View {
-        let items: [(String, String)] = role.key == "model" ? model.modelChoices.map { ($0, "") }
-            : role.key == "cmd" ? (model.liveCommands[model.ticketID] ?? []) : role.items
+        let items: [(String, String)] = role.key == "cmd" ? (model.liveCommands[model.ticketID] ?? [])
+            : role.pick ? model.options(role.key).map { ($0.label, "") } : role.items
         let list = VStack(alignment: right ? .leading : .trailing, spacing: 1) {
             ForEach(Array(items.enumerated()), id: \.offset) { j, item in
-                let on = role.pick && model.setting(role.key) == item.0
+                let on = role.pick && model.shown(role.key) == item.0
                 Button {
                     if role.pick { model.choose(role.key, item.0) }
                     else { model.useCommand(item.0); close() }
@@ -304,16 +304,17 @@ struct EffortSlider: View {
     let role: MarkRole
 
     var body: some View {
-        let names = role.items.map(\.0)
-        let index = names.firstIndex(of: model.setting("effort")) ?? 0
+        let options = model.options("effort").map(\.label)
+        let names = options.isEmpty ? ["없음"] : options
+        let index = names.firstIndex(of: model.shown("effort")) ?? 0
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text(names[index]).font(.system(size: 16.5, weight: .semibold)).tracking(-0.165)
-                Pips(role: role, value: names[index])
+                Pips(names: names, value: names[index])
             }
             .frame(height: 26)
             GeometryReader { geo in
-                let w = geo.size.width, fill = Double(index) / Double(names.count - 1)
+                let w = geo.size.width, fill = names.count > 1 ? Double(index) / Double(names.count - 1) : 0
                 ZStack(alignment: .leading) {
                     Capsule().fill(Tok.fg.opacity(0.18)).frame(height: 4)
                     Capsule().fill(Tok.accent).frame(width: w * fill, height: 4)
@@ -324,8 +325,9 @@ struct EffortSlider: View {
                 .frame(height: 20)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                    guard !options.isEmpty else { return }
                     let i = Int((clamp01(v.location.x / w) * Double(names.count - 1)).rounded())
-                    model.choose("effort", names[i])
+                    if names[i] != model.shown("effort") { model.choose("effort", names[i]) }
                 })
             }
             .frame(height: 20)
@@ -349,7 +351,7 @@ struct SpeedToggle: View {
     let role: MarkRole
 
     var body: some View {
-        let off = role.items[0].0, on = role.items[1].0, fast = model.setting("speed") == on
+        let off = role.items[0].0, on = role.items[1].0, fast = model.shown("speed") == on
         Button { model.choose("speed", fast ? off : on) } label: {
             HStack(spacing: 10) {
                 ZStack(alignment: .leading) {

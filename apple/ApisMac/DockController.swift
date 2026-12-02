@@ -260,11 +260,30 @@ extension ZoomModel {
 
     /// 하나를 골라 둔다. 프로바이더를 바꾸면 그 프로바이더의 첫 모델이 된다. 받침 위의 꼬리표가 따라 바뀐다.
     func choose(_ key: String, _ value: String) {
+        if let t = pickTicket {
+            // 연 티켓: 그 티켓에 바로 적용한다(다음 턴부터). 프로바이더는 티켓을 만든 뒤 바꿀 수 없다
+            if key == "provider" {
+                if Self.providerIds[value] != t.snapshot.provider {
+                    settings["provider"] = value
+                    conformSettings(to: Self.providerIds[value] ?? "claude")
+                    liveError("이 티켓은 \(Self.providerLabel(t.snapshot.provider))로 일한다. \(value)는 새 티켓부터 쓴다")
+                }
+                return
+            }
+            guard let id = optionId(key, value, provider: t.snapshot.provider) ?? (key == "speed" ? (value == "빠름" ? "on" : "off") : nil) else { return }
+            ticketPicks[t.id, default: [:]][key] = value
+            live.apply(key, id: id, to: t.id)
+            if key == "model" {
+                // 모델을 바꾸면 그 모델에 없는 생각 깊이는 기본값으로 돌아간다
+                ticketPicks[t.id]?["effort"] = nil
+            }
+            return
+        }
         settings[key] = value
-        if !ticketID.isEmpty { live.apply(key, value, to: ticketID) }
-        if key == "provider" { settings["model"] = modelChoices.first ?? "" }
+        if key == "provider" { conformSettings(to: Self.providerIds[value] ?? "claude") }
+        if key == "model" { conformSettings(to: Self.providerIds[setting("provider")] ?? "claude") }
         dock.model = setting("model")
-        dock.captionRest = " · " + setting("provider") + " · " + setting("perm") + (setting("speed") == "표준" ? "" : " · " + setting("speed"))
+        dock.captionRest = " · " + setting("provider") + (setting("perm").isEmpty ? "" : " · " + setting("perm")) + (setting("speed") == "빠름" ? " · 빠름" : "")
     }
 
     /// 명령을 고르면 채우는 자리의 맨 앞에 들어간다(이미 있던 명령은 바뀐다).

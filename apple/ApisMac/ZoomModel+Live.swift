@@ -88,7 +88,7 @@ extension ZoomModel {
     /// 받침 위의 꼬리표: 모델, 프로바이더, 권한
     func liveCaption(model: String?, provider: String, mode: String?) {
         let name = model.map(Self.modelLabel) ?? dock.model
-        let prov = provider == "codex" ? "Codex" : provider == "claude" ? "Claude Code" : provider
+        let prov = Self.providerLabel(provider)
         let rest = " · " + prov + (mode.map { " · " + Self.modeLabel($0) } ?? "")
         if dock.model != name { dock.model = name }
         if dock.captionRest != rest { dock.captionRest = rest }
@@ -106,13 +106,7 @@ extension ZoomModel {
     }
 
     static func modeLabel(_ id: String) -> String {
-        switch id {
-        case "default": "고칠 때 물음"
-        case "acceptEdits": "고칠 때 묻지 않음"
-        case "bypassPermissions", "full-access": "묻지 않음"
-        case "plan": "계획만"
-        default: id
-        }
+        modeNames[id] ?? id
     }
 
     func liveError(_ message: String) {
@@ -164,21 +158,8 @@ extension ZoomModel {
         }
     }
 
-    /// 커진 마크의 모델 면: 실제 데몬에서는 데몬의 Claude 모델 목록에 있는 것만
-    var modelChoices: [String] {
-        let provider = setting("provider")
-        if provider == "Claude Code" {
-            // 데몬 목록에서 계열(Opus, Sonnet 등)마다 맨 앞(최신)의 것만. 지금 고른 것이 빠지면 함께 둔다
-            if let list = live.store.models["claude"], !list.isEmpty {
-                var seen: Set<String> = []
-                var out = list.filter { seen.insert(String($0.label.split(separator: " ").first ?? "")).inserted }.map(\.label)
-                if let cur = settings["model"], !out.contains(cur), list.contains(where: { $0.label == cur }) { out.append(cur) }
-                return out
-            }
-            return ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]
-        }
-        return MarkRole.models[provider] ?? []
-    }
+    /// 커진 마크의 모델 면: 데몬의 모델 목록(프로바이더마다)
+    var modelChoices: [String] { options("model").map(\.label) }
 
     /// 지금 티켓의 마지막 답을 클립보드에
     func copyLastAnswer() {

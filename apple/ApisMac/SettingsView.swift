@@ -46,15 +46,25 @@ struct SettingsView: View {
 
     private var ticketGroup: some View {
         SettingsGroup(head: "새 티켓", note: "마크의 여섯 면이 처음 고르는 값", mark: true) {
+            let provider = ZoomModel.providerIds[model.setting("provider")] ?? "claude"
+            let modelId = model.optionId("model", model.setting("model"), provider: provider)
             pick("provider", "모델 프로바이더", ["Claude Code", "Codex", "OpenCode"].map { ($0, "") }, current: model.setting("provider")) { model.setDefault("provider", $0) }
-            pick("model", "모델", model.modelChoices.map { ($0, "") }, current: model.setting("model")) { model.setDefault("model", $0) }
-            SettingsRow(name: "생각 깊이") {
-                StepSlider(steps: Self.depths, value: model.setting("effort")) { model.setDefault("effort", $0) }
+            pick("model", "모델", model.options("model", provider: provider).map { ($0.label, "") }, current: model.setting("model")) { model.setDefault("model", $0) }
+            let depths = model.options("effort", provider: provider, model: modelId).map(\.label)
+            if depths.count > 1 {
+                SettingsRow(name: "생각 깊이") {
+                    StepSlider(steps: depths, value: model.setting("effort")) { model.setDefault("effort", $0) }
+                }
             }
-            SettingsRow(name: "빠르게", note: "같은 모델을 더 빨리, 쓰는 양은 더 많이") {
-                SettingsSwitch(on: model.setting("speed") == "빠름") { model.setDefault("speed", $0 ? "빠름" : "표준") }
+            if provider == "claude" {
+                SettingsRow(name: "빠르게", note: "같은 모델을 더 빨리, 쓰는 양은 더 많이") {
+                    SettingsSwitch(on: model.setting("speed") == "빠름") { model.setDefault("speed", $0 ? "빠름" : "표준") }
+                }
             }
-            pick("perm", "권한", Self.perms, current: model.setting("perm")) { model.setDefault("perm", $0) }
+            let perms = provider == "claude" ? Self.perms : model.options("perm", provider: provider).map { ($0.label, "") }
+            if !perms.isEmpty {
+                pick("perm", "권한", perms, current: model.setting("perm")) { model.setDefault("perm", $0) }
+            }
         }
     }
 
@@ -379,7 +389,7 @@ extension ZoomModel {
     /// 새 티켓의 기본값을 바꾼다(앱을 다시 열어도 남는다). 지금 보는 티켓은 그대로다.
     func setDefault(_ key: String, _ value: String) {
         settings[key] = value
-        if key == "provider" { settings["model"] = modelChoices.first ?? "" }
+        if key == "provider" || key == "model" { conformSettings(to: Self.providerIds[setting("provider")] ?? "claude") }
         var saved = UserDefaults.standard.dictionary(forKey: "ticketDefaults") as? [String: String] ?? [:]
         for k in ["provider", "model", "effort", "speed", "perm"] { saved[k] = settings[k] }
         UserDefaults.standard.set(saved, forKey: "ticketDefaults")
