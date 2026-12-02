@@ -11,7 +11,9 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 APPLE=$(cd "$HERE/.." && pwd)
 SRC=${APIS_SOURCE:-$(git -C "$APPLE" worktree list | head -1 | awk '{print $1}')}
-NODE=${APIS_NODE_SOURCE:-"$HOME/Library/Application Support/Codex/artifact-sessions/runtime-generations/generation-CRQ1sW/runtime/bin/node"}
+# 다른 라이브러리에 기대지 않는 Node: 지금 있는 Codex 런타임 세대 중 가장 최근 것(세대 폴더 이름은 업데이트마다 바뀐다).
+# Homebrew의 node는 libuv 등 Homebrew 라이브러리에 기대므로 앱에 넣을 수 없다.
+NODE=${APIS_NODE_SOURCE:-$(ls -td "$HOME/Library/Application Support/Codex/artifact-sessions/runtime-generations"/*/runtime/bin/node(N) 2>/dev/null | head -1)}
 SIGN_ID=${APIS_SIGN_ID:-"Developer ID Application"}
 INSTALL=0
 NOTARY=""
@@ -23,7 +25,7 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-[[ -x "$NODE" ]] || { echo "Node 실행 파일이 없다: $NODE"; exit 1; }
+[[ -x "$NODE" ]] || { echo "Node 실행 파일이 없다: ${NODE:-(Codex 런타임 없음)}. APIS_NODE_SOURCE로 다른 라이브러리에 기대지 않는 node를 지정한다"; exit 1; }
 otool -L "$NODE" | tail -n +2 | grep -vqE "^\s+/(usr/lib|System)/" && { echo "Node가 시스템 밖의 라이브러리에 기댄다(Homebrew 빌드 등): $NODE"; exit 1; }
 [[ -f "$SRC/packages/server/dist/scripts/supervisor-entrypoint.js" ]] || { echo "데몬이 빌드되어 있지 않다: $SRC (npm run build:server)"; exit 1; }
 
