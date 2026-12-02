@@ -179,6 +179,13 @@ final class ZoomModel {
     var landedAt: [String: Double] = [:]
     /// 설정이 본문 자리에 펼쳐져 있는지(사이드바의 다른 것을 누르면 닫힌다)
     var settingsOpen = false
+    /// 고른 프로젝트 폴더의 이름(앱 설정의 `projects`). 바꾼 곳이 `reloadProjects()`로 알린다
+    var savedProjects = KanbanLayout.saved
+    func reloadProjects() { savedProjects = KanbanLayout.saved }
+    /// 첫 실행 안내(처음 여는 사람에게만). 마치면 nil
+    var guide: Guide?
+    /// 안내가 짚는 자리의 창 좌표(사이드바, 판, 받침, 프로젝트, 설정)
+    @ObservationIgnored var guideRects: [String: CGRect] = [:]
     /// 설정에서 펼쳐 둔 고르는 줄
     var settingsPick: String?
     /// 받침에서 묻고 있는 워크트리 끝맺기(티켓, 상태)

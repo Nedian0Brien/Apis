@@ -64,6 +64,8 @@ struct MarkFrame {
     var coreOffset = CGSize.zero                            // 눈의 자리(그림 단위)
     var coreScale = CGSize(width: 1, height: 1)             // 숨(scale)과 깜빡임(scaleY)
     var coreOpacity = 1.0
+    /// 면마다 바탕의 투명도(첫 실행 안내의 빈 면: 아직 정하지 않은 값의 면은 옅다)
+    var fill: [Double] = Array(repeating: 1, count: 6)
     /// 벌어짐: 안쪽 꼭짓점마다 0(닫힘)~1(벌어짐), 가운데에 그려지는 도구 그림과 그려진 정도
     var open: [Double] = Array(repeating: 0, count: 6)
     var icon: String?
@@ -141,9 +143,11 @@ enum MarkRenderer {
         }
         for i in 0..<6 {
             var b = c
-            b.opacity = f.base
+            b.opacity = f.base * f.fill[i]
             b.fill(faces[i], with: .color(darkFaces[i]))
-            c.stroke(faces[i], with: .color(seam), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+            var s = c
+            s.opacity = f.fill[i]
+            s.stroke(faces[i], with: .color(seam), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
         }
         for i in 0..<6 where f.glow[i] > 0.001 {
             c.drawLayer { l in
@@ -198,7 +202,9 @@ enum MarkRenderer {
         c.drawLayer { l in
             l.addFilter(.shadow(color: cast.opacity(0.17), radius: 30 * scale, x: 5 * scale, y: 20 * scale))
             l.addFilter(.shadow(color: cast.opacity(0.24), radius: 6.4 * scale, x: 1.5 * scale, y: 6 * scale))
-            for face in faces {
+            for (i, face) in faces.enumerated() {
+                var l = l
+                l.opacity = f.fill[i]
                 let t = face.t
                 let grad = Gradient(stops: [.init(color: metal(t + 0.1), location: 0), .init(color: metal(t), location: 0.55), .init(color: metal(t - 0.14), location: 1)])
                 l.fill(face.path, with: .linearGradient(grad, startPoint: mid(face.q[0], face.q[1]), endPoint: mid(face.q[3], face.q[2])))

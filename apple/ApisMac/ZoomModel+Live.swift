@@ -9,7 +9,7 @@ extension ZoomModel {
         let before = Dictionary(boardTickets.map { ($0.name, $0.state) }, uniquingKeysWith: { a, _ in a })
         let changed = rows.contains { before[$0.name] != nil && before[$0.name] != $0.state }
         if changed {
-            let layout = KanbanLayout(tickets: boardTickets, size: boardSize)
+            let layout = KanbanLayout(tickets: boardTickets, saved: savedProjects, size: boardSize)
             for c in layout.cards { boardMoves[c.ticket.name] = (c.rect, now) }
             boardBusyUntil = max(boardBusyUntil, now + 0.6)
             for r in rows where before[r.name] != nil && before[r.name] != r.state { boardHops[r.name, default: 0] += 1 }
@@ -27,6 +27,7 @@ extension ZoomModel {
     var projects: [String] {
         var out: [String] = []
         for t in boardTickets where !t.project.isEmpty && !out.contains(t.project) { out.append(t.project) }
+        for p in savedProjects where !out.contains(p) { out.append(p) }
         return out
     }
 

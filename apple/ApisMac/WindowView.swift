@@ -65,7 +65,7 @@ struct WindowView: View {
         let k = box.width / mainW
         let chatIn = e >= 1 ? 1 : smooth((e - 0.2) / 0.4)
         HStack(spacing: 0) {
-            if sideW > 0 { Sidebar(model: model).frame(width: sideW) }
+            if sideW > 0 { Sidebar(model: model).frame(width: sideW).guideRegion(.side, model) }
             ZStack(alignment: .topLeading) {
                 // 칸반: 카드가 커지는 동안 카드 쪽으로 물러나며 옅어진다
                 if e < 0.999 {
@@ -124,7 +124,8 @@ struct WindowView: View {
             .frame(width: mainW, height: size.height, alignment: .topLeading)
         }
         .frame(width: size.width, height: size.height)
-        .background(Tok.panel)
+        // 첫 실행 안내 중에는 사이드바가 숨어 창 전체가 판의 바탕이다
+        .background(model.guide != nil ? Tok.bg : Tok.panel)
         // 작은 마크: 레일 마크에서 갈라져 나와 작업대로 갔다가 돌아온다(재생 중)
     }
 }
@@ -303,13 +304,22 @@ struct Sidebar: View {
                     }
                 } else {
                     ForEach(model.projects, id: \.self) { project in
+                      VStack(alignment: .leading, spacing: 0) {
                         Text(project).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(Tok.muted)
                             .tracking(TextMeasure.monoTracking(12))
                             .frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
-                        ForEach(tickets.filter { $0.project == project }) { t in
+                        let mine = tickets.filter { $0.project == project }
+                        ForEach(mine) { t in
                             TicketLine(ticket: t, tail: [.ask: "답을 기다림", .run: "일하는 중", .new: "안 본 결과"][t.state] ?? t.when, on: t.name == model.currentName) { model.open(ticketNamed: t.name) }
                                 .contextMenu { TicketMenu(model: model, name: t.name) }
                         }
+                        if mine.isEmpty {
+                            Text("티켓 없음").font(.system(size: 12.5)).foregroundStyle(Tok.dim)
+                                .padding(.horizontal, 10).frame(height: 22, alignment: .leading)
+                        }
+                      }
+                      .frame(maxWidth: .infinity, alignment: .leading)
+                      .guideSpot("project:" + project, model)
                     }
                 }
             }
@@ -319,6 +329,7 @@ struct Sidebar: View {
                 SideButton(icon: "plus", text: "프로젝트 추가", action: { model.addProject() })
                 SideButton(icon: "host", text: AppTools.remoteHost ?? "이 Mac", small: model.connectionLabel)
                 SideButton(icon: "gear", text: "설정", key: "⌘,", on: model.settingsOpen, action: { model.settingsOpen = true })
+                    .guideSpot("settings", model)
             }
         }
         .padding(.horizontal, 10).padding(.bottom, 10)

@@ -77,6 +77,13 @@ final class LiveLink {
         self.model = model
         observe()
         store.start()
+        // 처음 여는 사람: 빈 창에서 마크가 안내하며 창을 차례로 연다(에이전트 찾기도 안내가 한다)
+        if Guide.shouldStart() {
+            let guide = Guide(model: model)
+            model.guide = guide
+            guide.begin()
+            return
+        }
         // 첫 실행 확인: 에이전트를 띄울 Claude Code가 이 Mac에 있는지(데몬은 사용자가 설치한 claude를 쓴다)
         if AppTools.remoteHost == nil, !Self.hasCommand("claude") {
             model.liveError("이 Mac에서 Claude Code(claude)를 찾지 못했다. Claude Code를 설치한 뒤 Apis를 다시 연다")
@@ -546,6 +553,7 @@ final class LiveLink {
         list.removeAll { $0 == path }
         list.insert(path, at: 0)
         UserDefaults.standard.set(list, forKey: "projects")
+        model?.reloadProjects()
         targetProject = path
         targetChosen = true
         sync()

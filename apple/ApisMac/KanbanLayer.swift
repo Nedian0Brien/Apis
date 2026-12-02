@@ -18,8 +18,10 @@ struct KanbanLayout {
     var addTop = 0.0
     var height = 0.0
     static let top = 44.0, header = 40.0, pad = 18.0, gap = 12.0
+    /// 고른 프로젝트 폴더의 이름(설정의 프로젝트 목록, 첫 실행 안내에서 고른 폴더)
+    static var saved: [String] { (UserDefaults.standard.stringArray(forKey: "projects") ?? []).map { URL(fileURLWithPath: $0).lastPathComponent } }
 
-    @MainActor init(tickets: [TicketRow], size: CGSize) {
+    @MainActor init(tickets: [TicketRow], saved: [String], size: CGSize) {
         self.size = size
         let w = size.width
         laneW = w < 1300 ? 96 : w > 1600 ? 120 : 104
@@ -34,6 +36,8 @@ struct KanbanLayout {
         // 프로젝트 줄: 티켓이 놓인 순서대로
         var projects: [String] = []
         for t in tickets where !t.project.isEmpty && !projects.contains(t.project) { projects.append(t.project) }
+        // 고른 프로젝트는 티켓이 없어도 줄을 둔다
+        for p in saved where !projects.contains(p) { projects.append(p) }
         let names: [String?] = (seeking ? [nil] : []) + projects.map { Optional($0) }
         for name in names {
             var cellH: [Double] = []
@@ -74,10 +78,11 @@ struct KanbanLayer: View {
     var body: some View {
         let t = now.timeIntervalSinceReferenceDate
         let tickets = model.ticketRows
-        let layout = KanbanLayout(tickets: tickets, size: size)
+        let layout = KanbanLayout(tickets: tickets, saved: model.savedProjects, size: size)
         let dockW = min(760, size.width) - 36
         let dockH = KanbanDock.height(model: model, width: dockW)
         VStack(spacing: 0) {
+          VStack(spacing: 0) {
             KanbanTop(model: model)
             BoardScroll {
                 ZStack(alignment: .topLeading) {
@@ -91,6 +96,12 @@ struct KanbanLayer: View {
                         .font(.system(size: 12.5)).padding(.horizontal, 4).frame(height: 40)
                         .offset(x: layout.colX[i], y: 4)
                     }
+                    // 첫 실행 안내가 짚는 자리: 머리 줄부터 마지막 프로젝트 줄까지
+                    Color.clear
+                        .frame(width: max(1, (layout.colX.last ?? 0) + (layout.colW.last ?? 0) - 18), height: max(1, layout.addTop - 4))
+                        .offset(x: 18, y: 4)
+                        .guideSpot("lanes", model)
+                        .allowsHitTesting(false)
                     ForEach(Array(layout.lanes.enumerated()), id: \.offset) { _, lane in
                         Rectangle().fill(Tok.line).frame(width: size.width - 36, height: 1).offset(x: 18, y: lane.top)
                         Text(lane.name ?? "레포 찾는 중").font(lane.name == nil ? .system(size: 12) : .mono(12))
@@ -130,8 +141,11 @@ struct KanbanLayer: View {
                 .frame(width: size.width, height: layout.height, alignment: .topLeading)
             }
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 22 / max(1, size.height - 44 - dockH))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+          }
+          .guideRegion(.board, model)
             // 판 아래: Apis 마크가 받침을 내밀어 묻는다. 새 티켓이 여기서 생긴다
             KanbanDock(model: model, now: t, width: dockW)
+                .guideRegion(.dock, model)
                 .overlay(alignment: .topLeading) {
                     if !model.boardImages.isEmpty { BoardImageStrip(model: model).offset(y: -64) }
                 }
@@ -249,11 +263,15 @@ struct KanbanDock: View {
             mark: {
                 CreatureView(mood: model.boardDock.text.isEmpty ? .awake : .listen, seed: 11, hops: model.boardAppHops, keys: model.keystrokes)
                     .frame(width: 54, height: 54)
+                    .guideSpot("dockMark", model)
+                    // 첫 실행 안내에서 마크가 날아다니는 동안 받침의 마크 자리는 비어 있다
+                    .opacity(model.guide?.flyShown == true ? 0 : 1)
             },
             field: {
                 BoardField(model: model)
             },
             onSend: { model.boardGive() },
+            onPick: { model.guide?.dockPick($0) },
             onMic: { model.focusTick += 1 },
             topLine: false
         )

@@ -105,7 +105,7 @@ struct SettingsView: View {
                                 note: (path as NSString).abbreviatingWithTildeInPath, mono: true) {
                         if list.contains(path) {
                             LinkButton(text: "빼기") {
-                                UserDefaults.standard.set(list.filter { $0 != path }, forKey: "projects"); tick += 1
+                                UserDefaults.standard.set(list.filter { $0 != path }, forKey: "projects"); model.reloadProjects(); tick += 1
                             }
                         }
                     }

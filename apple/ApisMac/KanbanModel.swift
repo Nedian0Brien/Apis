@@ -26,7 +26,7 @@ extension ZoomModel {
 
     /// 상태가 바뀌기 전의 카드 자리를 적어 두고, 그리는 쪽이 새 자리와의 차이만큼 미끄러지게 한다.
     func boardRemember() {
-        let before = KanbanLayout(tickets: ticketRows, size: boardSize)
+        let before = KanbanLayout(tickets: ticketRows, saved: savedProjects, size: boardSize)
         let t = now
         for c in before.cards { boardMoves[c.ticket.name] = (c.rect, t) }
         boardBusy(0.6)

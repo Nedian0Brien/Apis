@@ -386,6 +386,8 @@ struct PicksView: View {
     let width: Double
     var onPick: (Int) -> Void = { _ in }
     var onPerm: (String) -> Void = { _ in }
+    /// 고를 수 없는 것(첫 실행 안내에서 이 Mac에 없는 에이전트): 제자리에 흐리게 둔다
+    var disabled: Set<Int> = []
     @Environment(\.colorScheme) private var scheme
 
     /// 높이: 허가는 실행할 것(8 + 18.4 + 1 + 20 + 9 + 2) + 6 + 단추 줄(32), 결정은 선택지마다(설명이 있으면 61.42) + 사이 6.
@@ -448,6 +450,8 @@ struct PicksView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(disabled.contains(i))
+                    .opacity(disabled.contains(i) ? 0.5 : 1)
                 }
             }
         }

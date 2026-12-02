@@ -408,6 +408,9 @@ struct CreatureView: View {
     /// 커진 마크에서 고른 면(그 면이 빛난다)과 가운데 셀이 다가가는 자리
     var hotFace: Int? = nil
     var gaze: CGSize? = nil
+    /// 첫 실행 안내: 켜진 면(nil이면 모두 켜짐)과 가운데 셀. 빈 면은 옅고, 켜진 면은 빛이 은은하게 남는다
+    var lit: Set<Int>? = nil
+    var coreLit = true
     /// 시각표로 그리는 마크: 처음 시각부터 그 시각까지의 일을 매번 다시 밟는다(재생 중의 레일 마크).
     var drive: ((CreatureModel, Double) -> Void)? = nil
     var driveStart = 0.0
@@ -441,10 +444,11 @@ struct CreatureView: View {
         // 스스로 사는 마크는 따로 떼어 낸 그림 판에서 그린다: 몸짓이 바뀌어도 창의 SwiftUI 그래프가 다시 돌지 않는다
         if Self.frozen == nil, clock == nil, drive == nil, !Self.inline {
             // 몸통에서 읽어 둔다: 테마·바탕색이 바뀌면 SwiftUI가 이 뷰를 다시 만들어 판에 새 값이 간다
-            let hot = hotFace, scheme = scheme, back = back, backCorner = backCorner, mood = mood
+            let hot = hotFace, scheme = scheme, back = back, backCorner = backCorner, mood = mood, lit = lit, coreLit = coreLit
             return AnyView(CreatureCanvas(mk: mk, interval: interval, scheme: scheme) { now in
                 let m = current(now)
                 var p = m.pose(at: now, mk: mk)
+                Self.light(&p.frame, lit: lit, coreLit: coreLit)
                 if let h = hot, h >= 0, h < 6 { p.frame.glow[h] = 0.92 }
                 return CreaturePicture(p: p, mk: mk, mood: mood, back: back, backCorner: backCorner, scheme: scheme)
             })
@@ -454,9 +458,18 @@ struct CreatureView: View {
             let m = drive.map { d in let c = CreatureModel(mood: .awake, seed: seed, at: driveStart); d(c, now); return c } ?? current(now)
             let t = Self.frozen.map { m.moodAt + $0 } ?? now
             var p = m.pose(at: t, mk: mk)
-            let _ = { if let h = hotFace, h >= 0, h < 6 { p.frame.glow[h] = 0.92 } }()
+            let _ = { Self.light(&p.frame, lit: lit, coreLit: coreLit); if let h = hotFace, h >= 0, h < 6 { p.frame.glow[h] = 0.92 } }()
             body(p, mk: mk)
         })
+    }
+
+    /// 빈 면과 켜진 면(design onboarding.css의 .ob-fly: 빈 면 .24, 켜진 면의 빛 .42, 빈 가운데 셀 .22)
+    static func light(_ f: inout MarkFrame, lit: Set<Int>?, coreLit: Bool) {
+        if !coreLit { f.coreOpacity *= 0.22 }
+        guard let lit else { return }
+        for i in 0..<6 {
+            if lit.contains(i) { f.glow[i] = max(f.glow[i], 0.42) } else { f.fill[i] = 0.24 }
+        }
     }
 
     /// 확인용: `-markinline YES`면 마크를 예전처럼 창의 SwiftUI 안에서 그린다(견주기)

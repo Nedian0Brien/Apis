@@ -17,7 +17,7 @@ struct ZoomScreen: View {
                     // 칸반은 사이드바 아래의 뷰라 사이드바는 그대로 있고, 본문에서 대화가 지금 보는 티켓 카드의 자리에서 잘라 보이기로 넓어지며 판은 뒤에서 옅어진다.
                     let p = min(1, max(0, model.zoom))
                     let main = CGSize(width: size.width - WindowView.sideWidth(model, size, board: true), height: size.height)
-                    let layout = KanbanLayout(tickets: model.ticketRows, size: main)
+                    let layout = KanbanLayout(tickets: model.ticketRows, saved: model.savedProjects, size: main)
                     WindowView(model: model, size: size, now: now, morph: p, card: layout.card(model.currentName))
                         .onAppear { model.boardSize = main }
                         .onChange(of: main) { _, s in model.boardSize = s }
@@ -29,6 +29,11 @@ struct ZoomScreen: View {
                     MarkOverlay(model: model, size: size, origin: CGPoint(
                         x: m.columnX + ChatMetrics.rail / 2,
                         y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2))
+                }
+
+                // 첫 실행 안내: 날아다니는 마크, 빛의 선, 마크 옆의 말
+                if let guide = model.guide {
+                    GuideLayer(model: model, guide: guide)
                 }
 
                 if model.finderOpen {
@@ -53,6 +58,8 @@ struct ZoomScreen: View {
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .coordinateSpace(.named("apisWin"))
+            .guideSpot("screen", model)
             .clipped()
             .contentShape(Rectangle())
             .gesture(
