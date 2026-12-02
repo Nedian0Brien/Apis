@@ -679,13 +679,21 @@ export class CheckoutSession {
     }
   }
 
-  // Deletes an already-merged local branch with `git branch -d`, which refuses
-  // unmerged branches and the branch checked out in cwd.
+  // Deletes an already-merged local branch. With mergedInto it checks ancestry
+  // against that base; otherwise `git branch -d` refuses unmerged branches.
   async handleCheckoutDeleteBranchRequest(msg: CheckoutDeleteBranchRequest): Promise<void> {
-    const { cwd, branch, requestId } = msg;
+    const { cwd, branch, mergedInto, requestId } = msg;
     try {
       assertSafeGitRef(branch, "branch");
-      await runGitCommand(["branch", "-d", "--", branch], { cwd: expandTilde(cwd) });
+      const gitCwd = expandTilde(cwd);
+      if (mergedInto) {
+        assertSafeGitRef(mergedInto, "base branch");
+        // Fails (non-zero exit) when branch has commits that mergedInto does not.
+        await runGitCommand(["merge-base", "--is-ancestor", branch, mergedInto], { cwd: gitCwd });
+        await runGitCommand(["branch", "-D", "--", branch], { cwd: gitCwd });
+      } else {
+        await runGitCommand(["branch", "-d", "--", branch], { cwd: gitCwd });
+      }
       await this.gitMutation.notifyGitMutation(cwd, "delete-branch");
       this.host.emit({
         type: "checkout.delete_branch.response",

@@ -2784,6 +2784,9 @@ export const CheckoutDeleteBranchRequestSchema = z.object({
   type: z.literal("checkout.delete_branch.request"),
   cwd: z.string(),
   branch: z.string(),
+  // When set, delete only if `branch` is fully merged into this ref, whatever is
+  // checked out in cwd. Without it, git's own check (merged into HEAD) applies.
+  mergedInto: z.string().optional(),
   requestId: z.string(),
 });
 

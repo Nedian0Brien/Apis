@@ -117,6 +117,55 @@ describe("checkout.delete_branch", () => {
     expect(git(repo, "branch", "--list", "wip")).toContain("wip");
   });
 
+  it("deletes a branch merged into mergedInto while another branch is checked out", async () => {
+    const repo = makeRepo();
+    git(repo, "checkout", "-q", "-b", "feature");
+    writeFileSync(join(repo, "c.txt"), "c\n");
+    git(repo, "add", ".");
+    git(repo, "commit", "-qm", "feature");
+    git(repo, "checkout", "-q", "main");
+    git(repo, "merge", "-q", "feature");
+    git(repo, "checkout", "-q", "-b", "elsewhere", "HEAD~1");
+    const { checkout, emitted } = makeSession();
+
+    await checkout.handleCheckoutDeleteBranchRequest({
+      type: "checkout.delete_branch.request",
+      cwd: repo,
+      branch: "feature",
+      mergedInto: "main",
+      requestId: "r4",
+    });
+
+    const response = emitted[0];
+    expect(response?.type === "checkout.delete_branch.response" && response.payload.success).toBe(
+      true,
+    );
+    expect(git(repo, "branch", "--list", "feature")).toBe("");
+  });
+
+  it("keeps a branch that is not merged into mergedInto", async () => {
+    const repo = makeRepo();
+    git(repo, "checkout", "-q", "-b", "feature");
+    writeFileSync(join(repo, "c.txt"), "c\n");
+    git(repo, "add", ".");
+    git(repo, "commit", "-qm", "feature");
+    const { checkout, emitted } = makeSession();
+
+    await checkout.handleCheckoutDeleteBranchRequest({
+      type: "checkout.delete_branch.request",
+      cwd: repo,
+      branch: "feature",
+      mergedInto: "main",
+      requestId: "r5",
+    });
+
+    const response = emitted[0];
+    expect(response?.type === "checkout.delete_branch.response" && response.payload.success).toBe(
+      false,
+    );
+    expect(git(repo, "branch", "--list", "feature")).toContain("feature");
+  });
+
   it("rejects a branch name that could be read as an option", async () => {
     const repo = makeRepo();
     const { checkout, emitted } = makeSession();
