@@ -1,7 +1,9 @@
 #!/bin/zsh
 # 배포용 Apis.app을 만든다: Release 빌드 → Node와 데몬 싣기 → 안쪽부터 서명 → (선택) 설치.
 #
-#   apple/Tools/make-app.sh [--install] [--notarize <keychain-profile>]
+#   apple/Tools/make-app.sh [--install] [--dmg] [--notarize <keychain-profile>]
+#
+#   --dmg       build/release/Apis-<버전>.dmg를 만든다(앱과 /Applications 바로가기). --notarize와 함께면 DMG도 공증한다
 #
 # 환경 변수
 #   APIS_SOURCE       node_modules와 빌드된 packages/*가 있는 레포 체크아웃(기본: 이 레포의 주 체크아웃)
@@ -17,9 +19,11 @@ NODE=${APIS_NODE_SOURCE:-$(ls -td "$HOME/Library/Application Support/Codex/artif
 SIGN_ID=${APIS_SIGN_ID:-"Developer ID Application"}
 INSTALL=0
 NOTARY=""
+DMG=0
 while [[ $# -gt 0 ]]; do
   case $1 in
     --install) INSTALL=1 ;;
+    --dmg) DMG=1 ;;
     --notarize) NOTARY=$2; shift ;;
   esac
   shift
@@ -57,14 +61,16 @@ if ! security find-identity -v -p codesigning | grep -q "$SIGN_ID"; then
   echo "인증서($SIGN_ID)가 없어 ad-hoc으로 서명한다"
   SIGN_ID="-"
 fi
-sign() { timeout 120 codesign --force --options runtime --timestamp=none --sign "$SIGN_ID" "$@" >/dev/null 2>&1 || { echo "서명 실패: $*"; return 1; } }
+# 공증은 보안 타임스탬프를 요구한다. 로컬 설치만 할 때는 타임스탬프 서버를 기다리지 않는다
+TS=--timestamp=none; [[ -n "$NOTARY" && "$SIGN_ID" != "-" ]] && TS=--timestamp
+sign() { timeout 120 codesign --force --options runtime $TS --sign "$SIGN_ID" "$@" >/dev/null 2>&1 || { echo "서명 실패: $*"; return 1; } }
 # 안쪽의 실행 파일과 네이티브 모듈부터
 find "$RES/daemon" -type f \( -name "*.node" -o -name "*.dylib" -o -perm -u+x \) | while read -r f; do
   if file "$f" | grep -q "Mach-O"; then sign "$f"; fi
 done
 sign --entitlements "$ENT" "$RES/runtime/node"
 sign --entitlements "$ENT" "$APP"
-codesign --verify --deep --strict "$APP" && echo "서명 확인: $(codesign -dv "$APP" 2>&1 | grep Authority | head -1)"
+codesign --verify --deep --strict "$APP" && echo "서명 확인: $(codesign -dvv "$APP" 2>&1 | grep Authority | head -1)"
 
 if [[ -n "$NOTARY" ]]; then
   echo "공증"
@@ -75,6 +81,23 @@ if [[ -n "$NOTARY" ]]; then
 fi
 
 du -sh "$APP"
+if [[ $DMG == 1 ]]; then
+  VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist" 2>/dev/null || echo 0)
+  IMG="$OUT/Apis-$VER.dmg"
+  STAGE="$OUT/dmg"
+  rm -rf "$STAGE" "$IMG"
+  mkdir -p "$STAGE"
+  ditto "$APP" "$STAGE/Apis.app"
+  ln -s /Applications "$STAGE/Applications"
+  hdiutil create -quiet -volname "Apis" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$IMG"
+  rm -rf "$STAGE"
+  [[ "$SIGN_ID" != "-" ]] && codesign --force --timestamp --sign "$SIGN_ID" "$IMG" >/dev/null 2>&1
+  if [[ -n "$NOTARY" ]]; then
+    xcrun notarytool submit "$IMG" --keychain-profile "$NOTARY" --wait
+    xcrun stapler staple "$IMG"
+  fi
+  echo "DMG: $IMG ($(du -h "$IMG" | cut -f1))"
+fi
 if [[ $INSTALL == 1 ]]; then
   DEST="$HOME/Applications/Apis.app"
   mkdir -p "$HOME/Applications"
