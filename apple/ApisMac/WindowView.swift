@@ -217,7 +217,7 @@ struct Talk: View {
 
             // `@파일` 목록: 받침 바로 위, 글 쓰는 자리의 왼쪽 끝에 맞춘다
             if let mention = model.mention, dockState.trayShown {
-                MentionPicker(model: model, state: mention)
+                MentionPicker(model: model, state: mention, width: min(420, metrics.columnWidth - DockMetrics.trayX - 16))
                     .offset(x: x + DockMetrics.trayX + 8, y: 18 + viewport + DockMetrics.headHeight - MentionPicker.height(mention) - 6)
             }
         }

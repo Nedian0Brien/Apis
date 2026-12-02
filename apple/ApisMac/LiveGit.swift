@@ -7,13 +7,28 @@ import Foundation
 /// - 데몬에 없는 것(새 브랜치 만들기, 고른 파일만 커밋)은 데몬이 이 Mac에 있을 때만 이 Mac의 git으로 한다.
 extension PaneData {
     /// 데몬이 이 Mac에서 돈다(같은 파일 시스템): 로컬 git을 써도 된다
-    var localGit: Bool { AppTools.remoteHost == nil && UserDefaults.standard.string(forKey: "daemon") == nil }
+    var localGit: Bool {
+        guard AppTools.remoteHost == nil else { return false }
+        guard let url = UserDefaults.standard.string(forKey: "daemon") else { return true }
+        // 직접 준 주소라도 이 Mac(루프백)이면 같은 파일 시스템이다
+        let host = URL(string: url)?.host ?? ""
+        return ["127.0.0.1", "localhost", "::1"].contains(host)
+    }
 
     func loadBranches() async {
         guard !cwd.isEmpty else { return }
         let cwd = self.cwd
+        if localGit {
+            let cur = await Task.detached { Self.git(["branch", "--show-current"], in: cwd) }.value
+            current = cur.ok && !cur.out.isEmpty ? cur.out : nil
+        }
         let r = try? await store.conn.request({ id in BranchSuggestionsRequest(cwd: cwd, limit: 30, requestId: id) }, as: BranchSuggestionsResponse.self)
-        branches = r?.payload.branches ?? []
+        // 데몬은 ref 전체(refs/heads/main, refs/remotes/origin/x)를 준다. 고르고 바꿀 때는 짧은 이름을 쓴다
+        var seen: Set<String> = []
+        branches = (r?.payload.branches ?? []).map { b in
+            for p in ["refs/heads/", "refs/remotes/"] where b.hasPrefix(p) { return String(b.dropFirst(p.count)) }
+            return b
+        }.filter { seen.insert($0).inserted }
     }
 
     func switchBranch(_ branch: String) async {

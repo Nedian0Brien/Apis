@@ -66,6 +66,8 @@ extension ZoomModel {
 struct MentionPicker: View {
     let model: ZoomModel
     let state: MentionState
+    /// 글 쓰는 자리의 안쪽 너비(받침 양옆 8씩 들인다)
+    let width: Double
     static let rowH = 26.0
 
     static func height(_ s: MentionState) -> Double {
@@ -99,7 +101,7 @@ struct MentionPicker: View {
                 .padding(5)
             }
         }
-        .frame(width: 360, alignment: .leading)
+        .frame(width: width, alignment: .leading)
         .background(Tok.card, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tok.line, lineWidth: 1))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 3)

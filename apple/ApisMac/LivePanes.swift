@@ -35,6 +35,8 @@ final class PaneData {
     /// 커밋에서 뺀 파일(변경 탭의 체크를 끈 것)
     var excluded: Set<String> = []
     var branches: [String] = []
+    /// 이 Mac의 git으로 읽은 지금 브랜치(데몬의 작업 폴더 정보는 파일 감시로 늦게 바뀐다)
+    var current: String?
 
     @ObservationIgnored let store: AgentStore
     init(store: AgentStore) { self.store = store }
@@ -43,7 +45,7 @@ final class PaneData {
         guard cwd != self.cwd else { return }
         self.cwd = cwd
         files = []; selected = nil; dirs = [:]; open = [""]; filePath = nil; fileText = nil
-        note = nil; message = ""; excluded = []; branches = []
+        note = nil; message = ""; excluded = []; branches = []; current = nil
     }
 
     // MARK: 변경
@@ -197,7 +199,7 @@ struct LiveChangesPane: View {
             PaneBar {
                 PaneNote(text: data.files.isEmpty ? (data.loadingDiff ? "불러오는 중" : "바뀐 파일 없음") : "커밋하지 않은 변경 · 파일 \(data.files.count)개 · +\(total.0) −\(total.1)")
                 Spacer(minLength: 0)
-                if let branch {
+                if let branch = data.current ?? branch {
                     Menu {
                         ForEach(data.branches.filter { $0 != branch }, id: \.self) { b in
                             Button(b) { Task { await data.switchBranch(b) } }

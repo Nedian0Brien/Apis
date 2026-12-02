@@ -66,7 +66,8 @@ final class ScheduleData {
     // MARK: 말로
 
     static let presets: [(String, ScheduleCreateRequestCadence)] = [
-        ("매시간", .every(.init(everyMs: 3_600_000))),
+        // 매시간도 cron으로: 데몬의 every는 옛 저장 형식 호환용이고 만들자마자 한 번 돈다
+        ("매시간", .cron(.init(expression: "0 * * * *", timezone: TimeZone.current.identifier))),
         ("매일 오전 9시", .cron(.init(expression: "0 9 * * *", timezone: TimeZone.current.identifier))),
         ("평일 오전 9시", .cron(.init(expression: "0 9 * * 1-5", timezone: TimeZone.current.identifier))),
         ("매주 월요일 오전 9시", .cron(.init(expression: "0 9 * * 1", timezone: TimeZone.current.identifier))),

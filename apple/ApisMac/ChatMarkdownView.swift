@@ -70,8 +70,20 @@ struct ChatTable: View {
             .frame(minWidth: width, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        // 오른쪽에 가려진 칸이 남아 있으면 끝을 흐리게 해 옆으로 밀 수 있음을 보인다
+        .onScrollGeometryChange(for: Bool.self) { g in g.contentSize.width - g.containerSize.width - g.contentOffset.x > 2 } action: { _, more in
+            moreRight = more
+        }
+        .mask {
+            HStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .black.opacity(moreRight ? 0 : 1)], startPoint: .leading, endPoint: .trailing).frame(width: 44)
+            }
+        }
         .frame(width: width, height: Double(table.lineCount) * M.lineBox, alignment: .topLeading)
     }
+
+    @State private var moreRight = false
 
     private func cell(_ text: AttributedString) -> some View {
         Text(text)
