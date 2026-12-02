@@ -195,7 +195,9 @@ final class ZoomModel {
     /// 놓인 도구가 끝난 시각(육각형이 닫히고 결과가 나타난다)
     var landedAt: [String: Double] = [:]
     /// 설정이 본문 자리에 펼쳐져 있는지(사이드바의 다른 것을 누르면 닫힌다)
-    var settingsOpen = false
+    var settingsOpen = false { didSet { if settingsOpen { schedulesOpen = false } } }
+    /// 예약 작업 화면(사이드바 「예약 작업」): 설정과 같은 자리에 펼쳐진다
+    var schedulesOpen = false { didSet { if schedulesOpen { settingsOpen = false } } }
     /// 고른 프로젝트 폴더의 이름(앱 설정의 `projects`). 바꾼 곳이 `reloadProjects()`로 알린다
     var savedProjects = KanbanLayout.saved
     func reloadProjects() { savedProjects = KanbanLayout.saved }
@@ -344,6 +346,7 @@ final class ZoomModel {
     func select(ticket id: String) {
         guard tickets.contains(where: { $0.id == id }) else { return }
         settingsOpen = false
+        schedulesOpen = false
         ticketID = id
         resetFolding()
         // 쓰던 글과 쌓인 말은 티켓마다 남긴다
@@ -366,6 +369,7 @@ final class ZoomModel {
     func open(ticketNamed name: String) {
         guard let t = tickets.first(where: { $0.title == name }) else { return }
         settingsOpen = false
+        schedulesOpen = false
         if t.id != ticketID { select(ticket: t.id) }
         if zoom < 0.5 { snap(to: 1) }
     }
@@ -561,6 +565,7 @@ final class ZoomModel {
     /// 단계가 바뀌면 클릭으로 따로 접고 펼친 턴을 기본으로 되돌린다. 확대는 모든 턴의 기준을 다시 정하는 조작이다.
     func snap(to target: Double) {
         settingsOpen = false
+        schedulesOpen = false
         let next = min(3, max(0, target))
         if next != level {
             if level < 1 { anchor = .bottom }

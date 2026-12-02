@@ -120,6 +120,11 @@ struct WindowView: View {
                         .frame(width: mainW, height: size.height)
                         .transition(.opacity)
                 }
+                if model.schedulesOpen {
+                    ScheduleView(model: model, data: model.live.schedules)
+                        .frame(width: mainW, height: size.height)
+                        .transition(.opacity)
+                }
             }
             .frame(width: mainW, height: size.height, alignment: .topLeading)
         }
@@ -262,7 +267,7 @@ struct Sidebar: View {
                 SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: { model.newTicket() })
                 SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5 && !model.settingsOpen, action: { model.snap(to: 0) })
                 SideButton(icon: "find", text: "찾기", key: "⌘K", action: { model.openFinder() })
-                SideButton(icon: "clock", text: "예약 작업")
+                SideButton(icon: "clock", text: "예약 작업", on: model.schedulesOpen, action: { model.schedulesOpen = true })
             }
             // 프로젝트별·상태별
             HStack(spacing: 0) {

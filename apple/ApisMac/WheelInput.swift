@@ -45,6 +45,8 @@ final class WheelInput {
                 return false
             }
             if let inRight { return inRight ? nil : event }
+            // 가로가 더 큰 휠(⌘ 없이)은 대화 줄이 받지 않는다: 넓은 표·코드 블록이 옆으로 밀린다
+            if !command, abs(rawX) > abs(rawY) { return event }
             let consumed = MainActor.assumeIsolated {
                 WheelInput.shared.handle(
                     command: command, momentum: momentum, ended: ended, precise: precise,

@@ -66,7 +66,11 @@ final class LiveLink {
         panes = PaneData(store: store)
         terminal = TerminalPaneData(hub: store.terminals)
         side = SideChatData(store: store)
+        schedules = ScheduleData(store: store)
     }
+
+    /// 예약 작업
+    let schedules: ScheduleData
 
     /// 오른쪽 칸의 사이드 채팅(지금 보는 티켓의 곁의 마크)
     let side: SideChatData

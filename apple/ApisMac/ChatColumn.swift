@@ -93,14 +93,8 @@ struct Prose: View {
     var color: ThemeColor = Tok.fg
 
     var body: some View {
-        Text(ChatMarkdown.attributed(text))
-            .font(.system(size: ChatMetrics.textSize))
-            .lineHeight(.exact(points: ChatMetrics.lineBox))
-            .textSelection(.enabled)
-            .foregroundStyle(color)
-            .fixedSize(horizontal: lines == 1, vertical: true)
-            .offset(y: ChatMetrics.textDrop)
-            .frame(width: width, height: Double(lines) * ChatMetrics.lineBox, alignment: .topLeading)
+        // 표가 없으면 Text 하나(전과 같다), 표가 있으면 글과 표를 쌓는다(ChatMarkdownView.swift)
+        MarkdownProse(text: text, lines: lines, width: width, color: color)
     }
 }
 
