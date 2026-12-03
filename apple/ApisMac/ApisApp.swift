@@ -27,6 +27,8 @@ struct ApisApp: App {
         let store = AgentStore(url: external ?? DaemonHost.shared.url)
         model = ZoomModel(live: LiveLink(store: store))
         if external == nil { Task { @MainActor in await DaemonHost.shared.ensureRunning() } }
+        Updater.shared.running = { store.agents.values.filter { $0.snapshot.status == "running" }.count }
+        Updater.shared.start()
     }
 
     var body: some Scene {
@@ -42,6 +44,9 @@ struct ApisApp: App {
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("업데이트 확인…") { Task { await Updater.shared.check(manual: true) } }
+            }
             CommandGroup(replacing: .appSettings) {
                 Button("설정…") { model.settingsOpen = true }
                     .keyboardShortcut(",", modifiers: .command)

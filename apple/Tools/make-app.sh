@@ -1,14 +1,20 @@
 #!/bin/zsh
 # 배포용 Apis.app을 만든다: Release 빌드 → Node와 데몬 싣기 → 안쪽부터 서명 → (선택) 설치.
 #
-#   apple/Tools/make-app.sh [--install] [--dmg] [--notarize <keychain-profile>]
+#   apple/Tools/make-app.sh [--install] [--dmg] [--notarize <keychain-profile>] [--feed <폴더>] [--release]
 #
 #   --dmg       build/release/Apis-<버전>.dmg를 만든다(앱과 /Applications 바로가기). --notarize와 함께면 DMG도 공증한다
+#   --feed      앱 업데이트 묶음(Apis-<버전>-<빌드>.zip)과 latest.json을 그 폴더에 쓴다. latest.json의 주소는 file://(확인용)
+#   --release   GitHub 릴리스(v<버전>-<빌드>)를 만들어 zip·latest.json(·DMG)을 올린다. 앱의 업데이트(Updater.swift)가 이것을 읽는다
+#
+# 버전은 project.yml의 MARKETING_VERSION, 빌드 번호는 이 브랜치의 커밋 수다. 업데이트는 빌드 번호로 견준다.
 #
 # 환경 변수
 #   APIS_SOURCE       node_modules와 빌드된 packages/*가 있는 레포 체크아웃(기본: 이 레포의 주 체크아웃)
 #   APIS_NODE_SOURCE  실을 Node 실행 파일. 시스템 라이브러리 말고는 기대지 않는 공식 빌드여야 한다
 #   APIS_SIGN_ID      서명 인증서(기본: Developer ID Application). 없으면 ad-hoc으로 서명한다
+#   APIS_BUILD        빌드 번호(기본: git rev-list --count HEAD)
+#   APIS_RELEASE_REPO 릴리스를 올릴 레포(기본: Nedian0Brien/Apis, Updater.repo와 같아야 한다)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 APPLE=$(cd "$HERE/.." && pwd)
@@ -20,10 +26,15 @@ SIGN_ID=${APIS_SIGN_ID:-"Developer ID Application"}
 INSTALL=0
 NOTARY=""
 DMG=0
+FEED=""
+RELEASE=0
+REPO=${APIS_RELEASE_REPO:-Nedian0Brien/Apis}
 while [[ $# -gt 0 ]]; do
   case $1 in
     --install) INSTALL=1 ;;
     --dmg) DMG=1 ;;
+    --feed) FEED=$2; shift ;;
+    --release) RELEASE=1 ;;
     --notarize) NOTARY=$2; shift ;;
   esac
   shift
@@ -34,10 +45,12 @@ otool -L "$NODE" | tail -n +2 | grep -vqE "^\s+/(usr/lib|System)/" && { echo "No
 [[ -f "$SRC/packages/server/dist/scripts/supervisor-entrypoint.js" ]] || { echo "데몬이 빌드되어 있지 않다: $SRC (npm run build:server)"; exit 1; }
 
 cd "$APPLE"
+BUILD=${APIS_BUILD:-$(git -C "$APPLE" rev-list --count HEAD)}
 xcodegen generate >/dev/null
 OUT="$APPLE/build/release"
 xcodebuild -project Apis.xcodeproj -scheme Apis -configuration Release -destination 'platform=macOS' \
-  -derivedDataPath "$OUT" -skipPackagePluginValidation CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" || true
+  -derivedDataPath "$OUT" -skipPackagePluginValidation CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO \
+  CURRENT_PROJECT_VERSION="$BUILD" build | grep -E "error:|BUILD" || true
 APP="$OUT/Build/Products/Release/Apis.app"
 [[ -d "$APP" ]] || { echo "빌드 실패"; exit 1; }
 
@@ -97,6 +110,35 @@ if [[ $DMG == 1 ]]; then
     xcrun stapler staple "$IMG"
   fi
   echo "DMG: $IMG ($(du -h "$IMG" | cut -f1))"
+fi
+VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
+if [[ -n "$FEED" || $RELEASE == 1 ]]; then
+  [[ "$SIGN_ID" == "-" ]] && { echo "ad-hoc 서명 앱은 업데이트로 내보낼 수 없다(앱이 서명 팀을 확인한다)"; exit 1; }
+  [[ -z "$NOTARY" ]] && echo "주의: 공증하지 않은 앱이다. 업데이트로는 설치되지만, 브라우저로 받은 DMG는 Gatekeeper가 막는다"
+  TAG="v$VER-$BUILD"
+  PKG="Apis-$VER-$BUILD.zip"
+  STAGE="$OUT/update"
+  rm -rf "$STAGE"; mkdir -p "$STAGE"
+  ditto -c -k --keepParent "$APP" "$STAGE/$PKG"
+  SUM=$(shasum -a 256 "$STAGE/$PKG" | cut -d' ' -f1)
+  NOTES=$(git -C "$APPLE" log -1 --format=%s)
+  latest() {
+    node -e 'process.stdout.write(JSON.stringify({version: process.argv[1], build: Number(process.argv[2]), url: process.argv[3], sha256: process.argv[4], notes: process.argv[5]}, null, 2) + "\n")' \
+      "$VER" "$BUILD" "$1" "$SUM" "$NOTES"
+  }
+  if [[ -n "$FEED" ]]; then
+    mkdir -p "$FEED"; FEED=$(cd "$FEED" && pwd)
+    cp "$STAGE/$PKG" "$FEED/$PKG"
+    latest "file://$FEED/$PKG" > "$FEED/latest.json"
+    echo "피드: $FEED/latest.json (빌드 $BUILD)"
+  fi
+  if [[ $RELEASE == 1 ]]; then
+    latest "https://github.com/$REPO/releases/download/$TAG/$PKG" > "$STAGE/latest.json"
+    ASSETS=("$STAGE/$PKG" "$STAGE/latest.json")
+    [[ -n "${IMG:-}" && -f "$IMG" ]] && ASSETS+=("$IMG")
+    gh release create "$TAG" "${ASSETS[@]}" --repo "$REPO" --title "Apis $VER ($BUILD)" --notes "$NOTES"
+    echo "릴리스: https://github.com/$REPO/releases/tag/$TAG"
+  fi
 fi
 if [[ $INSTALL == 1 ]]; then
   DEST="$HOME/Applications/Apis.app"

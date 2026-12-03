@@ -125,6 +125,17 @@ final class DaemonHost {
         guard !restarting else { return }
         restarting = true
         defer { restarting = false }
+        await stop()
+        stopping = false
+        restarts = 0
+        status = .starting
+        await ensureRunning()
+        if case .starting = status, await Self.listening(port: config.port) { status = .external }
+    }
+
+    /// 이 앱의 데몬을 멈추고 포트가 풀릴 때까지(길어야 8초) 기다린다. 멈춘 뒤 다시 띄우지 않는다(업데이트 전에 부른다).
+    /// 이 앱이 띄운 데몬과, 이 앱의 데몬 폴더에 pid를 적은 데몬만 멈춘다. 그래도 포트를 쥔 것이 이 번들의 Node면 그것도 멈춘다.
+    func stop() async {
         stopping = true
         if let p = process {
             p.terminate()
@@ -132,16 +143,37 @@ final class DaemonHost {
             kill(pid, SIGTERM)
         }
         process = nil
-        // 포트가 풀릴 때까지(길어야 8초) 기다린다
-        for _ in 0..<32 {
-            try? await Task.sleep(for: .milliseconds(250))
-            if !(await Self.listening(port: config.port)) { break }
+        for round in 0..<2 {
+            for _ in 0..<32 {
+                try? await Task.sleep(for: .milliseconds(250))
+                if !(await Self.listening(port: config.port)) { return }
+            }
+            guard round == 0 else { break }
+            for pid in Self.listeners(port: config.port) where Self.path(of: pid)?.hasPrefix(Bundle.main.bundlePath + "/") == true {
+                kill(pid, SIGTERM)
+            }
         }
-        stopping = false
-        restarts = 0
-        status = .starting
-        await ensureRunning()
-        if case .starting = status, await Self.listening(port: config.port) { status = .external }
+    }
+
+    /// 그 포트에서 듣는 프로세스
+    static func listeners(port: Int) -> [pid_t] {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+        p.arguments = ["-tnP", "-iTCP:\(port)", "-sTCP:LISTEN"]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return [] }
+        p.waitUntilExit()
+        let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        return text.split(separator: "\n").compactMap { pid_t($0) }
+    }
+
+    /// 프로세스의 실행 파일 경로
+    static func path(of pid: pid_t) -> String? {
+        var buf = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 else { return nil }
+        return String(cString: buf)
     }
 
     /// 이 앱의 데몬 폴더에 적힌 데몬 pid(살아 있을 때만)

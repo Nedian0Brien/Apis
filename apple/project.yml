@@ -40,6 +40,8 @@ targets:
       path: ApisMac/Info.plist
       properties:
         CFBundleDisplayName: Apis
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleName: Apis
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHighResolutionCapable: true
@@ -73,6 +75,8 @@ targets:
       path: ApisPhone/Info.plist
       properties:
         CFBundleDisplayName: Apis
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleName: Apis
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
