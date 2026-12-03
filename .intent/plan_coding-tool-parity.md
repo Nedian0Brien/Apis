@@ -60,5 +60,5 @@ date: 2026-12-03
 - 2026-12-03: intent·spec·plan 작성.
 - 2026-12-03: 0–5단계 구현·확인, `main`에 넣음(e9593f3aa … e3a775b7f). 시안 단계는 Dennis의 「끝까지 진행」 지시로 건너뜀.
 - 2026-12-03: 6단계 `make-app.sh --dmg` 추가. 공증(키체인 프로필)은 Dennis를 기다림.
-- 2026-12-03: 자동 업데이트를 공개 GitHub Releases로 정함(Dennis). `Updater.swift`, `make-app.sh --feed/--release`, 빌드 번호를 Info.plist에. 작업 계정에서 900 → 901 업데이트 확인(`upd-start.sh`, `upd-after.sh`, `upd-clean.sh`). 릴리스를 올릴 공개 레포 결정을 기다림.
+- 2026-12-03: 자동 업데이트를 공개 GitHub Releases로 정함(Dennis). `Updater.swift`, `make-app.sh --feed/--release`, 빌드 번호를 Info.plist에. 작업 계정에서 900 → 901 업데이트 확인(`upd-start.sh`, `upd-after.sh`, `upd-clean.sh`). Apis 레포를 공개로 돌리고(Dennis) 첫 릴리스 `v0.1.0-7121`을 올림, GitHub에서 받는 업데이트를 작업 계정에서 확인(`upd-gh.sh`, `upd-gh-after.sh`). 공증만 남음.
 - 확인 단계: `apple/ApisMac/ParityMore.swift`(stream, compact, mention, attach, rewind, git, schedule, launcher, delete). 작업 계정에서 `parity-only.txt`에 단계를 적고 `parity-prep.sh` → `aw run parity.sh`.
