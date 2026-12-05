@@ -275,6 +275,7 @@ struct KanbanDock: View {
             onPick: { model.guide?.dockPick($0) },
                         onMic: { model.toggleDictation(board: true) },
             onUnattach: { model.unattach($0) },
+            onAttach: { model.chooseAttachments() },
             listening: Dictation.shared.listening,
             topLine: false
         )
@@ -295,6 +296,7 @@ struct BoardField: View {
                 .font(.system(size: 15.5)).lineSpacing(15.5 * 0.55 - 3)
                 .scrollContentBackground(.hidden).background(.clear).foregroundStyle(Tok.fg)
                 .padding(.top, DockMetrics.textTop - 1).padding(.horizontal, 9).padding(.bottom, DockMetrics.textBottom)
+                .background(InputDropTrim())
                 .focused($focused)
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     if press.modifiers.contains(.shift) { return .ignored }

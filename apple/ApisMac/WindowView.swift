@@ -211,6 +211,7 @@ struct Talk: View {
                 onPerm: { model.answerAsk($0) },
                                 onMic: { model.toggleDictation(board: false) },
                 onUnattach: { model.unattach($0) },
+                onAttach: { model.chooseAttachments() },
                 listening: Dictation.shared.listening
             )
             .offset(x: x, y: 18 + viewport)

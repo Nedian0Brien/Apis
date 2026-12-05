@@ -177,8 +177,13 @@ final class ZoomModel {
 
     /// 그 시각의 받침: 재생 중이면 시각표의 받침, 아니면 사람이 다루는 받침.
     func dockState(at now: Date) -> DockState {
-        return dock
+        var d = dock
+        d.attached = hasAttachments
+        return d
     }
+
+    /// 티켓 받침에 글 없이도 보낼 것(그림, 파일, 짚은 것)이 붙어 있는지
+    var hasAttachments: Bool { !dock.files.isEmpty || !picks.isEmpty }
 
     // MARK: 받침(입력 영역)
 

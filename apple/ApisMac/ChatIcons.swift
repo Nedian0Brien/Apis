@@ -23,6 +23,8 @@ enum ChatIcon {
     // 입력 영역 시안(chat-input.html)의 그림
     static let dockMic = "M12 3.5a2.8 2.8 0 0 0-2.8 2.8v5.4a2.8 2.8 0 0 0 5.6 0V6.3A2.8 2.8 0 0 0 12 3.5zM6 11.5a6 6 0 0 0 12 0M12 17.5v3"
     static let dockGive = "M19 6v6a3 3 0 0 1-3 3H6M10 11l-4 4 4 4"
+    /// 시안 chat-input.html의 clip
+    static let dockClip = "M19 11.5l-7.2 7.2a4.2 4.2 0 0 1-6-6l7.6-7.6a2.8 2.8 0 0 1 4 4l-7.5 7.5a1.4 1.4 0 0 1-2-2l6.6-6.6"
     static let dockX = "M6 6l12 12M18 6L6 18"
 }
 

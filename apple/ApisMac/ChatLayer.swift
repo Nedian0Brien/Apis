@@ -63,6 +63,7 @@ struct DockField: View {
                 .background(.clear)
                 .foregroundStyle(Tok.fg)
                 .padding(.top, top - 1).padding(.leading, 9).padding(.trailing, 9).padding(.bottom, DockMetrics.textBottom)
+                .background(InputDropTrim())
                 .focused($focused)
                 .onKeyPress(keys: [.upArrow, .downArrow, .tab, .escape], phases: .down) { press in
                     guard let m = model.mention else { return .ignored }

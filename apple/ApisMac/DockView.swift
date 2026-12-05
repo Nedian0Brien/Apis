@@ -33,7 +33,12 @@ struct DockState {
         return soft ? "채우면 턴이 끝날 때 전달됩니다" : "지시를 적거나 말하세요"
     }
     /// 전달할 수 있는지(채운 글이나 여러 개 고른 것이 있다)
-    var filled: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (asking?.multi == true && !chosen.isEmpty) }
+    var filled: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (asking?.multi == true && !chosen.isEmpty)
+            || (attached && asking == nil && !working)
+    }
+    /// 글 없이도 보낼 것이 붙어 있는지(그림, 파일, 짚은 것). 티켓 받침에서만 쓴다
+    var attached = false
 }
 
 /// 컨텍스트 창을 얼마나 썼는지
@@ -79,6 +84,8 @@ struct DockView<MarkSlot: View, Field: View>: View {
     /// 마이크: 받아쓰기를 켜고 끈다(Dictation.swift)
     var onMic: () -> Void = {}
     var onUnattach: (String) -> Void = { _ in }
+    /// 클립: 붙일 파일·그림을 고른다(⌘⇧A와 같다)
+    var onAttach: () -> Void = {}
     /// 받아쓰기 중인지(마이크가 빨갛게 선다)
     var listening = false
     /// 마크 위로 대화 줄의 선이 내려오는지(칸반의 판 아래 받침에는 없다: .kb-ask .ch-dock::before)
@@ -238,6 +245,13 @@ struct DockView<MarkSlot: View, Field: View>: View {
                     FileChip(name: f) { onUnattach(f) }
                 }
                 Spacer(minLength: 6)
+                Button(action: onAttach) {
+                    SVGIcon(d: ChatIcon.dockClip).frame(width: 17, height: 17).foregroundStyle(Tok.muted)
+                        .frame(width: 30, height: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("파일·그림 붙이기 (⌘⇧A)")
+                .accessibilityLabel("파일·그림 붙이기")
                 // 마이크(말로 채우기): 받아쓰는 동안 경고 색
                 Button(action: onMic) {
                     SVGIcon(d: ChatIcon.dockMic).frame(width: 17, height: 17).foregroundStyle(listening ? Tok.minus : Tok.muted)

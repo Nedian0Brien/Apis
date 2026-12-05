@@ -15,22 +15,38 @@ struct BoardImage: Identifiable {
 enum LiveImages {
     private static var installed = false
 
-    /// ⌘V: 클립보드에 글 없이 그림만 있으면 그림으로 붙인다(글이 있으면 글 붙여넣기 그대로)
+    /// ⌘V: 클립보드에 그림이나 파일이 있으면 받침에 붙인다(글만 있으면 글 붙여넣기 그대로).
+    /// 키는 자판 위치(V)로 알아본다. 한글 입력 중에는 글자가 「ㅍ」로 와서 글자로는 알아보지 못한다.
     static func install(_ model: ZoomModel) {
         guard !installed else { return }
         installed = true
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak model] e in
-            guard let model, e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-                  e.charactersIgnoringModifiers == "v" else { return e }
-            let pb = NSPasteboard.general
-            guard pb.string(forType: .string) == nil else { return e }
-            if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingContentsConformToTypes: [UTType.image.identifier]]) as? [URL], !urls.isEmpty {
-                for u in urls { if let img = NSImage(contentsOf: u) { model.attachImage(img, name: u.lastPathComponent) } }
-                return nil
-            }
-            if let img = NSImage(pasteboard: pb) { model.attachImage(img, name: nil); return nil }
-            return e
+            guard let model, e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+                  e.keyCode == 9 || e.charactersIgnoringModifiers == "v" else { return e }
+            return paste(NSPasteboard.general, model: model) ? nil : e
         }
+    }
+
+    /// 클립보드에서 붙일 것을 꺼내 받침에 붙인다. 붙였으면 true
+    @discardableResult
+    static func paste(_ pb: NSPasteboard, model: ZoomModel) -> Bool {
+        guard let found = read(pb) else { return false }
+        for u in found.urls {
+            if LiveFiles.isImage(u), let img = NSImage(contentsOf: u) { model.attachImage(img, name: u.lastPathComponent) } else { model.attachFile(u) }
+        }
+        if let img = found.image { model.attachImage(img, name: nil) }
+        return true
+    }
+
+    /// 클립보드에서 붙일 것: Finder에서 복사한 파일(그림이든 아니든), 또는 그림 데이터.
+    /// 그림 데이터는 클립보드의 첫 형식이 그림일 때만 본다. 글을 복사하면 앱이 글 형식을 먼저 두고 그림(PDF·미리보기)을 덧붙이기도 해서다.
+    static func read(_ pb: NSPasteboard) -> (urls: [URL], image: NSImage?)? {
+        if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+            return (urls, nil)
+        }
+        guard let first = pb.types?.first, let t = UTType(first.rawValue), t.conforms(to: .image), !t.conforms(to: .pdf),
+              let img = NSImage(pasteboard: pb) else { return nil }
+        return ([], img)
     }
 
     /// 창에 끌어다 놓은 것에서 그림을 꺼낸다

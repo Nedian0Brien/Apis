@@ -84,7 +84,8 @@ extension ZoomModel {
             return
         }
         let text = dock.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        // 글이 없어도 붙인 것이 있으면 보낸다(일하는 동안 쌓아 두는 것은 글만)
+        guard !text.isEmpty || (hasAttachments && !dock.working) else { return }
         // 데몬에 붙어 있지 않으면 글을 그대로 두고 알린다
         if !live.connected { liveError("데몬에 연결되어 있지 않다. 다시 붙으면 보낸다"); return }
         // 일하는 동안 전달한 것은 받침 위에 쌓인다. 받침은 그대로 있다

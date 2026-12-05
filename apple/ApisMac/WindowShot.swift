@@ -33,6 +33,21 @@ enum WindowShot {
                 model.pick(CtxLine(icon: "web", text: s.title.isEmpty ? "이 페이지" : s.title, addr: s.url), content: "주소: \(s.url)\n제목: \(s.title)")
                 try? await Task.sleep(for: .seconds(1))
             }
+            // `-shotattach <파일>`: 사용자 클립보드 대신 이름 붙인 클립보드에 그 파일을 올려 ⌘V와 같은 길로 붙인다
+            if let file = d.string(forKey: "shotattach") {
+                let pb = NSPasteboard(name: NSPasteboard.Name("apis.shotattach"))
+                pb.clearContents()
+                pb.writeObjects([URL(fileURLWithPath: file) as NSURL])
+                print("shotattach:", LiveImages.paste(pb, model: model), "picks:", model.picks.count, "board:", model.boardImages.count)
+                pb.releaseGlobally()
+                // 받침의 글 쓰는 자리가 파일·그림 드롭을 받지 않는지(InputDropTrim)
+                var stack: [NSView] = NSApp.windows.compactMap(\.contentView)
+                while let v = stack.popLast() {
+                    if let tv = v as? NSTextView, tv.isEditable { print("shotattach drag types:", tv.registeredDraggedTypes.map(\.rawValue)) }
+                    stack.append(contentsOf: v.subviews)
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
             for i in 0..<count {
                 write(count == 1 ? path : path.replacingOccurrences(of: ".png", with: "-\(i).png"))
                 if every > 0 { try? await Task.sleep(for: .seconds(every)) }
