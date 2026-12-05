@@ -26,6 +26,8 @@ struct ChatColumn: View {
     var railDrive: ((CreatureModel, Double) -> Void)?
     /// 요청 말풍선의 오른쪽 클릭 메뉴(되감기, 이 대화로 새 티켓, 복사). 턴 id와 고른 일을 넘긴다. nil이면 메뉴가 없다
     var requestMenu: ((String, RequestAction) -> Void)?
+    /// 일하는 턴의 선이 끝날 높이(대화 줄 좌표, 마크의 가운데). 시안의 `.trail`은 마크까지만 내려온다. nil이면 턴 끝까지
+    var trailEnd: Double?
 
     var body: some View {
         let _ = Perf.body("ChatColumn")
@@ -36,6 +38,11 @@ struct ChatColumn: View {
         let margin = 400.0
         let shown = layout.turns.filter { $0.top + $0.height >= scroll - margin && $0.top <= scroll + viewport + margin }
         ZStack(alignment: .topLeading) {
+            // 일하는 턴의 선은 턴이 아니라 여기서 그린다. 마크를 따라 매 프레임 길이가 바뀌어도 턴은 다시 그리지 않는다
+            ForEach(shown.filter(\.live)) { box in
+                LiveTrail(box: box, end: trailEnd.map { $0 - box.top })
+                    .offset(y: box.top - scroll)
+            }
             ForEach(shown) { box in
                 // 움직이는 턴만 움직임을 받는다. 나머지 턴은 내용이 그대로면 다시 그리지 않는다
                 TurnView(
@@ -66,6 +73,32 @@ struct ChatColumn: View {
         .frame(width: layout.width, height: viewport, alignment: .topLeading)
         // 위나 아래로 넘친 쪽의 끝을 흐리게 지운다.
         .mask(EdgeFade(top: fades ? 28 * clamp01(scroll / 30) : 0, bottom: fades ? 36 * clamp01(below / 30) : 0).padding(.horizontal, -40))
+    }
+}
+
+/// 일하는 턴의 선: 마크의 가운데에서 끝나고, 끝의 84pt는 위는 투명에서 아래는 --ch-trail로 은은하게 밝다(시안 `chat-motion.html`의 `.trail`).
+/// 점과 육각형은 그 위에 놓인다. `end`(턴 좌표)가 없으면 턴 끝까지 내려온다.
+struct LiveTrail: View {
+    let box: TurnBox
+    var end: Double?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let x = ChatMetrics.rail / 2
+        let top = box.isFirst ? 24.0 : 0
+        let bottom = max(top, end ?? box.height)
+        let h = min(84, bottom - top), c = MotionTone.trail.color(scheme)
+        ZStack(alignment: .topLeading) {
+            Rectangle()
+                .fill(Tok.railLine)
+                .frame(width: 1.5, height: bottom - top)
+                .offset(x: x - 0.75, y: top)
+            Rectangle()
+                .fill(LinearGradient(colors: [c.opacity(0), c], startPoint: .top, endPoint: .bottom))
+                .frame(width: 2, height: h)
+                .offset(x: x - 1, y: bottom - h)
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -161,16 +194,6 @@ struct TurnView: View, Equatable {
         ZStack(alignment: .topLeading) {
             rail
 
-            // 일하는 동안 선 끝이 은은하게 밝다. 점과 육각형은 그 위에 놓인다(그 턴의 선 아래쪽 84pt, 위는 투명에서 아래는 --ch-trail로)
-            if box.live {
-                let h = min(84, box.height), c = MotionTone.trail.color(scheme)
-                Rectangle()
-                    .fill(LinearGradient(colors: [c.opacity(0), c], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 2, height: h)
-                    .offset(x: railX - 1, y: box.height - h)
-                    .allowsHitTesting(false)
-            }
-
             RingNode(edge: selected ? Tok.accentText : Tok.dim).position(x: railX, y: M.ringDrop)
             let up = motion?.rise(box.id) ?? (opacity: 1, y: 0)
             Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble, menu: requestMenu)
@@ -218,10 +241,13 @@ struct TurnView: View, Equatable {
     /// 꺾쇠에 포인터를 올리면 누르는 자리 두 조각에 옅은 바탕이 깔린다.
     @ViewBuilder
     private var rail: some View {
-        Rectangle()
-            .fill(Tok.railLine)
-            .frame(width: 1.5, height: max(0, box.height - (box.isFirst ? 24 : 0)))
-            .offset(x: railX - 0.75, y: box.isFirst ? 24 : 0)
+        // 일하는 턴의 선은 `LiveTrail`이 마크까지만 그린다
+        if !box.live {
+            Rectangle()
+                .fill(Tok.railLine)
+                .frame(width: 1.5, height: max(0, box.height - (box.isFirst ? 24 : 0)))
+                .offset(x: railX - 0.75, y: box.isFirst ? 24 : 0)
+        }
         if box.foldable, box.open < 1 {
             if onBracket {
                 UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)

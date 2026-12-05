@@ -39,13 +39,14 @@ final class AppActivity {
     }
 
     private func refreshVisibility() {
-        let now = NSApp.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+        // 확인용 `-forceActive`는 다른 세션에서 찍을 때 가려진 창도 보이는 것으로 둔다
+        let now = Self.forceActive || NSApp.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
         if now != visible { visible = now }
     }
 
     /// 마크가 다시 그리는 간격. 보이지 않으면 nil(멈춤), 뒤에 있으면 드물게, 조용한 몸짓은 덜 자주.
     /// 확인용: `-forceActive YES`면 앞에 있는 것처럼 그린다(창을 앞으로 가져오지 않고 잰다)
-    private static let forceActive = UserDefaults.standard.bool(forKey: "forceActive")
+    static let forceActive = UserDefaults.standard.bool(forKey: "forceActive")
 
     /// - quiet: 칸반 카드처럼 작고 여럿인 마크. 쉬는 몸짓이면 멈춘 자세로 둔다.
     func interval(calm: Bool, quiet: Bool = false) -> Double? {

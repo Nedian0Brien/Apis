@@ -79,7 +79,7 @@ final class CreatureNSView: NSView {
     /// 지금 화면에 보이는지: 창이 가려지지 않았고 이 판이 스크롤 밖으로 나가지 않았다(칸반의 화면 밖 카드).
     /// 타이머만 이것을 본다. 처음 모습과 값이 바뀐 때는 그대로 그려 둔다(다시 보일 때 빈 판이 되지 않게)
     var onScreen: Bool {
-        guard let window, window.occlusionState.contains(.visible) else { return false }
+        guard let window, AppActivity.forceActive || window.occlusionState.contains(.visible) else { return false }
         return !visibleRect.isEmpty
     }
 
