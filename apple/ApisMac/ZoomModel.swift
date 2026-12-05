@@ -179,6 +179,15 @@ final class ZoomModel {
     func dockState(at now: Date) -> DockState {
         var d = dock
         d.attached = hasAttachments
+        d.atts = picks.compactMap { p in p.image == nil ? nil : DockAtt(id: "img:" + p.id.uuidString, image: true, name: p.line.text) }
+            + d.files.map(DockAtt.file)
+        return d
+    }
+
+    /// 판 아래 받침: 붙인 그림과 파일이 글 위 꼬리표로 선다
+    var boardDockShown: DockState {
+        var d = boardDock
+        d.atts = boardImages.map { DockAtt(id: "img:" + $0.id.uuidString, image: true, name: $0.name) } + d.files.map(DockAtt.file)
         return d
     }
 
@@ -189,8 +198,17 @@ final class ZoomModel {
 
     var dock = DockState() {
         // 일하는 동안 마크는 받침을 떠나 대화 줄의 지금 쓰는 자리로 간다(허가나 결정을 물을 때는 받침으로 돌아온다)
-        didSet { if Self.markAway(dock) != Self.markAway(oldValue) { markSwitched() } }
+        didSet {
+            if Self.markAway(dock) != Self.markAway(oldValue) { markSwitched() }
+            if dock.trayShown != oldValue.trayShown || dock.working != oldValue.working { dockShifted() }
+        }
     }
+    /// 받침 자리의 높이가 옮겨 가는 중이면 출발한 높이와 시각, 마지막으로 그린 높이
+    /// 레일 마크의 몸짓 상태: 받침과 대화 줄을 오가도 한 마크로 이어진다
+    @ObservationIgnored let railHolder = CreatureView.Holder()
+    @ObservationIgnored var dockShiftFrom: Double?
+    @ObservationIgnored var dockShiftAt = -100.0
+    @ObservationIgnored var dockHeightShown: Double?
     /// 마크가 받침을 떠나 대화 줄에 있는지와 마지막으로 오간 시각
     var markAway = false
     @ObservationIgnored var markSwitchAt = -100.0
@@ -250,7 +268,8 @@ final class ZoomModel {
     /// 다음 요청에 함께 전해질 것: 오른쪽 칸의 탭에서 짚은 것(작업대는 고정한 판, 6단계).
     func pendingLines(_ size: CGSize, at now: Date) -> [CtxLine] {
         // 탭에서 짚은 것과(어느 탭이든) 작업대에서 짚은 것(작업대 탭일 때)
-        picks.map(\.line) + (rightShown && rightTab == "bench" ? benchPending(size, at: now) : [])
+        // 붙인 그림은 받침 안의 꼬리표로 서므로 여기에는 짚은 글만
+        picks.filter { $0.image == nil }.map(\.line) + (rightShown && rightTab == "bench" ? benchPending(size, at: now) : [])
     }
 
     /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
@@ -262,8 +281,36 @@ final class ZoomModel {
     }
 
     /// 받침의 높이와 목록 창의 높이: 기둥 위쪽 끝(제목 줄 44 + 18)부터 받침 위까지. 받침 아래에는 여백 18이 있다.
+    /// 일하는 동안(받침이 들어가 있을 때)은 쉬는 받침의 높이에 `workLift`를 더한 자리를 비워 둔다: 대화 줄이 받침 자리보다 살짝 위에서 끝나고,
+    /// 일을 마쳐 받침이 나오면 그만큼 내려온다. 받침이 들고 날 때는 높이가 0.75초 --glide로 옮겨 간다(마크가 오가는 시간과 같다).
     func dockHeight(_ size: CGSize) -> Double {
-        DockView<EmptyView, EmptyView>.height(dockState(at: clock), width: metrics(size).columnWidth)
+        let w = metrics(size).columnWidth
+        let s = dockState(at: clock)
+        let target: Double
+        if !s.trayShown {
+            // 받침이 들어가 있는 동안(일하는 중, 마친 뒤 받침이 나오기 전)도 받침 자리는 비워 둔다
+            var idle = DockState(); idle.atts = s.atts
+            target = DockView<EmptyView, EmptyView>.height(idle, width: w) + (s.working ? Self.workLift : 0)
+        } else {
+            target = DockView<EmptyView, EmptyView>.height(s, width: w)
+        }
+        var h = target
+        if let from = dockShiftFrom {
+            let k = clamp01((now - dockShiftAt) / MarkSpot.glide)
+            if k < 1 { h = from + (target - from) * ChatMotion.glide(k) } else { dockShiftFrom = nil }
+        }
+        dockHeightShown = h
+        return h
+    }
+    /// 일하는 동안 대화 줄의 끝을 받침 자리보다 띄우는 높이
+    static let workLift = 22.0
+
+    /// 받침이 들거나 났다: 지금 보이는 높이에서 새 높이로 옮겨 가기 시작한다
+    func dockShifted() {
+        dockShiftFrom = dockHeightShown
+        dockShiftAt = now
+        busy(MarkSpot.glide + 0.05)
+        chatBusy(MarkSpot.glide + 0.05)
     }
     func viewport(_ size: CGSize) -> Double {
         max(0, size.height - metrics(size).columnTop - dockHeight(size) - WindowMetrics.dockBottom)
@@ -413,8 +460,10 @@ final class ZoomModel {
                 let i = Int(floor((lp.y - top) / 27))
                 if lp.y >= top, i < layout.pending.count, lp.x >= ChatMetrics.rail, lp.x <= layout.width {
                     // 실제 데몬: 앞쪽은 탭에서 짚은 것(누르면 내려놓는다), 뒤쪽은 작업대에서 짚은 것
-                    let tabCount = picks.count
-                    if i < tabCount { unpick(at: i) } else if rightTab == "bench" { benchPendingTap(i - tabCount, onIcon: lp.x < ChatMetrics.rail + 22, size: size) }
+                    // 그림은 받침 안의 꼬리표라 여기 줄에는 짚은 글만 있다
+                    let texts = picks.filter { $0.image == nil }
+                    let tabCount = texts.count
+                    if i < tabCount { unattach("img:" + texts[i].id.uuidString) } else if rightTab == "bench" { benchPendingTap(i - tabCount, onIcon: lp.x < ChatMetrics.rail + 22, size: size) }
                     return
                 }
             }

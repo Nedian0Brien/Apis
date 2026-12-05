@@ -26,13 +26,6 @@ extension ZoomModel {
         if !dock.trayShown { dockAsk(dock.working ? DockState.more : DockState.ask, soft: dock.working) }
     }
 
-    /// 전해질 줄을 눌렀다: 짚은 것을 내려놓는다
-    func unpick(at index: Int) {
-        guard var list = livePicks[ticketID], index < list.count else { return }
-        list.remove(at: index)
-        livePicks[ticketID] = list
-    }
-
     /// 보낼 요청에 짚은 것을 붙이고, 붙인 것을 그 턴의 요청 아래 줄로 남긴다.
     func attachPicks(to text: String, turn: Int) -> (text: String, images: [AgentStore.Image]) {
         let list = picks

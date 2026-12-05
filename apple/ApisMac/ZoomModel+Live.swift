@@ -68,7 +68,12 @@ extension ZoomModel {
             }
         }
         if dock.asking == nil {
-            if !dock.trayShown { dockAsk(DockState.ask) } else { dock.question = DockState.ask; dock.soft = false }
+            if !dock.trayShown {
+                // 마크가 대화 줄에서 받침으로 돌아오고(0.75초), 마침의 훑는 빛이 지난 뒤(0.26초) 받침을 그려 낸다(시안 chat-input.html의 finish)
+                later(MarkSpot.glide + 0.26) { m in
+                    if !m.dock.working, !m.dock.trayShown, m.dock.asking == nil { m.dockAsk(DockState.ask) }
+                }
+            } else { dock.question = DockState.ask; dock.soft = false }
         }
     }
 

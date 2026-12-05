@@ -17,7 +17,8 @@ struct RailMark: View {
         CreatureView(
             mood: mood ?? model.railMood, tool: tool,
             settles: model.landings, gulps: model.gulps, hops: model.hops, keys: model.keystrokes, pointer: model.railPointer,
-            backCorner: trayShown ? Tok.card : nil
+            backCorner: trayShown ? Tok.card : nil,
+            shared: model.railHolder
         )
         .scaleEffect(hover ? 1.07 : 1)
         .animation(.timingCurve(0.34, 1.36, 0.64, 1, duration: 0.32), value: hover)
@@ -47,7 +48,7 @@ struct DockField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let top = state.asking != nil ? DockMetrics.textTopAfter : DockMetrics.textTop
+        let top = DockMetrics.textTop(state)
         ZStack(alignment: .topLeading) {
             if state.text.isEmpty {
                 Text(state.placeholder)

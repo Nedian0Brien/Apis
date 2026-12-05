@@ -49,11 +49,13 @@ struct MarkSpot: Equatable {
         guard !path.isEmpty else { return MarkSpot(y: processTop + M.sayTop + M.lineBox / 2) }
         let shown = path.filter { $0.at <= t }
         guard let cur = shown.last ?? path.first else { return nil }
-        let i = shown.count - 1
-        var y = cur.y
-        if i > 0, cur.at.isFinite {
-            let prev = shown[i - 1].y
-            y = prev + (cur.y - prev) * ChatMotion.glide(clamp01((t - cur.at) / glide))
+        // 미끄러지는 중에 새 자리가 오면 그때 보이던 자리에서 다시 출발한다(시안은 CSS 전환이라 그렇다)
+        var y = shown.first?.y ?? cur.y
+        for k in shown.indices.dropFirst() {
+            // 이미 지나간 자리(놓인 시각이 없는 줄)는 그 자리에 있었던 것으로 둔다
+            guard shown[k].at.isFinite else { y = shown[k].y; continue }
+            let next = k + 1 < shown.count ? shown[k + 1].at : t
+            y = y + (shown[k].y - y) * ChatMotion.glide(clamp01((min(t, next) - shown[k].at) / glide))
         }
         return MarkSpot(y: y, tool: cur.tool, writing: cur.writing)
     }

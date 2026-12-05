@@ -135,15 +135,18 @@ final class CreatureModel {
     /// 벌어짐(채팅 모션 시안의 Mark): 안쪽 꼭짓점마다의 스프링, 그려지는 도구 그림, 움츠림
     private var vertex: [Spring] = (0..<6).map { _ in Spring(start: -100, from: 0) }
     private(set) var tool: String?
+    /// 지금 펼치려는 도구(닫는 중이면 nil). 그림(tool)은 닫히는 동안 남는다
+    private(set) var wanted: String?
     private var toolAt = -100.0, settleAt = -100.0, gulpAt = -100.0
 
     /// 도구를 쓰기 시작한다: 안쪽 여섯 꼭짓점이 시계 방향 차례(42ms)로 벌어지고 도구 그림이 선으로 그려진다.
     func unfurl(_ icon: String, at t: Double) {
-        tool = icon; toolAt = t
+        tool = icon; wanted = icon; toolAt = t
         for k in 0..<6 { vertex[k].goals.removeAll { $0.0 > t }; vertex[k].goals.append((t + Double(k) * 0.042, 1)) }
     }
     /// 도구가 끝났다: 거꾸로 차례로 닫힌다.
     func furl(at t: Double) {
+        wanted = nil
         // 아직 시작하지 않은 벌어짐은 거둔다(시안의 go가 걸어 둔 타이머를 지운다)
         for k in 0..<6 { vertex[k].goals.removeAll { $0.0 > t } }
         for order in 0..<6 { vertex[5 - order].goals.append((t + Double(order) * 0.042, 0)) }
@@ -416,7 +419,10 @@ struct CreatureView: View {
     var driveStart = 0.0
     /// 작고 여럿인 마크(칸반 카드): 쉬는 동안 멈춘 자세로 둔다
     var quiet = false
-    @State private var holder = Holder()
+    @State private var ownHolder = Holder()
+    /// 자리를 옮겨 다니는 마크(받침 ↔ 대화 줄): 그리는 뷰가 바뀌어도 몸짓을 이어 가도록 밖에서 같은 상자를 준다
+    var shared: Holder? = nil
+    private var holder: Holder { shared ?? ownHolder }
     /// 몸짓 상태를 담는 상자. 그리는 중에 바꿔도 화면을 다시 그리게 하지 않으려고 참조로 둔다.
     @MainActor final class Holder { var model: CreatureModel?; var settles = 0; var gulps = 0; var hops = 0; var keys = 0; var pointer: CGSize?; var pointerSet = false; var gaze: CGSize?; var gazeSet = false }
     @Environment(\.colorScheme) private var scheme
@@ -479,7 +485,8 @@ struct CreatureView: View {
         let start = Self.frozen != nil ? 0 : now
         if let m = holder.model {
             if m.mood != mood { m.feel(mood, at: start) }
-            if m.tool != tool || (tool != nil && m.isClosing) {
+            // 펼치려는 도구와 견준다(그림은 닫히는 동안 남아 있어 tool과 견주면 닫기를 매번 다시 건다)
+            if m.wanted != tool {
                 if let tool { m.unfurl(tool, at: start) } else { m.furl(at: start) }
             }
             if holder.settles != settles { holder.settles = settles; m.settle(at: start) }

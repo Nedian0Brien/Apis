@@ -23,8 +23,10 @@ struct DockState {
     var captionRest = " · Claude Code · 고칠 때 묻지 않음"
     /// 지금 티켓의 컨텍스트: 쓴 토큰과 한도(데몬의 lastUsage). 모르면 nil
     var context: ContextUse?
-    /// 함께 보낼 파일(이미지 밖의 첨부). 전달 줄 왼쪽에 칩으로 선다
+    /// 함께 보낼 파일(이미지 밖의 첨부). 보낼 때 데몬에 올린다
     var files: [String] = []
+    /// 받침 안, 글 위에 꼬리표로 서는 첨부(그림과 파일). 화면이 `dockState`에서 채운다
+    var atts: [DockAtt] = []
 
     static let ask = "무엇을 할까요?", more = "덧붙일 말이 있나요?"
 
@@ -39,6 +41,21 @@ struct DockState {
     }
     /// 글 없이도 보낼 것이 붙어 있는지(그림, 파일, 짚은 것). 티켓 받침에서만 쓴다
     var attached = false
+}
+
+/// 받침에 붙인 것 하나(시안 chat-input.html의 .atts .tg): 그림이나 파일의 그림, 폴더(옅게), 이름(굵게), 빼기
+struct DockAtt: Identifiable, Hashable {
+    /// 빼기에 쓰는 열쇠(파일은 경로, 그림은 "img:" + id)
+    let id: String
+    let image: Bool
+    var dir = ""
+    let name: String
+
+    /// 꼬리표의 폭: 안쪽 7·6, 그림 13, 사이 6, 고정폭 12.5의 폴더와 이름, 빼기 16. 칸보다 넓으면 이름이 줄어든다
+    @MainActor func width(max: Double) -> Double {
+        let text = TextMeasure.width(dir, size: 12.5, mono: true) + TextMeasure.width(name, size: 12.5, mono: true, weight: .semibold)
+        return min(max, 7 + 13 + 6 + text * 1.04 + 6 + 16 + 6)
+    }
 }
 
 /// 컨텍스트 창을 얼마나 썼는지
@@ -60,9 +77,13 @@ enum DockMetrics {
     static let radius = 16.0
     static let textTop = 13.0, textTopAfter = 8.0, textBottom = 2.0, textMin = 39.0, textMax = 180.0
     static let textLine = 15.5 * 1.55
+    /// 글이 시작하는 높이: 고를 것이나 첨부가 위에 있으면 8, 아니면 13
+    static func textTop(_ s: DockState) -> Double { s.asking != nil || !s.atts.isEmpty ? textTopAfter : textTop }
     static let rowHeight = 46.0
     static let queueTop = 10.0, itemHeight = 34.0, itemGap = 4.0
     static let picksTop = 12.0, picksGap = 6.0
+    /// 첨부 줄(.atts): 위 14, 왼쪽 14, 오른쪽 12, 사이 6, 꼬리표 높이(12.5 × 1.5 + 2 + 2). 첨부가 있으면 글은 위 8에서 시작한다
+    static let attsTop = 14.0, attsLeft = 14.0, attsRight = 12.0, attsGap = 6.0, attHeight = 12.5 * 1.5 + 4
 }
 
 /// 받침: 선 끝의 마크(누를 수 있는 물체), 선 위의 물음, 빛의 선으로 그려 낸 판과 채우는 자리.
@@ -96,7 +117,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
 
     /// 채우는 자리의 높이(글 줄 수에 따라 39~180)
     @MainActor static func fieldHeight(_ state: DockState, width: Double) -> Double {
-        let top = state.asking != nil ? D.textTopAfter : D.textTop
+        let top = D.textTop(state)
         // 줄바꿈과, 채우는 자리 너비(안쪽 여백 14씩)에서 꺾인 줄을 함께 센다
         let textW = width - D.trayX - D.innerPad - 28
         let paragraphs = state.text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -104,12 +125,33 @@ struct DockView<MarkSlot: View, Field: View>: View {
         return min(D.textMax, max(D.textMin, top + lines * D.textLine + D.textBottom))
     }
 
-    /// 받침 위 쌓인 것과 고를 것의 높이
+    /// 받침 위 쌓인 것과 고를 것, 첨부 줄의 높이
     @MainActor static func topHeight(_ state: DockState, width: Double) -> Double {
-        if let a = state.asking { return D.picksTop + PicksView.height(a, width: width - D.trayX - D.innerPad - 26) }
-        let live = state.queue.filter { $0.goneAt == nil }
-        guard !live.isEmpty else { return 0 }
-        return D.queueTop + Double(live.count) * D.itemHeight + Double(live.count - 1) * D.itemGap
+        attsHeight(state, width: width) + {
+            if let a = state.asking { return D.picksTop + PicksView.height(a, width: width - D.trayX - D.innerPad - 26) }
+            let live = state.queue.filter { $0.goneAt == nil }
+            guard !live.isEmpty else { return 0 }
+            return D.queueTop + Double(live.count) * D.itemHeight + Double(live.count - 1) * D.itemGap
+        }()
+    }
+
+    /// 첨부 줄이 놓일 폭
+    static func attsWidth(_ width: Double) -> Double { width - D.trayX - D.innerPad - D.attsLeft - D.attsRight }
+
+    /// 첨부 꼬리표를 줄마다 나눈다(flex-wrap)
+    @MainActor static func attRows(_ atts: [DockAtt], width: Double) -> [[DockAtt]] {
+        let avail = attsWidth(width)
+        var rows: [[DockAtt]] = [], x = 0.0
+        for a in atts {
+            let w = a.width(max: avail)
+            if rows.isEmpty || x + D.attsGap + w > avail { rows.append([a]); x = w } else { rows[rows.count - 1].append(a); x += D.attsGap + w }
+        }
+        return rows
+    }
+
+    @MainActor static func attsHeight(_ state: DockState, width: Double) -> Double {
+        let n = Double(attRows(state.atts, width: width).count)
+        return n == 0 ? 0 : D.attsTop + n * D.attHeight + (n - 1) * D.attsGap
     }
 
     @MainActor static func trayHeight(_ state: DockState, width: Double) -> Double {
@@ -237,13 +279,21 @@ struct DockView<MarkSlot: View, Field: View>: View {
                 }
                 .padding(.top, D.queueTop).padding(.leading, 12).padding(.trailing, 10)
             }
+            // 붙인 것: 고를 것·쌓인 것 아래, 글 쓰는 자리 바로 위의 꼬리표(시안 .atts)
+            if !state.atts.isEmpty {
+                VStack(alignment: .leading, spacing: D.attsGap) {
+                    ForEach(Array(Self.attRows(state.atts, width: width).enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: D.attsGap) {
+                            ForEach(row) { a in AttTag(att: a, maxWidth: Self.attsWidth(width)) { onUnattach(a.id) } }
+                        }
+                    }
+                }
+                .padding(.top, D.attsTop).padding(.leading, D.attsLeft).padding(.trailing, D.attsRight)
+            }
             field()
                 .frame(width: innerW, height: Self.fieldHeight(state, width: width), alignment: .topLeading)
             HStack(spacing: 4) {
                 if let c = state.context { ContextGauge(use: c).padding(.leading, 4) }
-                ForEach(state.files, id: \.self) { f in
-                    FileChip(name: f) { onUnattach(f) }
-                }
                 Spacer(minLength: 6)
                 Button(action: onAttach) {
                     SVGIcon(d: ChatIcon.dockClip).frame(width: 17, height: 17).foregroundStyle(Tok.muted)
@@ -304,21 +354,33 @@ struct ContextGauge: View {
     }
 }
 
-/// 함께 보낼 파일 하나(이름과 빼기)
-struct FileChip: View {
-    let name: String
+/// 첨부 꼬리표(시안 .tg): 파일 색 12% 바탕, 모서리 6, 고정폭 12.5. 그림과 파일은 파일 색, 폴더는 옅게, 이름은 굵게.
+struct AttTag: View {
+    let att: DockAtt
+    let maxWidth: Double
     let remove: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    static let fileIcon = "M13.5 3.5h-7v17h11v-13zM13.5 3.5v4h4M9.5 12.5h5M9.5 16.5h5"
+    static let imageIcon = "M4 5.5h16v13H4zM4 15.5l4.5-4.5 4 4 2.5-2.5 5 5"
+
     var body: some View {
-        HStack(spacing: 4) {
-            Text(URL(fileURLWithPath: name).lastPathComponent).font(.system(size: 11.5)).foregroundStyle(Tok.sub).lineLimit(1).truncationMode(.middle)
+        HStack(spacing: 6) {
+            SVGIcon(d: att.image ? Self.imageIcon : Self.fileIcon).frame(width: 13, height: 13).foregroundStyle(Tok.kFile)
+            (Text(att.dir).foregroundStyle(Tok.muted) + Text(att.name).fontWeight(.semibold).foregroundStyle(Tok.fg))
+                .font(.mono(12.5)).lineLimit(1).truncationMode(.middle)
             Button(action: remove) {
-                Image(systemName: "xmark").font(.system(size: 8, weight: .semibold)).foregroundStyle(Tok.dim).frame(width: 14, height: 14).contentShape(Rectangle())
+                SVGIcon(d: WinIcon.d("x")).frame(width: 10, height: 10).foregroundStyle(Tok.dim)
+                    .frame(width: 16, height: 16).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("첨부 빼기")
+            .help("빼기")
+            .accessibilityLabel("\(att.name) 빼기")
         }
-        .padding(.leading, 8).padding(.trailing, 3).frame(height: 22).frame(maxWidth: 150)
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Tok.line, lineWidth: 1))
+        .padding(.leading, 7).padding(.trailing, 6).padding(.vertical, 2)
+        .frame(height: DockMetrics.attHeight)
+        // 들어가면 제 폭 그대로, 칸보다 넓으면 칸 폭에서 이름이 가운데부터 줄어든다
+        .modifier(AttWidth(fits: att.width(max: .infinity) < maxWidth, maxWidth: maxWidth))
+        .background(Tok.kFile.color(scheme).opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -559,5 +621,22 @@ extension DockState {
         default: break
         }
         return s
+    }
+}
+
+private struct AttWidth: ViewModifier {
+    let fits: Bool
+    let maxWidth: Double
+    func body(content: Content) -> some View {
+        if fits { content.fixedSize() } else { content.frame(width: maxWidth, alignment: .leading) }
+    }
+}
+
+extension DockAtt {
+    /// 파일 꼬리표: 바로 위 폴더 이름(옅게)과 파일 이름
+    static func file(_ path: String) -> DockAtt {
+        let url = URL(fileURLWithPath: path)
+        let dir = url.deletingLastPathComponent().lastPathComponent
+        return DockAtt(id: path, image: false, dir: dir.isEmpty || dir == "/" ? "" : dir + "/", name: url.lastPathComponent)
     }
 }

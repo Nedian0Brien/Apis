@@ -116,6 +116,8 @@ enum PerfReplay {
             // 놓기: 말 → 도구 → 말 … (실제 markNew처럼 놓인 시각을 주고 그동안만 다시 그린다)
             var n = 2
             // 일을 시작한다: 마크가 받침을 떠나 대화 줄로 간다(그 사이를 찍는다)
+            // 실제 전달처럼 받침이 들어간 뒤 일한다
+            m.dock.trayShown = false; m.dock.question = ""
             m.dock.working = true
             var went = 0.0
             for (i, w) in [0.0, 0.15, 0.3, 0.5, 0.9].enumerated() {
@@ -160,9 +162,10 @@ enum PerfReplay {
             sample("-")
             for _ in 0..<3 { try? await Task.sleep(for: .seconds(5)); sample("일함·쉼") }
             // 일을 마친다: 마크가 받침으로 돌아온다
-            m.dock.working = false
+            // 실제 마침처럼 받침이 다시 나온다
+            m.liveWorking(false, finished: true)
             var slept = 0.0
-            for (i, w) in [0.0, 0.2, 0.4, 0.9].enumerated() {
+            for (i, w) in [0.0, 0.1, 0.2, 0.3, 0.4, 0.55, 0.9].enumerated() {
                 try? await Task.sleep(for: .seconds(w - slept)); slept = w
                 WindowShot.write(dir + "/back-\(i).png")
             }

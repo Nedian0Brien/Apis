@@ -230,6 +230,8 @@ final class LiveLink {
                     seenSteps.insert(step.id)
                     if !first, loaded.contains(t.id) {
                         model.bornAt[step.id] = model.now
+                        // 지금 보는 티켓에 줄이 놓이면 마크가 한 번 움츠린다(시안 chat-motion.html의 줄마다 .6초)
+                        if t.id == model.ticketID { model.landings += 1 }
                         if case .say = step { motion = max(motion, ChatMotion.sayDuration) } else { motion = max(motion, 0.8) }
                     }
                 }

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct BoardImage: Identifiable {
     let id = UUID()
     let image: AgentStore.Image
-    let thumb: NSImage
+    let name: String
 }
 
 /// 그림을 받침에 붙인다: 붙여넣기(⌘V)와 창에 끌어다 놓기. 판에서는 새 티켓과 함께, 티켓에서는 다음 요청과 함께 간다.
@@ -105,37 +105,10 @@ extension ZoomModel {
         guard let (img, size) = LiveImages.encode(ns) else { liveError("그림을 읽지 못했다"); return }
         let dims = "\(Int(size.width))×\(Int(size.height))"
         if zoom < 0.5 || ticketID.isEmpty {
-            boardImages.append(BoardImage(image: img, thumb: ns))
+            boardImages.append(BoardImage(image: img, name: name ?? "그림 \(boardImages.count + 1)"))
             return
         }
         let count = picks.filter { $0.image != nil }.count + 1
         pick(CtxLine(icon: "image", text: name ?? "그림 \(count)", addr: dims), content: "", image: img)
-    }
-}
-
-/// 판 아래 받침 위에 놓이는 붙인 그림들. 누르면 뺀다.
-struct BoardImageStrip: View {
-    let model: ZoomModel
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(model.boardImages) { b in
-                Button { model.boardImages.removeAll { $0.id == b.id } } label: {
-                    Image(nsImage: b.thumb).resizable().scaledToFill()
-                        .frame(width: 52, height: 52)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
-                        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: 1))
-                        .overlay(alignment: .topTrailing) {
-                            SVGIcon(d: WinIcon.d("x")).frame(width: 10, height: 10).foregroundStyle(Tok.sub)
-                                .padding(3).background(Tok.card, in: Circle()).offset(x: 5, y: -5)
-                        }
-                        .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.1), radius: 6, y: 2)
-                }
-                .buttonStyle(.plain)
-                .help("빼기")
-            }
-        }
-        .padding(.leading, 76)
     }
 }

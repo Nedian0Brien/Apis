@@ -146,9 +146,6 @@ struct KanbanLayer: View {
             // 판 아래: Apis 마크가 받침을 내밀어 묻는다. 새 티켓이 여기서 생긴다
             KanbanDock(model: model, now: t, width: dockW)
                 .guideRegion(.dock, model)
-                .overlay(alignment: .topLeading) {
-                    if !model.boardImages.isEmpty { BoardImageStrip(model: model).offset(y: -64) }
-                }
                 .padding(.top, 6).padding(.bottom, 16).padding(.horizontal, 18)
                 .frame(width: min(760, size.width))
                 .frame(maxWidth: .infinity)
@@ -255,12 +252,12 @@ struct KanbanDock: View {
     let width: Double
 
     @MainActor static func height(model: ZoomModel, width: Double) -> Double {
-        DockView<EmptyView, EmptyView>.height(model.boardDock, width: width) + 22
+        DockView<EmptyView, EmptyView>.height(model.boardDockShown, width: width) + 22
     }
 
     var body: some View {
         DockView(
-            state: model.boardDock, width: width, now: now,
+            state: model.boardDockShown, width: width, now: now,
             mark: {
                 CreatureView(mood: model.boardDock.text.isEmpty ? .awake : .listen, seed: 11, hops: model.boardAppHops, keys: model.keystrokes)
                     .frame(width: 54, height: 54)
@@ -290,12 +287,12 @@ struct BoardField: View {
         ZStack(alignment: .topLeading) {
             if model.boardDock.text.isEmpty {
                 Text(model.boardDock.placeholder).font(.system(size: 15.5)).foregroundStyle(Tok.dim)
-                    .padding(.top, DockMetrics.textTop + 2.2).padding(.leading, 14).allowsHitTesting(false)
+                    .padding(.top, DockMetrics.textTop(model.boardDockShown) + 2.2).padding(.leading, 14).allowsHitTesting(false)
             }
             TextEditor(text: Binding(get: { model.boardDock.text }, set: { if $0 != model.boardDock.text { model.keystrokes += 1 }; model.boardDock.text = $0 }))
                 .font(.system(size: 15.5)).lineSpacing(15.5 * 0.55 - 3)
                 .scrollContentBackground(.hidden).background(.clear).foregroundStyle(Tok.fg)
-                .padding(.top, DockMetrics.textTop - 1).padding(.horizontal, 9).padding(.bottom, DockMetrics.textBottom)
+                .padding(.top, DockMetrics.textTop(model.boardDockShown) - 1).padding(.horizontal, 9).padding(.bottom, DockMetrics.textBottom)
                 .background(InputDropTrim())
                 .focused($focused)
                 .onKeyPress(keys: [.return], phases: .down) { press in

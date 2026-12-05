@@ -14,7 +14,14 @@ extension ZoomModel {
         }
     }
 
+    /// 받침의 꼬리표나 함께 전해질 줄에서 뺀다: 파일은 경로, 그림·짚은 것은 "img:" + id
     func unattach(_ path: String) {
+        if path.hasPrefix("img:") {
+            let id = String(path.dropFirst(4))
+            boardImages.removeAll { $0.id.uuidString == id }
+            if var list = livePicks[ticketID] { list.removeAll { $0.id.uuidString == id }; livePicks[ticketID] = list }
+            return
+        }
         dock.files.removeAll { $0 == path }
         boardDock.files.removeAll { $0 == path }
     }
