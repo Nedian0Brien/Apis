@@ -208,7 +208,7 @@ struct CardBox: Identifiable, Equatable {
 
     static func == (a: CardBox, b: CardBox) -> Bool {
         a.step == b.step && a.top == b.top && a.height == b.height && a.cardHeight == b.cardHeight && a.headHeight == b.headHeight
-            && a.head == b.head && a.lines.map(\.index) == b.lines.map(\.index) && a.lines.map(\.rows) == b.lines.map(\.rows)
+            && a.head == b.head && a.lines.elementsEqual(b.lines) { $0.index == $1.index && $0.rows == $1.rows }
             && a.more == b.more && a.running == b.running && a.grow == b.grow && a.fullHeight == b.fullHeight
     }
 }
@@ -248,7 +248,7 @@ struct RowBox: Identifiable, Equatable {
 /// 턴 하나의 자리. 좌표는 턴의 왼쪽 위가 원점이다. 위에서부터 요청, 작업 줄, 과정, 답이다.
 struct TurnBox: Identifiable, Equatable {
     let turn: Turn
-    let top: Double
+    var top: Double
     let height: Double
     let isFirst: Bool
     let isLast: Bool
@@ -337,17 +337,58 @@ struct ChatLayout {
     static func make(turns: [Turn], folds: [Fold], width: Double, full: Set<String> = [], expanded: [Bool]? = nil, motion: ChatMotion? = nil, tight: Bool = false, pending: [CtxLine] = []) -> ChatLayout {
         var boxes: [TurnBox] = []
         var top = 0.0
+        var kept: [String: (key: BoxKey, box: TurnBox)] = [:]
+        defer { boxCache = kept }
         for (index, turn) in turns.enumerated() {
             var fold = Fold(open: clamp01(folds[index].open), spread: clamp01(folds[index].spread))
             // 끝나지 않은 턴은 과정이 다 펼쳐져 있다.
             if turn.answer == nil { fold = .full }
             let open = expanded?[index] ?? fold.near(.full)
-            let box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open, motion: motion, tight: tight)
+            let key = BoxKey(turn: turn, fold: fold, width: width, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open, tight: tight)
+            var box: TurnBox
+            if !noCache, let hit = boxCache[turn.id], hit.key == key {
+                // 바뀌지 않은 턴은 지난 자리를 그대로 쓴다. 줄 배열의 저장소가 같아 SwiftUI의 비교도 바로 끝난다
+                box = hit.box
+                box.top = top
+                kept[turn.id] = hit
+            } else {
+                box = turnBox(turn, fold: fold, width: width, top: top, isFirst: index == 0, isLast: index == turns.count - 1, full: full, expanded: open, motion: motion, tight: tight)
+                // 열리는 중인 줄이 있는 턴은 시각마다 높이가 달라 담아 두지 않는다
+                if !(motion.map { growing(turn, $0) } ?? false) { kept[turn.id] = (key, box) }
+            }
             boxes.append(box)
             top += box.height
         }
         let rows = pending.map { ctxRow($0, avail: width - ChatMetrics.rail - 6, sent: false) }
         return ChatLayout(turns: boxes, pending: rows, pendingTop: top, height: top + pendingHeight(rows.count) + ChatMetrics.endHeight, width: width)
+    }
+
+    /// 턴의 자리를 정하는 값. 같으면(열리는 줄이 없을 때) 지난 자리를 그대로 쓴다.
+    struct BoxKey: Equatable {
+        let turn: Turn
+        let fold: Fold
+        let width: Double
+        let isFirst: Bool
+        let isLast: Bool
+        let full: Set<String>
+        let expanded: Bool
+        let tight: Bool
+    }
+    /// 지난번에 구한 턴의 자리(턴 id별). 일하는 동안 매 프레임 모든 턴을 다시 재지 않게 한다
+    /// 확인용 `-nolayoutcache YES`: 재사용 없이 잰다(전후 비교)
+    private static let noCache = UserDefaults.standard.bool(forKey: "nolayoutcache")
+    @MainActor private static var boxCache: [String: (key: BoxKey, box: TurnBox)] = [:]
+
+    /// 그 턴에 아직 열리는 중인 줄(놓인 지 0.2초 안)이 있는지. `grow`가 1이 되기 전이다
+    private static func growing(_ turn: Turn, _ motion: ChatMotion) -> Bool {
+        func young(_ id: String) -> Bool { motion.age(id).map { $0 < 0.2 } ?? false }
+        if young(turn.id) || young(turn.id + "-answer") { return true }
+        return turn.process.contains { step in
+            switch step {
+            case .say(let id, _), .user(let id, _): young(id)
+            case .tool(let t): young(t.id)
+            }
+        }
     }
 
     /// 목록 안의 한 점 아래에 있는 턴.

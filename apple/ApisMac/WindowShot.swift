@@ -57,6 +57,8 @@ enum WindowShot {
     }
 
     static func write(_ path: String) {
+        // `-perfnoshots YES`: 재생에서 잴 때 찍기 비용(CPU로 창을 그린다)을 빼려고 찍지 않는다
+        if UserDefaults.standard.bool(forKey: "perfnoshots") { return }
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }), let view = window.contentView else { return }
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
