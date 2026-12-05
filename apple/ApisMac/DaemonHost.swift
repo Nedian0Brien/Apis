@@ -73,6 +73,8 @@ final class DaemonHost {
         env["PASEO_LISTEN"] = "127.0.0.1:\(config.port)"
         env["PASEO_DICTATION_ENABLED"] = "false"
         env["PASEO_NODE_ENV"] = "production"
+        // 이벤트 루프 지연 측정(10ms 타이머)이 쉬는 데몬을 초당 약 180번 깨운다: 배터리를 위해 끈다
+        env["PASEO_EVENT_LOOP_DELAY_MONITOR"] = "0"
         env["APIS_APP"] = "1"
         // 페어링 주소는 iPhone·iPad의 Apis가 여는 apis://pair로
         env["PASEO_APP_BASE_URL"] = "apis://pair"

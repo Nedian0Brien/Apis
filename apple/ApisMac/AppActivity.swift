@@ -13,7 +13,13 @@ final class AppActivity {
         active = NSApplication.shared.isActive
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { AppActivity.shared.active = NSApplication.shared.isActive }
+            MainActor.assumeIsolated { AppActivity.shared.active = NSApplication.shared.isActive; AppActivity.shared.refreshVisibility() }
+        }
+        // 숨긴 채 실행했거나 창을 내리고 올릴 때도 다시 본다
+        for name in [NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification, NSWindow.willCloseNotification] {
+            nc.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { DispatchQueue.main.async { AppActivity.shared.refreshVisibility() } }
+            }
         }
         nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { AppActivity.shared.active = true }
@@ -33,7 +39,8 @@ final class AppActivity {
     }
 
     private func refreshVisibility() {
-        visible = NSApp.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+        let now = NSApp.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+        if now != visible { visible = now }
     }
 
     /// 마크가 다시 그리는 간격. 보이지 않으면 nil(멈춤), 뒤에 있으면 드물게, 조용한 몸짓은 덜 자주.

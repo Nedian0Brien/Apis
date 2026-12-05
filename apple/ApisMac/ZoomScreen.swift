@@ -10,7 +10,7 @@ struct ZoomScreen: View {
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(Tok.bg)
                 // 움직이는 동안 초당 60번까지 다시 그린다(ProMotion 화면의 120번은 쓰지 않는다: 창 전체를 다시 그리는 비용이 두 배다)
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !(model.folding || model.dockBusy || model.benchBusy || model.boardBusy))) { context in
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !(model.folding || model.dockBusy || model.benchBusy || model.boardBusy) || !AppActivity.shared.visible)) { context in
                     let now = model.frame(context.date)
                     let _ = Perf.on ? (Perf.frames += 1) : ()
                     // 들어가기와 나오기(시안 layout.html의 enter, leave): 확대 값 0~1이 전환의 진행이다.

@@ -161,7 +161,8 @@ struct Talk: View {
             LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0), .init(color: Tok.panel.color(scheme), location: 1)],
                            startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 200 / max(200, size.height - WindowMetrics.top)))
             // 새로 놓인 줄이 움직이는 동안에는 대화 줄만 프레임마다 다시 그린다(창 전체는 그대로)
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !model.chatMoving)) { context in
+            // 창이 보이지 않으면(가려짐, 숨김, 다른 Space) 멈춘다. 보이면 그 시각의 모습으로 다시 그린다
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !model.chatMoving || !AppActivity.shared.visible)) { context in
                 let t = model.chatMoving ? context.date : now
                 let _ = Perf.on && model.chatMoving ? (Perf.frames += 1) : ()
                 let layout = t == now ? layout : model.layout(in: size, at: t)

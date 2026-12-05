@@ -63,7 +63,7 @@ final class CreatureNSView: NSView {
         timer?.invalidate(); timer = nil
         guard let interval else { return }
         let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.redraw() }
+            MainActor.assumeIsolated { if self?.onScreen == true { self?.redraw() } }
         }
         t.tolerance = interval * 0.1
         RunLoop.main.add(t, forMode: .common)
@@ -74,6 +74,13 @@ final class CreatureNSView: NSView {
         super.viewDidMoveToWindow()
         wantsLayer = true
         if window == nil { timer?.invalidate(); timer = nil; every = nil } else { redraw() }   // 창에 붙은 첫 모습(멈춘 마크는 타이머가 없다)
+    }
+
+    /// 지금 화면에 보이는지: 창이 가려지지 않았고 이 판이 스크롤 밖으로 나가지 않았다(칸반의 화면 밖 카드).
+    /// 타이머만 이것을 본다. 처음 모습과 값이 바뀐 때는 그대로 그려 둔다(다시 보일 때 빈 판이 되지 않게)
+    var onScreen: Bool {
+        guard let window, window.occlusionState.contains(.visible) else { return false }
+        return !visibleRect.isEmpty
     }
 
     func redraw() {

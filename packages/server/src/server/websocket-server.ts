@@ -987,8 +987,12 @@ export class VoiceAssistantWebSocketServer {
   }
 
   private startRuntimeMetricsInterval(): void {
-    this.eventLoopDelayMonitor = monitorEventLoopDelay({ resolution: 10 });
-    this.eventLoopDelayMonitor.enable();
+    // The monitor samples on a 10ms timer, which wakes an idle daemon ~180 times a second.
+    // Apis turns it off (PASEO_EVENT_LOOP_DELAY_MONITOR=0) to let the Mac stay idle on battery.
+    if (process.env.PASEO_EVENT_LOOP_DELAY_MONITOR !== "0") {
+      this.eventLoopDelayMonitor = monitorEventLoopDelay({ resolution: 10 });
+      this.eventLoopDelayMonitor.enable();
+    }
     const runtimeMetricsInterval = setInterval(() => {
       this.flushRuntimeMetrics();
     }, WS_RUNTIME_METRICS_FLUSH_MS);
