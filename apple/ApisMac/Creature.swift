@@ -138,6 +138,10 @@ final class CreatureModel {
     /// 지금 펼치려는 도구(닫는 중이면 nil). 그림(tool)은 닫히는 동안 남는다
     private(set) var wanted: String?
     private var toolAt = -100.0, settleAt = -100.0, gulpAt = -100.0
+    /// 받침이 마크 아래에 있다(새 티켓 화면: 마크가 받침 위 경계에 걸터앉는다). 들을 때 아래를 보고 아래 두 면이 반짝인다.
+    /// 아니면 받침은 오른쪽 아래에 있다(대화 화면: 마크가 받침의 왼쪽 위에 선다)
+    var listenBelow = false
+    private func gaze(of m: Mood) -> CGSize { m == .listen && listenBelow ? CGSize(width: 0, height: 24) : m.gaze }
 
     /// 도구를 쓰기 시작한다: 안쪽 여섯 꼭짓점이 시계 방향 차례(42ms)로 벌어지고 도구 그림이 선으로 그려진다.
     func unfurl(_ icon: String, at t: Double) {
@@ -161,7 +165,8 @@ final class CreatureModel {
     func gulp(at t: Double) { gulpAt = t }
     /// 글자가 하나 들어왔다(입력 영역 시안의 input): 받침 쪽을 보고, 한 번 끄덕이고(.15초), 받침 쪽 면이 반짝인다(.26초).
     func keystroke(at t: Double) {
-        look(Mood.listen.gaze.width, Mood.listen.gaze.height, t)
+        let g = gaze(of: .listen)
+        look(g.width, g.height, t)
         nods.append(t); ticks.append(t)
     }
     /// 폴짝 뛴다(잠에서 깰 때).
@@ -211,7 +216,8 @@ final class CreatureModel {
     func feel(_ m: Mood, at t: Double, quiet: Bool = false) {
         prev = mood; mood = m; moodAt = t
         setTilt(0, t)
-        look(m.gaze.width, m.gaze.height, t)
+        let g = gaze(of: m)
+        look(g.width, g.height, t)
         if m == .done && !quiet { hopAt = t; glintAt = t }
         if m == .fail { winceAt = t }
     }
@@ -318,7 +324,7 @@ final class CreatureModel {
                 p.frame.glow[i] = MarkMotion.rise.value(Timing(duration: 1.9, delay: r * 1.9 * 0.13 - 1.9).progress(loop))
             case .needsInput:
                 p.frame.glow[i] = MarkMotion.breathe.value(Timing(duration: 2.6).progress(loop))
-            case .listening where i == 1:
+            case .listening where listenBelow ? (i == 2 || i == 3) : i == 1:
                 var g = 0.6
                 if let k = ticks.last(where: { $0 <= t }), t - k < 0.26 { g = MarkMotion.tick.value((t - k) / 0.26) }
                 p.frame.glow[i] = g
@@ -419,6 +425,8 @@ struct CreatureView: View {
     var driveStart = 0.0
     /// 작고 여럿인 마크(칸반 카드): 쉬는 동안 멈춘 자세로 둔다
     var quiet = false
+    /// 받침이 마크 아래에 있다(새 티켓 화면). 들을 때 아래를 보고 아래 두 면이 반짝인다
+    var listenBelow = false
     @State private var ownHolder = Holder()
     /// 자리를 옮겨 다니는 마크(받침 ↔ 대화 줄): 그리는 뷰가 바뀌어도 몸짓을 이어 가도록 밖에서 같은 상자를 준다
     var shared: Holder? = nil
@@ -484,6 +492,7 @@ struct CreatureView: View {
     private func current(_ now: Double) -> CreatureModel {
         let start = Self.frozen != nil ? 0 : now
         if let m = holder.model {
+            m.listenBelow = listenBelow
             if m.mood != mood { m.feel(mood, at: start) }
             // 펼치려는 도구와 견준다(그림은 닫히는 동안 남아 있어 tool과 견주면 닫기를 매번 다시 건다)
             if m.wanted != tool {
@@ -498,6 +507,7 @@ struct CreatureView: View {
             return m
         }
         let m = CreatureModel(mood: mood, seed: seed, desync: desync, announce: announce, at: start)
+        m.listenBelow = listenBelow
         // 처음부터 도구를 쓰는 중이면 벌어진 채로 둔다(정지 그림)
         if let tool { m.unfurl(tool, at: start - 10) }
         holder.model = m
