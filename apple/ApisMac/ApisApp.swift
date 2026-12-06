@@ -38,6 +38,8 @@ struct ApisApp: App {
                 .onAppear { AppTheme.apply(); WheelInput.shared.attach(model); WindowShot.schedule(model); LiveCheck.run(model); LiveBenchCheck.run(model); SideChatCheck.run(model); SeekCheck.run(model); DogfoodCheck.run(model); ParityCheck.run(model); PerfCheck.run(model); PerfReplay.run(model); TypeCheck.run(model) }
         }
         .defaultSize(width: 1240, height: 800)
+        // 제목 줄은 앱이 그린다(WindowTuner가 신호등을 그 자리로 옮긴다). 시스템 제목 막대의 바탕이 위를 흐리게 덮지 않게 숨긴다
+        .windowStyle(.hiddenTitleBar)
         Window("iPhone·iPad 연결", id: "pair") {
             PairWindow(model: model)
         }
