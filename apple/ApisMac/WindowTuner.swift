@@ -16,6 +16,12 @@ struct WindowTuner: NSViewRepresentable {
             guard let window else { return }
             // 창의 최소 크기는 창에 직접 둔다. SwiftUI의 frame(minWidth:)는 갱신마다 창의 크기 한계를 다시 재게 한다.
             window.contentMinSize = NSSize(width: 1000, height: 660)
+            // 제목 줄은 앱이 그린다: 시스템 제목 막대는 투명하게, 제목 글은 숨기고, 내용을 창 맨 위까지 편다.
+            // 두지 않으면 스크롤 뷰가 없는 화면(새 티켓 화면)에서 시스템 제목 막대가 앱의 제목 줄을 덮는다.
+            window.styleMask.insert(.fullSizeContentView)
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.titlebarSeparatorStyle = .none
             for name in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
                 observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.place() }
