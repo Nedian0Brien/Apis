@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 새 티켓 화면(앱의 첫 화면, ⌘N): 코딩 도구의 새 대화처럼 본문 가운데에서 마크가 받침을 내밀어 묻는다.
-/// 받침 위에서 일할 곳(홈 레포의 포인터로 찾기, 아는 프로젝트, 폴더 추가)을 고른다. 시키면 만들어진 티켓의 대화로 들어간다.
+/// 받침 아래의 메뉴에서 일할 곳(홈 레포의 포인터로 찾기, 아는 프로젝트, 다른 폴더)을 고른다. 시키면 만들어진 티켓의 대화로 들어간다.
 /// 칸반은 사이드바의 「칸반으로 보기」(⌘0)와 대화에서의 축소로 들어가는 뷰 하나다(사용자 결정 2026-12-06).
 struct NewTicketLayer: View {
     let model: ZoomModel
@@ -10,28 +10,32 @@ struct NewTicketLayer: View {
 
     var body: some View {
         let t = now.timeIntervalSinceReferenceDate
-        let dockW = min(760, size.width) - 36
+        // 대화 기둥과 같은 폭(738)을 넘지 않는다
+        let dockW = min(700, size.width - 120)
         VStack(spacing: 0) {
             NewTicketTop(model: model)
             GeometryReader { proxy in
                 VStack(spacing: 0) {
-                    // 가운데보다 조금 위: 위 여백 2, 아래 여백 3의 비
-                    Spacer(minLength: 0).frame(height: max(0, proxy.size.height - 260) * 0.4)
-                    VStack(alignment: .leading, spacing: 10) {
-                        ProjectChoice(model: model, live: model.live)
-                            .padding(.leading, 18)
-                        KanbanDock(model: model, now: t, width: dockW)
-                            .padding(.horizontal, 18)
-                        if let s = model.live.seeking.last {
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.mini)
-                                Text("「\(s.name)」 할 레포를 찾는 중").font(.system(size: 12.5)).foregroundStyle(Tok.muted).lineLimit(1)
+                    // 무게 중심을 가운데보다 조금 위에 둔다
+                    Spacer(minLength: 0).frame(height: max(24, proxy.size.height * 0.36 - 60))
+                    VStack(alignment: .leading, spacing: 8) {
+                        KanbanDock(model: model, now: t, width: dockW, caption: false)
+                        HStack(spacing: 14) {
+                            ProjectMenu(model: model, live: model.live)
+                            if let s = model.live.seeking.last {
+                                HStack(spacing: 7) {
+                                    ProgressView().controlSize(.mini)
+                                    Text("「\(s.name)」 할 레포를 찾는 중").lineLimit(1)
+                                }
+                                .font(.system(size: 12.5)).foregroundStyle(Tok.muted)
+                                .transition(.opacity)
                             }
-                            .padding(.leading, 22)
-                            .transition(.opacity)
+                            Spacer(minLength: 0)
                         }
+                        // 받침의 왼쪽 끝에 맞춘다
+                        .padding(.leading, DockMetrics.trayX + 6)
                     }
-                    .frame(width: dockW + 36)
+                    .frame(width: dockW)
                     .frame(maxWidth: .infinity)
                     Spacer(minLength: 0)
                 }
@@ -57,38 +61,43 @@ struct NewTicketTop: View {
     }
 }
 
-/// 일할 곳 고르기: 홈 레포가 있으면 「레포 찾기」(포인터로 찾기), 아는 프로젝트 몇 개, 폴더 추가.
-struct ProjectChoice: View {
+/// 일할 곳 메뉴: 지금 고른 곳(폴더 그림과 이름)을 보이고, 누르면 레포 자동으로 찾기·아는 프로젝트·다른 폴더를 고른다.
+struct ProjectMenu: View {
     let model: ZoomModel
     let live: LiveLink
+    @State private var over = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let auto = LiveLink.homeRepo != nil
         let chosen = live.targetChosen || !auto ? live.targetProject : nil
-        HStack(spacing: 6) {
+        Menu {
             if auto {
-                chip(icon: "find", text: "레포 자동으로 찾기", mono: false, on: chosen == nil) { live.choose(project: nil) }
+                Toggle("레포 자동으로 찾기", isOn: Binding(get: { chosen == nil }, set: { _ in live.choose(project: nil) }))
+                Divider()
             }
-            ForEach(Array(live.knownProjects.prefix(5)), id: \.self) { p in
-                chip(icon: nil, text: URL(fileURLWithPath: p).lastPathComponent, mono: true, on: chosen == p) { live.choose(project: p) }
+            ForEach(Array(live.knownProjects.prefix(12)), id: \.self) { p in
+                Toggle(URL(fileURLWithPath: p).lastPathComponent, isOn: Binding(get: { chosen == p }, set: { _ in live.choose(project: p) }))
             }
-            chip(icon: "plus", text: "폴더", mono: false, on: false) { model.addProject() }
-        }
-    }
-
-    private func chip(icon: String?, text: String, mono: Bool, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                if let icon { SVGIcon(d: WinIcon.d(icon)).frame(width: 12, height: 12) }
-                Text(text).font(mono ? .mono(12) : .system(size: 12.5)).lineLimit(1)
+            Divider()
+            Button("다른 폴더…") { model.addProject() }
+        } label: {
+            HStack(spacing: 6) {
+                SVGIcon(d: WinIcon.d(chosen == nil ? "find" : "folder")).frame(width: 13, height: 13)
+                Text(chosen.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "레포 자동으로 찾기")
+                    .font(chosen == nil ? .system(size: 12.5) : .mono(12)).lineLimit(1)
+                SVGIcon(d: "M7 10l5 5 5-5").frame(width: 11, height: 11).opacity(0.7)
             }
-            .foregroundStyle(on ? Tok.fg : Tok.muted)
-            .padding(.horizontal, 10).frame(height: 28)
-            .background(on ? Tok.fg.color(scheme).opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+            .foregroundStyle(over ? Tok.fg : Tok.sub)
+            .padding(.horizontal, 8).frame(height: 26)
+            .background(over ? Tok.fg.color(scheme).opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }
-        .buttonStyle(HoverRowStyle())
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { over = $0 }
+        .help("새 티켓이 일할 곳")
     }
 }

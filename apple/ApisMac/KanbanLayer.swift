@@ -250,6 +250,8 @@ struct KanbanDock: View {
     let model: ZoomModel
     let now: Double
     let width: Double
+    /// 새 티켓 화면: 일할 곳은 받침 아래의 메뉴가 보이므로 받침 머리의 설명을 뺀다
+    var caption = true
 
     @MainActor static func height(model: ZoomModel, width: Double) -> Double {
         DockView<EmptyView, EmptyView>.height(model.boardDockShown, width: width) + 22
@@ -257,7 +259,7 @@ struct KanbanDock: View {
 
     var body: some View {
         DockView(
-            state: model.boardDockShown, width: width, now: now,
+            state: caption ? model.boardDockShown : { var d = model.boardDockShown; d.model = ""; d.captionRest = ""; return d }(), width: width, now: now,
             mark: {
                 CreatureView(mood: model.boardDock.text.isEmpty ? .awake : .listen, seed: 11, hops: model.boardAppHops, keys: model.keystrokes)
                     .frame(width: 54, height: 54)
