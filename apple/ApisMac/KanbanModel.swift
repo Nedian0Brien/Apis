@@ -68,11 +68,13 @@ extension ZoomModel {
             guard live.targetProject != nil else { return }
         }
         boardAppHops += 1
-        enterCreated = !boardShown
+        homeSending = !boardShown
         boardDock.reelAt = now
         boardBusy(1.2)
         boardLater(0.54) { m in
-            m.boardDock.text = ""; m.boardDock.reelAt = nil; m.boardDock.drawAt = m.now
+            m.boardDock.text = ""; m.boardDock.reelAt = nil
+            // 새 티켓 화면에서는 티켓이 만들어져 대화로 들어갈 때까지 받침을 다시 내밀지 않는다(마크만 채비한다)
+            if m.homeSending { m.boardDock.trayShown = false } else { m.boardDock.drawAt = m.now }
             m.live.create(text)
         }
     }

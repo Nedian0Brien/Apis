@@ -8,63 +8,97 @@ struct NewTicketLayer: View {
     let size: CGSize
     let now: Date
 
+    /// 가운데 마크의 크기와, 판 위 경계 아래로 걸치는 깊이
+    static let markSize = 96.0, overlap = 22.0
+    static func dockWidth(_ size: CGSize) -> Double { min(680, size.width - 120) }
+    /// 판의 위 끝: 본문 높이의 가운데. 위에 물음과 마크가 설 자리는 남긴다
+    static func trayTop(_ size: CGSize) -> Double { max(44 + 24 + 40 + 16 + markSize - overlap, 44 + (size.height - 44) * 0.5) }
+    /// 가운데 마크의 가운데(본문 좌표). 대화로 들어갈 때 날아가는 마크가 여기서 출발한다
+    static func markCenter(_ size: CGSize) -> CGPoint { CGPoint(x: size.width / 2, y: trayTop(size) - markSize / 2 + overlap) }
+
     var body: some View {
         let t = now.timeIntervalSinceReferenceDate
-        // 대화 기둥과 같은 폭(738)을 넘지 않는다
-        let dockW = min(680, size.width - 120)
+        let dockW = Self.dockWidth(size)
         let state = model.boardDockShown
-        let reel = DockMotion.reel(state.reelAt, now: t)
-        VStack(spacing: 0) {
+        let top = Self.trayTop(size)
+        let mark = Self.markCenter(size)
+        let sending = model.homeSending || model.homeFlight || state.reelAt != nil
+        ZStack(alignment: .topLeading) {
             NewTicketTop(model: model)
-            GeometryReader { proxy in
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    // 캐릭터가 가운데: 마크가 크게 서서 말을 기다린다. 쓰기 시작하면 귀를 기울이고(listen), 글자마다 끄덕이며, 시키면 삼킨다
-                    CreatureView(mood: state.text.isEmpty ? .awake : .listen, seed: 11, gulps: model.boardAppHops, keys: model.keystrokes)
-                        .frame(width: 112, height: 112)
-                        .padding(.bottom, 22)
-                    Text(state.question)
-                        .font(.system(size: 30, weight: .semibold)).tracking(-0.6)
-                        .foregroundStyle(Tok.fg)
-                        .opacity(reel.map { 1 - clamp01($0 / 0.14) } ?? 1)
-                        .padding(.bottom, 30)
-                    VStack(alignment: .leading, spacing: 8) {
-                        DockView(
-                            state: state, width: dockW, now: t,
-                            mark: { EmptyView() },
-                            field: { BoardField(model: model) },
-                            onSend: { model.boardGive() },
-                            onMic: { model.toggleDictation(board: true) },
-                            onUnattach: { model.unattach($0) },
-                            onAttach: { model.chooseAttachments() },
-                            listening: Dictation.shared.listening,
-                            topLine: false,
-                            bare: true
-                        )
-                        HStack(spacing: 14) {
-                            ProjectMenu(model: model, live: model.live)
-                            if let s = model.live.seeking.last {
-                                HStack(spacing: 7) {
-                                    ProgressView().controlSize(.mini)
-                                    Text("「\(s.name)」 할 레포를 찾는 중").lineLimit(1)
-                                }
-                                .font(.system(size: 12.5)).foregroundStyle(Tok.muted)
-                                .transition(.opacity)
-                            }
-                            Spacer(minLength: 0)
+            // 물음: 마크 위에 크게. 시키면 걷힌다
+            Text(state.question)
+                .font(.system(size: 30, weight: .semibold)).tracking(-0.6)
+                .foregroundStyle(Tok.fg)
+                .fixedSize()
+                .opacity(sending ? 0 : 1)
+                .animation(.easeOut(duration: 0.18), value: sending)
+                .position(x: size.width / 2, y: mark.y - Self.markSize / 2 - 16 - 20)
+            VStack(alignment: .leading, spacing: 8) {
+                DockView(
+                    state: state, width: dockW, now: t,
+                    mark: { EmptyView() },
+                    field: { BoardField(model: model) },
+                    onSend: { model.boardGive() },
+                    onMic: { model.toggleDictation(board: true) },
+                    onUnattach: { model.unattach($0) },
+                    onAttach: { model.chooseAttachments() },
+                    listening: Dictation.shared.listening,
+                    topLine: false,
+                    bare: true
+                )
+                HStack(spacing: 14) {
+                    ProjectMenu(model: model, live: model.live)
+                        .opacity(sending ? 0 : 1)
+                    if let s = model.live.seeking.last {
+                        HStack(spacing: 7) {
+                            ProgressView().controlSize(.mini)
+                            Text("「\(s.name)」 할 레포를 찾는 중").lineLimit(1)
                         }
-                        .padding(.leading, 4)
+                        .font(.system(size: 12.5)).foregroundStyle(Tok.muted)
+                        .transition(.opacity)
                     }
-                    .frame(width: dockW)
-                    // 무게 중심을 가운데보다 조금 위에 둔다
-                    Spacer(minLength: 0).frame(height: max(24, proxy.size.height * 0.16))
                     Spacer(minLength: 0)
                 }
-                .frame(width: proxy.size.width, height: proxy.size.height)
+                .padding(.leading, 4)
             }
+            .frame(width: dockW)
+            .offset(x: (size.width - dockW) / 2, y: top)
+            // 캐릭터가 가운데: 마크가 판 위 경계에 걸터앉아 말을 기다린다.
+            // 쓰기 시작하면 귀를 기울이고(listen) 글자마다 끄덕이며, 시키면 삼키고 일할 채비를 한다(prep). 대화로 들어갈 때는 날아가는 마크가 대신 선다
+            CreatureView(mood: sending ? .prep : state.text.isEmpty ? .awake : .listen, seed: 11, gulps: model.boardAppHops, keys: model.keystrokes,
+                         backCorner: Tok.card)
+                .frame(width: Self.markSize, height: Self.markSize)
+                .position(mark)
+                .opacity(model.homeFlight ? 0 : 1)
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .background(Tok.panel)
+    }
+}
+
+/// 새 티켓 화면에서 대화로 들어갈 때(확대 0→1) 가운데 마크가 줄며 대화의 마크 자리로 날아간다.
+/// 진행은 확대 값 그대로다. 도착하면 대화의 마크(RailMark)가 그 자리를 잇는다.
+struct HomeFlight: View {
+    let model: ZoomModel
+    let size: CGSize
+    let sideW: Double
+    let morph: Double
+
+    var body: some View {
+        let main = CGSize(width: size.width - sideW, height: size.height)
+        let from = NewTicketLayer.markCenter(main)
+        let m = model.metrics(size)
+        let home = model.viewport(size) + 8 + ChatMetrics.mark / 2
+        let y = m.columnTop + (model.markAway ? (model.markLastY ?? home) : home)
+        let to = CGPoint(x: m.columnX - sideW + ChatMetrics.rail / 2, y: y)
+        let e = min(1, max(0, morph))
+        // 살짝 위로 떠올랐다가 내려앉는 호
+        let lift = 46 * sin(Double.pi * e)
+        let s = NewTicketLayer.markSize + (ChatMetrics.mark - NewTicketLayer.markSize) * e
+        CreatureView(mood: model.railMood, seed: 11, hops: 0)
+            .frame(width: s, height: s)
+            .position(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e - lift)
+            .allowsHitTesting(false)
     }
 }
 

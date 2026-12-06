@@ -117,6 +117,8 @@ extension ZoomModel {
 
     func liveError(_ message: String) {
         liveMessage = message
+        // 새 티켓 화면에서 시킨 것이 실패하면 받침을 다시 내민다
+        if homeSending { homeSending = false; boardDock.trayShown = true; boardDock.drawAt = now }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
             if self?.liveMessage == message { self?.liveMessage = nil }
@@ -126,9 +128,9 @@ extension ZoomModel {
     /// 판 아래에서 만든 새 티켓에 들어간다.
     func liveCreated(_ id: String) {
         live.open(id)
-        if enterCreated, !boardShown, zoom < 0.5 {
-            enterCreated = false
-            if let name = ticket(id)?.title { open(ticketNamed: name) }
+        if homeSending, !boardShown, zoom < 0.5 {
+            homeSending = false
+            if let name = ticket(id)?.title { homeFlight = true; open(ticketNamed: name) }
         } else if tickets.contains(where: { $0.id == id }) {
             boardSpark = (ticket(id)?.title ?? "", now)
         }
@@ -142,6 +144,9 @@ extension ZoomModel {
         schedulesOpen = false
         snap(to: 0)
         boardView = false
+        homeFlight = false
+        homeSending = false
+        boardDock.trayShown = true
         boardDock.question = "무엇을 할까요?"
         boardDock.drawAt = now
         focusTick += 1

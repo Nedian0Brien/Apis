@@ -24,6 +24,8 @@ struct RailMark: View {
         .animation(.timingCurve(0.34, 1.36, 0.64, 1, duration: 0.32), value: hover)
         }
         .buttonStyle(PressStyle())
+        // 새 티켓 화면에서 들어오는 동안은 가운데에서 날아오는 마크가 대신 선다
+        .opacity(model.homeFlying ? 0 : 1)
         .onContinuousHover { phase in
             switch phase {
             case .active(let p):

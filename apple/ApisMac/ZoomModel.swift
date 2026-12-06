@@ -67,8 +67,11 @@ final class ZoomModel {
     var boardView = false
     /// 첫 실행 안내는 판의 자리들을 짚으므로 그동안은 칸반을 보인다
     var boardShown: Bool { boardView || guide != nil }
-    /// 새 티켓 화면에서 시킨 티켓은 만들어지면 그 대화로 들어간다
-    @ObservationIgnored var enterCreated = false
+    /// 새 티켓 화면에서 시켰고 티켓이 만들어지기를 기다리는 중(가운데 마크가 일할 채비를 한다). 만들어지면 그 대화로 들어간다
+    var homeSending = false
+    /// 새 티켓 화면에서 대화로 들어가는 중: 가운데 마크가 대화의 마크 자리로 날아간다(WindowView의 HomeFlight)
+    var homeFlight = false
+    var homeFlying: Bool { homeFlight && zoom < 0.999 }
     // 칸반(KanbanModel.swift)
     var boardTickets: [TicketRow] = []
     var boardDock: DockState = { var d = DockState(); d.question = "무엇을 할까요?"; return d }()
@@ -194,6 +197,8 @@ final class ZoomModel {
     var boardDockShown: DockState {
         var d = boardDock
         d.atts = boardImages.map { DockAtt(id: "img:" + $0.id.uuidString, image: true, name: $0.name) } + d.files.map(DockAtt.file)
+        // 새 티켓 화면: 판 위 경계에 걸친 마크 아래로 글이 들어가지 않게 첫 줄을 내린다
+        if !boardShown { d.headroom = NewTicketLayer.overlap - 4 }
         return d
     }
 
@@ -630,7 +635,12 @@ final class ZoomModel {
         schedulesOpen = false
         let next = min(3, max(0, target))
         // 대화에서 축소하면 칸반으로 간다(새 티켓 화면은 newTicket()으로)
-        if next < 1 { boardView = true }
+        if next < 1 {
+            boardView = true
+            homeFlight = false
+            // 새 티켓 화면에서 넣어 둔 받침을 칸반에서는 다시 내민다
+            if !boardDock.trayShown { boardDock.trayShown = true; boardDock.drawAt = now }
+        }
         if next != level {
             if level < 1 { anchor = .bottom }
             level = next

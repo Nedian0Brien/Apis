@@ -27,6 +27,8 @@ struct DockState {
     var files: [String] = []
     /// 받침 안, 글 위에 꼬리표로 서는 첨부(그림과 파일). 화면이 `dockState`에서 채운다
     var atts: [DockAtt] = []
+    /// 글 쓰는 자리 위에 더 비우는 높이(새 티켓 화면에서 판 위에 걸친 마크 몫)
+    var headroom = 0.0
 
     static let ask = "무엇을 할까요?", more = "덧붙일 말이 있나요?"
 
@@ -78,7 +80,7 @@ enum DockMetrics {
     static let textTop = 13.0, textTopAfter = 8.0, textBottom = 2.0, textMin = 39.0, textMax = 180.0
     static let textLine = 15.5 * 1.55
     /// 글이 시작하는 높이: 고를 것이나 첨부가 위에 있으면 8, 아니면 13
-    static func textTop(_ s: DockState) -> Double { s.asking != nil || !s.atts.isEmpty ? textTopAfter : textTop }
+    static func textTop(_ s: DockState) -> Double { (s.asking != nil || !s.atts.isEmpty ? textTopAfter : textTop) + s.headroom }
     static let rowHeight = 46.0
     static let queueTop = 10.0, itemHeight = 34.0, itemGap = 4.0
     static let picksTop = 12.0, picksGap = 6.0
@@ -174,6 +176,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
         if bare {
             tray(width: width, height: trayH, draw: draw, reel: reel)
                 .frame(width: width, height: trayH, alignment: .topLeading)
+                .opacity(state.trayShown ? 1 : 0)
         } else {
         ZStack(alignment: .topLeading) {
             // 선이 받침의 마크로 들어온다(.dock::before)

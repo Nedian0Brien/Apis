@@ -120,6 +120,10 @@ struct WindowView: View {
                     .opacity(chatIn)
                     .allowsHitTesting(e > 0.98)
                 }
+                // 새 티켓 화면에서 들어올 때 날아가는 마크
+                if model.homeFlying, e < 0.999 {
+                    HomeFlight(model: model, size: size, sideW: sideW, morph: e)
+                }
                 // 설정: 본문 자리(칸반·대화 위)에 펼쳐진다
                 if model.settingsOpen {
                     SettingsView(model: model)
