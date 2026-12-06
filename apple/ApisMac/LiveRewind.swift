@@ -12,6 +12,7 @@ extension ZoomModel {
         case .fork:
             pendingFork = ticketID
             snap(to: 0)
+            boardView = false
             boardDock.question = "이 대화를 이어받아 무엇을 할까요?"
             boardDock.drawAt = now
             focusTick += 1

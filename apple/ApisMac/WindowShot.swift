@@ -16,6 +16,8 @@ enum WindowShot {
                 model.select(ticket: t.id)
             }
             if d.object(forKey: "shotzoom") != nil { model.snap(to: d.double(forKey: "shotzoom")) }
+            // `-shotgive <글>`: 지금 화면의 판 받침(새 티켓 화면 또는 칸반)에서 그 글로 새 티켓을 시킨다
+            if let text = d.string(forKey: "shotgive") { model.boardDock.text = text; model.boardGive() }
             // `-shotsettings <줄>`: 설정을 열고 그 줄을 펼친다(none이면 펼치지 않는다)
             if let pick = d.string(forKey: "shotsettings") { model.settingsOpen = true; model.settingsPick = pick == "none" ? nil : pick }
             try? await Task.sleep(for: .seconds(1.2))

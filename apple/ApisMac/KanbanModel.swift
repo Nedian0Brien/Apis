@@ -68,6 +68,7 @@ extension ZoomModel {
             guard live.targetProject != nil else { return }
         }
         boardAppHops += 1
+        enterCreated = !boardShown
         boardDock.reelAt = now
         boardBusy(1.2)
         boardLater(0.54) { m in

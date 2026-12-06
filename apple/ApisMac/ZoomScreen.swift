@@ -18,7 +18,7 @@ struct ZoomScreen: View {
                     let p = min(1, max(0, model.zoom))
                     let main = CGSize(width: size.width - WindowView.sideWidth(model, size, board: true), height: size.height)
                     let layout = KanbanLayout(tickets: model.ticketRows, saved: model.savedProjects, size: main)
-                    WindowView(model: model, size: size, now: now, morph: p, card: layout.card(model.currentName))
+                    WindowView(model: model, size: size, now: now, morph: p, card: model.boardShown ? layout.card(model.currentName) : nil)
                         .onAppear { model.boardSize = main }
                         .onChange(of: main) { _, s in model.boardSize = s }
                 }

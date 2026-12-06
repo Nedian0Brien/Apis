@@ -295,6 +295,7 @@ struct BoardField: View {
                 .padding(.top, DockMetrics.textTop(model.boardDockShown) - 1).padding(.horizontal, 9).padding(.bottom, DockMetrics.textBottom)
                 .background(InputDropTrim())
                 .focused($focused)
+                .onChange(of: model.focusTick) { _, _ in if model.zoom < 0.5 { focused = true } }
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     if press.modifiers.contains(.shift) { return .ignored }
                     if let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.hasMarkedText() { return .ignored }

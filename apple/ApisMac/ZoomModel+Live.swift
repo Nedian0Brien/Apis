@@ -126,18 +126,22 @@ extension ZoomModel {
     /// 판 아래에서 만든 새 티켓에 들어간다.
     func liveCreated(_ id: String) {
         live.open(id)
-        if tickets.contains(where: { $0.id == id }) {
+        if enterCreated, !boardShown, zoom < 0.5 {
+            enterCreated = false
+            if let name = ticket(id)?.title { open(ticketNamed: name) }
+        } else if tickets.contains(where: { $0.id == id }) {
             boardSpark = (ticket(id)?.title ?? "", now)
         }
     }
 
     func ticket(_ id: String) -> Ticket? { tickets.first { $0.id == id } }
 
-    /// 새 티켓(⌘N): 칸반으로 가서 판 아래의 받침을 꺼낸다.
+    /// 새 티켓(⌘N), 앱의 첫 화면: 본문 가운데의 받침에서 시킨다.
     func newTicket() {
         settingsOpen = false
         schedulesOpen = false
         snap(to: 0)
+        boardView = false
         boardDock.question = "무엇을 할까요?"
         boardDock.drawAt = now
         focusTick += 1

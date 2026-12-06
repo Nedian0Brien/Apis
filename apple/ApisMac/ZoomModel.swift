@@ -63,6 +63,12 @@ final class ZoomModel {
     var groupByState = false
     /// 대화 줄을 접어 작업대를 넓게 쓴다
     var railMini = false
+    /// 확대 0단계에서 칸반을 보는지. 아니면 새 티켓 화면(앱의 첫 화면)을 본다(사용자 결정 2026-12-06: 칸반은 고를 수 있는 뷰 하나)
+    var boardView = false
+    /// 첫 실행 안내는 판의 자리들을 짚으므로 그동안은 칸반을 보인다
+    var boardShown: Bool { boardView || guide != nil }
+    /// 새 티켓 화면에서 시킨 티켓은 만들어지면 그 대화로 들어간다
+    @ObservationIgnored var enterCreated = false
     // 칸반(KanbanModel.swift)
     var boardTickets: [TicketRow] = []
     var boardDock: DockState = { var d = DockState(); d.question = "무엇을 할까요?"; return d }()
@@ -549,6 +555,7 @@ final class ZoomModel {
 
     func pinchChanged(_ magnification: Double, at point: CGPoint, in size: CGSize) {
         if pinchBase == nil {
+            if zoom >= 1 { boardView = true }
             stopAnimation()
             anchor(at: point, in: size)
             pinchBase = zoom
@@ -567,6 +574,7 @@ final class ZoomModel {
     func wheelChanged(by delta: Double, eased: Bool, at point: CGPoint, in size: CGSize) {
         if wheelStart == nil {
             anchor(at: point, in: size)
+            if zoom >= 1 { boardView = true }
             wheelStart = zoom
             wheelTarget = zoom
         }
@@ -621,6 +629,8 @@ final class ZoomModel {
         settingsOpen = false
         schedulesOpen = false
         let next = min(3, max(0, target))
+        // 대화에서 축소하면 칸반으로 간다(새 티켓 화면은 newTicket()으로)
+        if next < 1 { boardView = true }
         if next != level {
             if level < 1 { anchor = .bottom }
             level = next

@@ -590,6 +590,12 @@ final class LiveLink {
         sync()
     }
 
+    /// 새 티켓이 일할 곳을 고른다. nil이면 홈 레포의 포인터로 레포를 찾는다
+    func choose(project path: String?) {
+        if let path { targetProject = path; targetChosen = true } else { targetChosen = false }
+        sync()
+    }
+
     /// 아는 프로젝트 폴더(고른 폴더, 티켓들의 폴더)
     var knownProjects: [String] {
         var out: [String] = UserDefaults.standard.stringArray(forKey: "projects") ?? []

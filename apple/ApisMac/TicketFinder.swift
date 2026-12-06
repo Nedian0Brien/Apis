@@ -132,7 +132,7 @@ extension ZoomModel {
         if c == "보관" { live.archiveTicket(t.id); return }
         guard c == "지우기" else { return }
         let id = t.id
-        if ticketID == id { snap(to: 0) }
+        if ticketID == id { newTicket() }
         Task {
             do { try await live.store.deleteTicket(id) } catch { liveError("지우지 못했다: " + error.localizedDescription) }
         }

@@ -69,7 +69,13 @@ struct WindowView: View {
             ZStack(alignment: .topLeading) {
                 // 칸반: 카드가 커지는 동안 카드 쪽으로 물러나며 옅어진다
                 if e < 0.999 {
-                    KanbanLayer(model: model, size: CGSize(width: mainW, height: size.height), now: now)
+                    Group {
+                        if model.boardShown {
+                            KanbanLayer(model: model, size: CGSize(width: mainW, height: size.height), now: now)
+                        } else {
+                            NewTicketLayer(model: model, size: CGSize(width: mainW, height: size.height), now: now)
+                        }
+                    }
                         .scaleEffect(1 - 0.02 * e, anchor: UnitPoint(x: from.midX / mainW, y: from.midY / size.height))
                         .opacity(1 - e)
                         .allowsHitTesting(e < 0.02)
@@ -272,7 +278,7 @@ struct Sidebar: View {
             Lights().frame(height: 44, alignment: .center).padding(.leading, 8)
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: { model.newTicket() })
-                SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5 && !model.settingsOpen, action: { model.snap(to: 0) })
+                SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5 && model.boardShown && !model.settingsOpen && !model.schedulesOpen, action: { model.snap(to: 0) })
                 SideButton(icon: "find", text: "찾기", key: "⌘K", action: { model.openFinder() })
                 SideButton(icon: "clock", text: "예약 작업", on: model.schedulesOpen, action: { model.schedulesOpen = true })
             }
@@ -319,7 +325,7 @@ struct Sidebar: View {
                                 Text("\(mine.count)").foregroundStyle(Tok.muted)
                             }
                             .font(.system(size: 12, weight: .medium)).frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
-                            ForEach(mine) { t in TicketLine(ticket: t, tail: t.project, on: t.name == model.currentName) { model.open(ticketNamed: t.name) }.contextMenu { TicketMenu(model: model, name: t.name) } }
+                            ForEach(mine) { t in TicketLine(ticket: t, tail: t.project, on: t.name == model.currentName && (model.zoom >= 0.5 || model.boardShown)) { model.open(ticketNamed: t.name) }.contextMenu { TicketMenu(model: model, name: t.name) } }
                         }
                     }
                 } else {
@@ -330,7 +336,7 @@ struct Sidebar: View {
                             .frame(height: 19.2).padding(.horizontal, 10).padding(.bottom, 3).padding(.top, 12)
                         let mine = tickets.filter { $0.project == project }
                         ForEach(mine) { t in
-                            TicketLine(ticket: t, tail: [.ask: "답을 기다림", .run: "일하는 중", .new: "안 본 결과"][t.state] ?? t.when, on: t.name == model.currentName) { model.open(ticketNamed: t.name) }
+                            TicketLine(ticket: t, tail: [.ask: "답을 기다림", .run: "일하는 중", .new: "안 본 결과"][t.state] ?? t.when, on: t.name == model.currentName && (model.zoom >= 0.5 || model.boardShown)) { model.open(ticketNamed: t.name) }
                                 .contextMenu { TicketMenu(model: model, name: t.name) }
                         }
                         if mine.isEmpty {
