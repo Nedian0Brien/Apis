@@ -66,7 +66,7 @@ struct NewTicketLayer: View {
             // 캐릭터가 가운데: 마크가 판 위 경계에 걸터앉아 말을 기다린다.
             // 쓰기 시작하면 귀를 기울이고(listen) 글자마다 끄덕이며, 시키면 삼키고 일할 채비를 한다(prep). 대화로 들어갈 때는 날아가는 마크가 대신 선다
             CreatureView(mood: sending ? .prep : state.text.isEmpty ? .awake : .listen, seed: 11, gulps: model.boardAppHops, keys: model.keystrokes,
-                         backCorner: Tok.card, listenBelow: true)
+                         backCorner: Tok.card, listenBelow: true, calm: true)
                 .frame(width: Self.markSize, height: Self.markSize)
                 .position(mark)
                 .opacity(model.homeFlight ? 0 : 1)
