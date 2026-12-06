@@ -111,6 +111,8 @@ struct DockView<MarkSlot: View, Field: View>: View {
     var listening = false
     /// 마크 위로 대화 줄의 선이 내려오는지(칸반의 판 아래 받침에는 없다: .kb-ask .ch-dock::before)
     var topLine = true
+    /// 마크와 물음 없이 판만(새 티켓 화면: 마크와 물음은 화면 가운데에 크게 따로 선다). 판의 네 모서리가 모두 둥글다
+    var bare = false
 
     private typealias D = DockMetrics
     @Environment(\.colorScheme) private var scheme
@@ -169,6 +171,10 @@ struct DockView<MarkSlot: View, Field: View>: View {
         let trayH = Self.trayHeight(state, width: width)
         let draw = DockMotion.draw(state.drawAt, now: now)
         let reel = DockMotion.reel(state.reelAt, now: now)
+        if bare {
+            tray(width: width, height: trayH, draw: draw, reel: reel)
+                .frame(width: width, height: trayH, alignment: .topLeading)
+        } else {
         ZStack(alignment: .topLeading) {
             // 선이 받침의 마크로 들어온다(.dock::before)
             if topLine { Rectangle().fill(Tok.railLine).frame(width: 1.5, height: 20).offset(x: D.trayX) }
@@ -187,6 +193,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
                 .offset(x: D.rail / 2 - D.mk / 2, y: 8)
         }
         .frame(width: width, height: Self.height(state, width: width), alignment: .topLeading)
+        }
     }
 
     // MARK: 선 위: 물음과 꼬리표 또는 멈춤
@@ -245,7 +252,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
 
     @ViewBuilder
     private func tray(width w: Double, height h: Double, draw: DockMotion.Draw?, reel: Double?) -> some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: D.radius, bottomTrailingRadius: D.radius, topTrailingRadius: D.radius)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: bare ? D.radius : 0, bottomLeadingRadius: D.radius, bottomTrailingRadius: D.radius, topTrailingRadius: D.radius)
         let face = draw?.face ?? 1, melt = reel.map { 1 - CubicBezier.easeIn(clamp01($0 / 0.18)) } ?? 1
         let faceOpacity = face * melt
         ZStack(alignment: .topLeading) {

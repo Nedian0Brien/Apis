@@ -11,15 +11,36 @@ struct NewTicketLayer: View {
     var body: some View {
         let t = now.timeIntervalSinceReferenceDate
         // 대화 기둥과 같은 폭(738)을 넘지 않는다
-        let dockW = min(700, size.width - 120)
+        let dockW = min(680, size.width - 120)
+        let state = model.boardDockShown
+        let reel = DockMotion.reel(state.reelAt, now: t)
         VStack(spacing: 0) {
             NewTicketTop(model: model)
             GeometryReader { proxy in
                 VStack(spacing: 0) {
-                    // 무게 중심을 가운데보다 조금 위에 둔다
-                    Spacer(minLength: 0).frame(height: max(24, proxy.size.height * 0.36 - 60))
+                    Spacer(minLength: 0)
+                    // 캐릭터가 가운데: 마크가 크게 서서 말을 기다린다. 쓰기 시작하면 귀를 기울이고(listen), 글자마다 끄덕이며, 시키면 삼킨다
+                    CreatureView(mood: state.text.isEmpty ? .awake : .listen, seed: 11, gulps: model.boardAppHops, keys: model.keystrokes)
+                        .frame(width: 112, height: 112)
+                        .padding(.bottom, 22)
+                    Text(state.question)
+                        .font(.system(size: 30, weight: .semibold)).tracking(-0.6)
+                        .foregroundStyle(Tok.fg)
+                        .opacity(reel.map { 1 - clamp01($0 / 0.14) } ?? 1)
+                        .padding(.bottom, 30)
                     VStack(alignment: .leading, spacing: 8) {
-                        KanbanDock(model: model, now: t, width: dockW, caption: false)
+                        DockView(
+                            state: state, width: dockW, now: t,
+                            mark: { EmptyView() },
+                            field: { BoardField(model: model) },
+                            onSend: { model.boardGive() },
+                            onMic: { model.toggleDictation(board: true) },
+                            onUnattach: { model.unattach($0) },
+                            onAttach: { model.chooseAttachments() },
+                            listening: Dictation.shared.listening,
+                            topLine: false,
+                            bare: true
+                        )
                         HStack(spacing: 14) {
                             ProjectMenu(model: model, live: model.live)
                             if let s = model.live.seeking.last {
@@ -32,13 +53,14 @@ struct NewTicketLayer: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        // 받침의 왼쪽 끝에 맞춘다
-                        .padding(.leading, DockMetrics.trayX + 6)
+                        .padding(.leading, 4)
                     }
                     .frame(width: dockW)
-                    .frame(maxWidth: .infinity)
+                    // 무게 중심을 가운데보다 조금 위에 둔다
+                    Spacer(minLength: 0).frame(height: max(24, proxy.size.height * 0.16))
                     Spacer(minLength: 0)
                 }
+                .frame(width: proxy.size.width, height: proxy.size.height)
             }
         }
         .frame(width: size.width, height: size.height)
