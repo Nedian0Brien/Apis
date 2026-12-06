@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 새 티켓 화면(앱의 첫 화면, ⌘N): 코딩 도구의 새 대화처럼 본문 가운데에서 마크가 받침을 내밀어 묻는다.
-/// 받침 아래의 메뉴에서 일할 곳(홈 레포의 포인터로 찾기, 아는 프로젝트, 다른 폴더)을 고른다. 시키면 만들어진 티켓의 대화로 들어간다.
+/// 받침 아래의 메뉴에서 일할 곳(홈 레포에서 시작해 에이전트가 포인터로 찾아가기, 아는 프로젝트, 다른 폴더)을 고른다. 시키면 만들어진 티켓의 대화로 들어간다.
 /// 칸반은 사이드바의 「칸반으로 보기」(⌘0)와 대화에서의 축소로 들어가는 뷰 하나다(사용자 결정 2026-12-06).
 struct NewTicketLayer: View {
     let model: ZoomModel
@@ -49,14 +49,6 @@ struct NewTicketLayer: View {
                 HStack(spacing: 14) {
                     ProjectMenu(model: model, live: model.live)
                         .opacity(sending ? 0 : 1)
-                    if let s = model.live.seeking.last {
-                        HStack(spacing: 7) {
-                            ProgressView().controlSize(.mini)
-                            Text("「\(s.name)」 할 레포를 찾는 중").lineLimit(1)
-                        }
-                        .font(.system(size: 12.5)).foregroundStyle(Tok.muted)
-                        .transition(.opacity)
-                    }
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 4)

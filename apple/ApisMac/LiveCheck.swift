@@ -240,7 +240,7 @@ enum SideChatCheck {
     }
 }
 
-/// 홈 레포 흐름 확인: 판 아래에서 시키면 「레포 찾는 중」을 거쳐 그 레포의 티켓이 된다. `-daemon … -seekcheck <폴더>`
+/// 홈 레포 흐름 확인: 새 티켓 화면에서 시키면 레포를 찾는 단계 없이 홈 레포의 티켓이 생기고 곧바로 그 대화로 들어간다. `-daemon … -seekcheck <폴더>`
 @MainActor
 enum SeekCheck {
     static func run(_ m: ZoomModel) {
@@ -254,23 +254,27 @@ enum SeekCheck {
             let end0 = Date().addingTimeInterval(15)
             while Date() < end0 { if case .connected = live.store.connection { break }; try? await Task.sleep(for: .milliseconds(200)) }
             m.settings["model"] = "Haiku 5.5"; m.settings["perm"] = "매번 묻기"
-            m.snap(to: 0)
+            m.newTicket()
+            // 기존 티켓 목록이 다 들어올 때까지 기다린다(늦게 들어온 옛 티켓을 새 티켓으로 잘못 보지 않게)
+            try? await Task.sleep(for: .seconds(3))
             let before = Set(live.store.tickets.map(\.id))
-            try? await Task.sleep(for: .seconds(1))
             m.boardDock.text = d.string(forKey: "seektext") ?? "Apis 레포의 apple/README.md 첫 줄을 그대로 답해 줘. 파일은 고치지 않는다."
+            let sent = Date()
             m.boardGive()
-            try? await Task.sleep(for: .seconds(2.5))
-            note("찾는 중 카드: \(m.boardTickets.filter { $0.project.isEmpty }.map(\.name))")
-            WindowShot.write(dir + "/1-seeking.png")
-            let end = Date().addingTimeInterval(150)
-            while Date() < end, !live.store.tickets.contains(where: { !before.contains($0.id) }) { try? await Task.sleep(for: .milliseconds(500)) }
+            let end = Date().addingTimeInterval(20)
+            while Date() < end, !live.store.tickets.contains(where: { !before.contains($0.id) }) { try? await Task.sleep(for: .milliseconds(50)) }
             guard let t = live.store.tickets.first(where: { !before.contains($0.id) }) else { note("FAIL 티켓이 생기지 않음"); exit(0) }
-            note("티켓 폴더: \(t.snapshot.cwd)")
+            note(String(format: "티켓 생김 %.2f초, 폴더: %@", Date().timeIntervalSince(sent), t.snapshot.cwd))
+            let end1 = Date().addingTimeInterval(5)
+            while Date() < end1, m.zoom < 0.999 { try? await Task.sleep(for: .milliseconds(50)) }
+            note(String(format: "대화 진입 %.2f초, 확대 %.2f, 보는 티켓이 새 티켓: %@", Date().timeIntervalSince(sent), m.zoom, m.ticketID == t.id ? "예" : "아니오"))
+            WindowShot.write(dir + "/1-entered.png")
             let end2 = Date().addingTimeInterval(90)
             while Date() < end2, live.store.agents[t.id]?.snapshot.status != "idle" { try? await Task.sleep(for: .milliseconds(500)) }
             try? await Task.sleep(for: .seconds(1.5))
-            note("찾는 중 남음: \(live.seeking.count), 프로젝트 줄: \(m.boardTickets.first { $0.name == m.tickets.first { $0.id == t.id }?.title }?.project ?? "-")")
-            WindowShot.write(dir + "/2-placed.png")
+            WindowShot.write(dir + "/2-answered.png")
+            try? await Task.sleep(for: .seconds(4))
+            WindowShot.write(dir + "/3-settled.png")
             exit(0)
         }
     }

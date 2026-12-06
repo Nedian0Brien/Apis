@@ -26,9 +26,6 @@ final class LiveLink {
     var targetProject: String?
     /// 사람이 「프로젝트 추가」로 고른 폴더인지(고르지 않았으면 홈 레포의 포인터로 찾는다)
     var targetChosen = false
-    /// 홈 레포의 포인터로 레포를 찾는 중인 새 티켓(칸반의 「레포 찾는 중」 줄)
-    struct Seeking { let id = UUID(); let name: String; let prompt: String }
-    private(set) var seeking: [Seeking] = []
 
     /// 홈 레포: 지침(AGENTS.md)과 분야 포인터(areas/)가 있는 레포
     static var homeRepo: String? {
@@ -173,9 +170,6 @@ final class LiveLink {
             let mark: MarkState = state == .ask ? .needsInput : state == .run ? .running : state == .new ? .done : .idle
             tickets.append(Ticket(id: a.id, title: name, repo: project, state: mark, column: .working, lastLine: rows.last!.line, turns: turns))
         }
-        for k in seeking {
-            rows.insert(TicketRow(name: k.name, state: .run, project: "", when: "방금", line: "홈 레포의 포인터 확인"), at: 0)
-        }
         LiveNotify.update(rows, ids: Dictionary(tickets.map { ($0.title, $0.id) }, uniquingKeysWith: { a, _ in a }), model: model)
         LiveImages.install(model)
         markNew(tickets, model: model)
@@ -198,7 +192,7 @@ final class LiveLink {
         if let f = model.pendingFork, let a = store.agents[f] {
             model.boardDock.captionRest = " · 「" + TimelineMapper.title(of: a, timeline: store.timelines[f]) + "」 이어받기"
         } else if !targetChosen, Self.homeRepo != nil {
-            model.boardDock.captionRest = " · 홈 레포에서 레포 찾기"
+            model.boardDock.captionRest = " · 홈 레포에서"
         } else {
             model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
         }
@@ -473,56 +467,16 @@ final class LiveLink {
                 prompt = String(prompt[space...]).trimmingCharacters(in: .whitespaces)
             }
         }
-        // 폴더를 정하지 않았으면 홈 레포의 포인터로 레포를 찾는다(시안의 「레포 찾는 중」)
-        if fork == nil, !prompt.hasPrefix("@"), !text.hasPrefix("@"), !targetChosen, let home = Self.homeRepo {
-            seek(prompt, home: home, images: images, files: files)
+        // 폴더를 정하지 않았으면 홈 레포에서 바로 시작한다. 에이전트가 홈 레포의 지침과 포인터를 따라 대상 레포로 간다(기획서 「홈」)
+        if fork == nil, !text.hasPrefix("@"), !targetChosen, let home = Self.homeRepo {
+            launch(prompt, cwd: home, images: images, files: files, worktree: false)
             return
         }
         launch(prompt, cwd: fork.flatMap { store.agents[$0]?.snapshot.cwd } ?? cwd, images: images, files: files, fork: fork)
     }
 
-    private func seek(_ prompt: String, home: String, images: [AgentStore.Image], files: [String]) {
-        var name = ZoomModel.titleOf(prompt)
-        while store.tickets.contains(where: { TimelineMapper.title(of: $0, timeline: nil) == name }) || seeking.contains(where: { $0.name == name }) { name += " " }
-        let k = Seeking(name: name, prompt: prompt)
-        seeking.append(k)
-        sync()
-        Task {
-            let found = await findRepo(prompt, home: home)
-            seeking.removeAll { $0.id == k.id }
-            launch(prompt, cwd: found ?? home, images: images, files: files)
-            if found == nil { model?.liveError("홈 레포의 포인터로 레포를 찾지 못해 홈 레포에서 시작했다") }
-        }
-    }
-
-    /// 작은 모델이 홈 레포의 포인터(AGENTS.md의 분야 표, areas/*.md)를 읽고 할 일의 레포 경로 하나를 답한다.
-    private func findRepo(_ prompt: String, home: String) async -> String? {
-        let ask = """
-        아래 할 일을 할 레포의 절대 경로 하나만 답한다. 홈 레포의 AGENTS.md에 있는 분야 표와 areas/*.md의 포인터를 읽고 정한다.         ~는 \(NSHomeDirectory())로 풀어 쓴다. 경로 말고 다른 말은 쓰지 않는다. 맞는 레포가 없으면 NONE이라고만 답한다.
-
-        할 일: \(prompt)
-        """
-        guard let id = try? await store.create(cwd: home, prompt: ask, model: "claude-haiku-5-5", modeId: "default",
-                                               labels: ["apis": "finder"], background: true), !id.isEmpty else { return nil }
-        defer { Task { await store.delete(id) } }
-        let end = Date().addingTimeInterval(120)
-        while Date() < end {
-            try? await Task.sleep(for: .seconds(1))
-            let st = store.agents[id]?.snapshot.status
-            if st == "idle" || st == "error" || st == "closed" { break }
-            // 읽기 말고 허가를 물으면 거절한다(찾기만 한다)
-            if let p = store.permissions[id]?.first { try? await store.answer(id, request: p, allow: false, message: "레포 경로만 답한다") }
-        }
-        let answer = (store.timelines[id] ?? []).reversed().lazy.compactMap { e -> String? in
-            if case .assistantMessage(let m) = e.item { return m.text } else { return nil }
-        }.first ?? ""
-        let line = answer.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " `'\"")) }.first { $0.hasPrefix("/") || $0.hasPrefix("~") } ?? ""
-        let path = line.hasPrefix("~") ? NSHomeDirectory() + line.dropFirst() : line
-        var isDir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue ? path : nil
-    }
-
-    private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = [], files: [String] = [], fork: String? = nil) {
+    /// `worktree`: 홈 레포에서 시작한 티켓은 홈 레포의 워크트리를 만들지 않는다(에이전트가 대상 레포에 워크트리를 만든다)
+    private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = [], files: [String] = [], fork: String? = nil, worktree: Bool = true) {
         let settings = model?.settings ?? [:]
         let provider = ZoomModel.providerIds[settings["provider"] ?? ""] ?? "claude"
         // 고른 값을 그 프로바이더의 데몬 id로(Codex·OpenCode도 모델·권한·생각 깊이를 그대로 넘긴다)
@@ -533,7 +487,7 @@ final class LiveLink {
             do {
                 let claude = provider == "claude"
                 let key = UUID().uuidString.lowercased()
-                let branch = worktreeBranch(for: cwd, prompt: prompt, key: key)
+                let branch = worktree ? worktreeBranch(for: cwd, prompt: prompt, key: key) : nil
                 let up = try await LiveFiles.upload(files, store: store)
                 var list = up.compactMap { try? JSONValue.from(WorkspaceCreateRequestAgentAttachment.uploadedFile($0)) }
                 // 이어받는 대화: 그 티켓의 대화를 글 첨부로(agent.fork_context)
