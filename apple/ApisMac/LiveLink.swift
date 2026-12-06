@@ -557,8 +557,9 @@ final class LiveLink {
                 if !id.isEmpty, !images.isEmpty {
                     model?.sentPicks[id, default: [:]][0] = images.indices.map { CtxLine(icon: "image", text: "그림 \($0 + 1)", addr: "") }
                 }
-                if !id.isEmpty { model?.liveCreated(id) }
+                if !id.isEmpty { model?.liveCreated(id) } else { model?.liveCreateFailed() }
             } catch {
+                model?.liveCreateFailed()
                 model?.liveError(error.localizedDescription)
             }
         }

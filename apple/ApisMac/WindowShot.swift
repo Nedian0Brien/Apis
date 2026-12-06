@@ -21,7 +21,7 @@ enum WindowShot {
             // `-shottype <글>`: 판 받침에 한 글자씩(.09초) 친다. 찍기와 함께 돈다
             if let text = d.string(forKey: "shottype") {
                 Task { @MainActor in
-                    for ch in text { model.boardDock.text.append(ch); model.keystrokes += 1; try? await Task.sleep(for: .seconds(0.09)) }
+                    let gap = d.object(forKey: "shottypegap") == nil ? 0.09 : d.double(forKey: "shottypegap"); for ch in text { model.boardDock.text.append(ch); model.keystrokes += 1; try? await Task.sleep(for: .seconds(gap)) }
                 }
             }
             // `-shotsettings <줄>`: 설정을 열고 그 줄을 펼친다(none이면 펼치지 않는다)

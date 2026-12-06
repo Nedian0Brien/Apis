@@ -141,9 +141,19 @@ final class CreatureModel {
     /// 받침이 마크 아래에 있다(새 티켓 화면: 마크가 받침 위 경계에 걸터앉는다). 들을 때 아래를 보고 아래 두 면이 반짝인다.
     /// 아니면 받침은 오른쪽 아래에 있다(대화 화면: 마크가 받침의 왼쪽 위에 선다)
     var listenBelow = false
-    /// 크게 그린 마크(새 티켓 화면): 같은 몸짓이 크게 보이므로 쉬는 동안의 두리번거림을 드물고 작게,
-    /// 글자 반응(끄덕임·반짝임)은 0.6초에 한 번 이하로 묶고 세기를 절반으로 한다(사용자 결정 2026-12-06)
+    /// 크게 그린 마크(새 티켓 화면): 같은 몸짓이 크게 보이므로 쉬는 동안의 두리번거림을 드물고 작게 한다.
+    /// 글자 반응은 펄스 대신 쌓였다 가라앉는 힘이다: 글자마다 작은 힘이 더해져 빛과 기울임이 부드럽게 오르고 천천히 가라앉는다.
+    /// 천천히 치면 글자마다 은은히, 빨리 치면 밝게 머문 채 잔물결만 인다(사용자 결정 2026-12-06)
     var calm = false
+    /// 들은 힘(0~1): 최근 글자들의 힘을 더해 부드럽게 포화시킨다
+    private func heard(at t: Double) -> Double {
+        var e = 0.0
+        for k in ticks where k <= t {
+            let d = t - k
+            e += 0.35 * (d < 0.08 ? { let x = d / 0.08; return x * x * (3 - 2 * x) }() : exp(-(d - 0.08) / 0.45))
+        }
+        return 1 - exp(-e)
+    }
     private var amp: Double { calm ? 0.5 : 1 }
     private func gaze(of m: Mood) -> CGSize { m == .listen && listenBelow ? CGSize(width: 0, height: 24) : m.gaze }
 
@@ -171,7 +181,7 @@ final class CreatureModel {
     func keystroke(at t: Double) {
         let g = gaze(of: .listen)
         look(g.width, g.height, t)
-        if calm, let last = nods.last, t - last < 0.6 { return }
+        if calm { ticks.append(t); return }
         nods.append(t); ticks.append(t)
     }
     /// 폴짝 뛴다(잠에서 깰 때).
@@ -292,6 +302,8 @@ final class CreatureModel {
             let on = Tween(from: 0, to: 0.03 * amp * mk, start: n, duration: 0.3, ease: MarkMotion.bodyEase).value(t)
             p.offset.height = nodOn ? on : Tween(from: on, to: 0, start: n + 0.15, duration: 0.3, ease: MarkMotion.bodyEase).value(t)
         }
+        // 큰 마크: 들은 만큼 받침 쪽으로 살짝 숙인다(끄덕임 대신)
+        if calm { p.offset.height += 0.022 * mk * heard(at: t) }
         p.opacity = Tween(from: prev == .sleep ? 0.78 : 1, to: m == .sleep ? 0.78 : 1, start: moodAt, duration: 0.5, ease: .ease).value(t)
         switch m {
         case .speak: p.offset.height = MarkMotion.bob.value(Timing(duration: 1.2).progress(loop)) * mk
@@ -330,8 +342,8 @@ final class CreatureModel {
             case .needsInput:
                 p.frame.glow[i] = MarkMotion.breathe.value(Timing(duration: 2.6).progress(loop))
             case .listening where listenBelow ? (i == 2 || i == 3) : i == 1:
-                var g = 0.6
-                if let k = ticks.last(where: { $0 <= t }), t - k < 0.26 { g = 0.6 + (MarkMotion.tick.value((t - k) / 0.26) - 0.6) * amp }
+                var g = calm ? 0.55 + 0.4 * heard(at: t) : 0.6
+                if !calm, let k = ticks.last(where: { $0 <= t }), t - k < 0.26 { g = MarkMotion.tick.value((t - k) / 0.26) }
                 p.frame.glow[i] = g
             default: break
             }
