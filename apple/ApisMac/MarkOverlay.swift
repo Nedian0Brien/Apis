@@ -51,9 +51,13 @@ struct MarkOverlay: View {
 
     /// 출발하는 마크의 크기(대화 받침의 레일 마크, 새 티켓 화면의 큰 마크)
     let startSize: Double
+    /// 큰 마크가 덮지 않을 왼쪽(사이드바의 오른쪽 끝). 큰 마크와 둘레 글은 이보다 오른쪽에 선다
+    let minX: Double
+    /// 큰 마크를 출발 자리보다 위로 올리는 거리(새 티켓 화면: 아래 면이 컴포저에 얹히지 않게)
+    let lift: Double
 
-    init(model: ZoomModel, size: CGSize, origin: CGPoint, startSize: Double = ChatMetrics.mark) {
-        self.model = model; self.size = size; self.origin = origin; self.startSize = startSize
+    init(model: ZoomModel, size: CGSize, origin: CGPoint, startSize: Double = ChatMetrics.mark, minX: Double = 0, lift: Double = 0) {
+        self.model = model; self.size = size; self.origin = origin; self.startSize = startSize; self.minX = minX; self.lift = lift
     }
     @Environment(\.colorScheme) private var scheme
 
@@ -64,8 +68,8 @@ struct MarkOverlay: View {
         let reach = d * 154 / 452 + 20
         // 큰 마크의 가운데는 레일 마크의 가운데다. 면 둘레의 글이 화면 밖으로 나갈 때만 비켜난다
         let side = (reach + 190) * k, up = (reach + 150) * k, down = (reach + 215) * k
-        let cx = max(12 + side, min(size.width - 12 - side, origin.x))
-        let cy = max(12 + up, min(size.height - 12 - down, origin.y))
+        let cx = max(max(12, minX + 16) + side, min(size.width - 12 - side, origin.x))
+        let cy = max(12 + up, min(size.height - 12 - down, origin.y - lift))
         let open = model.overlayOpen && shown
 
         ZStack(alignment: .topLeading) {
@@ -75,7 +79,8 @@ struct MarkOverlay: View {
             ZStack {
                 // 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다(800 원, 가운데 66%까지 짙고 가장자리는 풀린다)
                 Circle().fill(.ultraThinMaterial)
-                    .overlay(Circle().fill(Tok.panel.color(scheme).opacity(0.5)))
+                    // 둘레 글 뒤의 내용(대화, 칸반 줄)이 비쳐 글과 겹치지 않게 짙게 깐다(화면 전체가 아니라 마크 둘레만)
+                    .overlay(Circle().fill(Tok.panel.color(scheme).opacity(scheme == .dark ? 0.85 : 0.8)))
                     .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 400).scaleEffect(1))
                     .frame(width: 800, height: 800)
                     .scaleEffect(open ? 1 : 0.25)

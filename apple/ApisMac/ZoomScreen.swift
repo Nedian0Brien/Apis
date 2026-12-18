@@ -31,7 +31,9 @@ struct ZoomScreen: View {
                         origin: model.overlayFrom.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(
                             x: m.columnX + ChatMetrics.rail / 2,
                             y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2),
-                        startSize: model.overlayFrom.map { min($0.width, $0.height) } ?? ChatMetrics.mark)
+                        startSize: model.overlayFrom.map { min($0.width, $0.height) } ?? ChatMetrics.mark,
+                        minX: WindowView.sideWidth(model, size, board: model.zoom < 0.5),
+                        lift: model.overlayFrom.map { $0.width > 80 ? 70 : 0 } ?? 0)
                 }
 
                 // 첫 실행 안내: 날아다니는 마크, 빛의 선, 마크 옆의 말
