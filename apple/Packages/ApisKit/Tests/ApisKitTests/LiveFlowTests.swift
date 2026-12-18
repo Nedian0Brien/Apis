@@ -30,7 +30,13 @@ struct LiveFlowTests {
         print("after create:", store.agents[id]?.snapshot.status ?? "?", first.count)
         try await store.send(id, text: "Now reply with exactly: done")
         await wait(5) { store.agents[id]?.snapshot.status == "running" }
-        await wait(90) { store.agents[id]?.snapshot.status == "idle" && (store.timelines[id] ?? []).count > first.count }
+        // 데몬은 턴이 끝난 상태를 답 줄보다 먼저 보낼 수 있다. 보낸 말 뒤에 답이 올 때까지 기다린다.
+        await wait(90) {
+            guard store.agents[id]?.snapshot.status == "idle" else { return false }
+            let items = store.timelines[id] ?? []
+            guard let sent = items.lastIndex(where: { if case .userMessage = $0.item { return true }; return false }), items.count > first.count else { return false }
+            return items[(sent + 1)...].contains { if case .assistantMessage = $0.item { return true }; return false }
+        }
         for e in store.timelines[id] ?? [] {
             switch e.item {
             case .userMessage(let m): print("user:", m.text)

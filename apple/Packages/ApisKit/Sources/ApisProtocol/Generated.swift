@@ -60,6 +60,26 @@ public enum WSHelloMessageAuth: Codable, Sendable, Equatable {
     }
 }
 
+public struct WSHelloMessageClientInfo: Codable, Sendable, Equatable {
+    public var name: String?
+    public var platform: String?
+    public var appKind: String?
+    public var osName: String?
+    public var osVersion: String?
+    public var deviceModel: String?
+    public var browserName: String?
+
+    public init(name: String? = nil, platform: String? = nil, appKind: String? = nil, osName: String? = nil, osVersion: String? = nil, deviceModel: String? = nil, browserName: String? = nil) {
+        self.name = name
+        self.platform = platform
+        self.appKind = appKind
+        self.osName = osName
+        self.osVersion = osVersion
+        self.deviceModel = deviceModel
+        self.browserName = browserName
+    }
+}
+
 public struct WSHelloMessageCapabilitiesBrowserHost: Codable, Sendable, Equatable {
     public var supportedCommands: [String]
     public var hostKind: String?
@@ -77,6 +97,7 @@ public struct WSHelloMessageCapabilitiesBrowserHost: Codable, Sendable, Equatabl
 public struct WSHelloMessageCapabilities: Codable, Sendable, Equatable {
     public var voice: Bool?
     public var hello_rejection: Bool?
+    public var evolvable_hello_rejection: Bool?
     public var pushNotifications: Bool?
     public var explicit_event_subscriptions: Bool?
     public var all_providers: Bool?
@@ -89,13 +110,20 @@ public struct WSHelloMessageCapabilities: Codable, Sendable, Equatable {
     public var compact_provider_snapshots: Bool?
     public var provider_snapshot_references: Bool?
     public var timeline_replacement_invalidation: Bool?
+    public var timeline_rewind_operations: Bool?
     public var timeline_notifications: Bool?
+    public var plugin_timeline_items: Bool?
+    public var timeline_provider_switches: Bool?
     public var background_agents: Bool?
+    public var projectless_workspaces: Bool?
+    public var workspace_archive_warnings: Bool?
     public var browser_host: WSHelloMessageCapabilitiesBrowserHost?
+    public var frame_codecs: [String]?
 
-    public init(voice: Bool? = nil, hello_rejection: Bool? = nil, pushNotifications: Bool? = nil, explicit_event_subscriptions: Bool? = nil, all_providers: Bool? = nil, reasoning_merge_enum: Bool? = nil, selective_agent_timeline: Bool? = nil, custom_mode_icons: Bool? = nil, terminal_reflowable_snapshot: Bool? = nil, provider_subagents: Bool? = nil, project_updates: Bool? = nil, compact_provider_snapshots: Bool? = nil, provider_snapshot_references: Bool? = nil, timeline_replacement_invalidation: Bool? = nil, timeline_notifications: Bool? = nil, background_agents: Bool? = nil, browser_host: WSHelloMessageCapabilitiesBrowserHost? = nil) {
+    public init(voice: Bool? = nil, hello_rejection: Bool? = nil, evolvable_hello_rejection: Bool? = nil, pushNotifications: Bool? = nil, explicit_event_subscriptions: Bool? = nil, all_providers: Bool? = nil, reasoning_merge_enum: Bool? = nil, selective_agent_timeline: Bool? = nil, custom_mode_icons: Bool? = nil, terminal_reflowable_snapshot: Bool? = nil, provider_subagents: Bool? = nil, project_updates: Bool? = nil, compact_provider_snapshots: Bool? = nil, provider_snapshot_references: Bool? = nil, timeline_replacement_invalidation: Bool? = nil, timeline_rewind_operations: Bool? = nil, timeline_notifications: Bool? = nil, plugin_timeline_items: Bool? = nil, timeline_provider_switches: Bool? = nil, background_agents: Bool? = nil, projectless_workspaces: Bool? = nil, workspace_archive_warnings: Bool? = nil, browser_host: WSHelloMessageCapabilitiesBrowserHost? = nil, frame_codecs: [String]? = nil) {
         self.voice = voice
         self.hello_rejection = hello_rejection
+        self.evolvable_hello_rejection = evolvable_hello_rejection
         self.pushNotifications = pushNotifications
         self.explicit_event_subscriptions = explicit_event_subscriptions
         self.all_providers = all_providers
@@ -108,9 +136,15 @@ public struct WSHelloMessageCapabilities: Codable, Sendable, Equatable {
         self.compact_provider_snapshots = compact_provider_snapshots
         self.provider_snapshot_references = provider_snapshot_references
         self.timeline_replacement_invalidation = timeline_replacement_invalidation
+        self.timeline_rewind_operations = timeline_rewind_operations
         self.timeline_notifications = timeline_notifications
+        self.plugin_timeline_items = plugin_timeline_items
+        self.timeline_provider_switches = timeline_provider_switches
         self.background_agents = background_agents
+        self.projectless_workspaces = projectless_workspaces
+        self.workspace_archive_warnings = workspace_archive_warnings
         self.browser_host = browser_host
+        self.frame_codecs = frame_codecs
     }
 }
 
@@ -118,23 +152,27 @@ public struct WSHelloMessage: Codable, Sendable, Equatable {
     public var type: String = "hello"
     public var sessionPermissions: [String]?
     public var routed: Bool?
+    public var hostLink: Bool?
     public var producer: WSHelloMessageProducer?
     public var clientId: String
     public var clientType: String
     public var protocolVersion: Int
     public var auth: WSHelloMessageAuth?
     public var appVersion: String?
+    public var clientInfo: WSHelloMessageClientInfo?
     public var capabilities: WSHelloMessageCapabilities?
 
-    public init(sessionPermissions: [String]? = nil, routed: Bool? = nil, producer: WSHelloMessageProducer? = nil, clientId: String, clientType: String, protocolVersion: Int, auth: WSHelloMessageAuth? = nil, appVersion: String? = nil, capabilities: WSHelloMessageCapabilities? = nil) {
+    public init(sessionPermissions: [String]? = nil, routed: Bool? = nil, hostLink: Bool? = nil, producer: WSHelloMessageProducer? = nil, clientId: String, clientType: String, protocolVersion: Int, auth: WSHelloMessageAuth? = nil, appVersion: String? = nil, clientInfo: WSHelloMessageClientInfo? = nil, capabilities: WSHelloMessageCapabilities? = nil) {
         self.sessionPermissions = sessionPermissions
         self.routed = routed
+        self.hostLink = hostLink
         self.producer = producer
         self.clientId = clientId
         self.clientType = clientType
         self.protocolVersion = protocolVersion
         self.auth = auth
         self.appVersion = appVersion
+        self.clientInfo = clientInfo
         self.capabilities = capabilities
     }
 }
@@ -142,11 +180,13 @@ public struct WSHelloMessage: Codable, Sendable, Equatable {
 public struct WSHelloRejectedMessage: Codable, Sendable, Equatable {
     public var type: String = "hello.rejected"
     public var reason: String
-    public var accepts: [String]
+    public var accepts: [String]?
+    public var message: String?
 
-    public init(reason: String, accepts: [String]) {
+    public init(reason: String, accepts: [String]? = nil, message: String? = nil) {
         self.reason = reason
         self.accepts = accepts
+        self.message = message
     }
 }
 
@@ -178,6 +218,7 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
     public var workspaceRequestReceipts: Bool?
     public var creationLifecycle: Bool?
     public var hubAgentRpc: Bool?
+    public var toolPolicyEvaluation: Bool?
     public var internalAgents: Bool?
     public var internalWorkspaces: Bool?
     public var backgroundWorkspaces: Bool?
@@ -187,10 +228,12 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
     public var hostMultiplexing: Bool?
     public var usageSetting: Bool?
     public var usageSources: Bool?
+    public var daemonToolsConfig: Bool?
     public var providerInstallation: Bool?
     public var providersSnapshotCwd: Bool?
     public var directorySync: Bool?
     public var workspaceLabels: Bool?
+    public var archivedAgentsFilter: Bool?
     public var terminalCollection: Bool?
     public var workspaceBaseBranch: Bool?
     public var checkoutWorktreeList: Bool?
@@ -204,23 +247,32 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
     public var forgeSearch: Bool?
     public var daemonStatusRpc: Bool?
     public var tailscale: Bool?
+    public var connectedClients: Bool?
     public var daemonConfigReload: Bool?
+    public var daemonPasswordManagement: Bool?
     public var speechSettings: Bool?
     public var relayConfig: Bool?
     public var pushTokenRevocation: Bool?
     public var pushNotificationPreferences: Bool?
     public var plugins: Bool?
     public var pluginManagement: Bool?
+    public var pluginRequired: Bool?
     public var pluginLogs: Bool?
     public var pluginGitManagement: Bool?
     public var pluginSourceInstallation: Bool?
     public var pluginSourceUpdates: Bool?
     public var pluginRegistry: Bool?
+    public var pluginRegistryScorecards: Bool?
     public var pluginThemes: Bool?
     public var pluginSettings: Bool?
     public var pluginTimelineItems: Bool?
     public var pluginSubscriptions: Bool?
     public var pluginNotifications: Bool?
+    public var tunnelProviders: Bool?
+    public var mcpServer: Bool?
+    public var mcpServerOAuth: Bool?
+    public var workspaceScriptTunnels: Bool?
+    public var usageReportUpdates: Bool?
     public var skillManagement: Bool?
     public var idleRuntimeCleanupSetting: Bool?
     public var resumeOnStartupSetting: Bool?
@@ -228,8 +280,12 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
     public var terminalRestoreModes: Bool?
     public var terminalInputModeReplay: Bool?
     public var terminalSizeOwnership: Bool?
+    public var terminalPaletteOwnership: Bool?
+    public var discoveryQuery: Bool?
     public var terminalGraphemeWidths: Bool?
     public var rewind: Bool?
+    public var timelineRewindOperations: Bool?
+    public var providerSwitching: Bool?
     public var agentTimelinePromptIndex: Bool?
     public var agentHistorySearch: Bool?
     public var checkoutRefresh: Bool?
@@ -239,6 +295,8 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
     public var worktreeRestore: Bool?
     public var workspaceRecovery: Bool?
     public var workspaceArchiveUndo: Bool?
+    public var workspaceArchiveList: Bool?
+    public var archiveHeads: Bool?
     public var workspaceFileEditing: Bool?
     public var fileByteWrites: Bool?
     public var providerUsageList: Bool?
@@ -282,13 +340,18 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
     public var entityMetadata: Bool?
     public var diffSubscription: Bool?
     public var binaryChunkingV1: Bool?
+    public var frameCodecs: [String]?
     public var workspaceSetupObservation: Bool?
     public var workspaceSortTimes: Bool?
     public var canonicalSubmittedPrompts: Bool?
     public var agentMessageProvenance: Bool?
     public var agentMessageBatching: Bool?
     public var agentActiveTurnBehaviors: Bool?
+    public var nonAgentMessageQueue: Bool?
+    public var agentMessageQueue: Bool?
     public var agentTurnIdentity: Bool?
+    public var projectlessWorkspaces: Bool?
+    public var workspaceArchiveWarnings: Bool?
     public var stableProjectIdentity: Bool?
     public var workspaceScriptManagement: Bool?
     public var projectCustomIcon: Bool?
@@ -299,12 +362,16 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
     public var agentProfiles: Bool?
     public var agentConfigApply: Bool?
     public var networkTunnel: Bool?
+    public var routedNetworkTunnel: Bool?
+    public var providerShownModels: Bool?
+    public var uploadedImageAttachments: Bool?
 
     enum CodingKeys: String, CodingKey {
         case agentRequestReceipts
         case workspaceRequestReceipts
         case creationLifecycle
         case hubAgentRpc
+        case toolPolicyEvaluation
         case internalAgents
         case internalWorkspaces
         case backgroundWorkspaces
@@ -314,10 +381,12 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         case hostMultiplexing
         case usageSetting
         case usageSources
+        case daemonToolsConfig
         case providerInstallation
         case providersSnapshotCwd
         case directorySync
         case workspaceLabels
+        case archivedAgentsFilter
         case terminalCollection
         case workspaceBaseBranch
         case checkoutWorktreeList
@@ -331,23 +400,32 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         case forgeSearch
         case daemonStatusRpc
         case tailscale
+        case connectedClients
         case daemonConfigReload
+        case daemonPasswordManagement
         case speechSettings
         case relayConfig
         case pushTokenRevocation
         case pushNotificationPreferences
         case plugins
         case pluginManagement
+        case pluginRequired
         case pluginLogs
         case pluginGitManagement
         case pluginSourceInstallation
         case pluginSourceUpdates
         case pluginRegistry
+        case pluginRegistryScorecards
         case pluginThemes
         case pluginSettings
         case pluginTimelineItems
         case pluginSubscriptions
         case pluginNotifications
+        case tunnelProviders
+        case mcpServer
+        case mcpServerOAuth
+        case workspaceScriptTunnels
+        case usageReportUpdates
         case skillManagement
         case idleRuntimeCleanupSetting
         case resumeOnStartupSetting
@@ -355,8 +433,12 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         case terminalRestoreModes = "terminal-restore-modes"
         case terminalInputModeReplay = "terminal-input-mode-replay"
         case terminalSizeOwnership = "terminal-size-ownership"
+        case terminalPaletteOwnership = "terminal-palette-ownership"
+        case discoveryQuery
         case terminalGraphemeWidths = "terminal-grapheme-widths"
         case rewind
+        case timelineRewindOperations
+        case providerSwitching
         case agentTimelinePromptIndex
         case agentHistorySearch
         case checkoutRefresh
@@ -366,6 +448,8 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         case worktreeRestore
         case workspaceRecovery
         case workspaceArchiveUndo
+        case workspaceArchiveList
+        case archiveHeads
         case workspaceFileEditing
         case fileByteWrites
         case providerUsageList
@@ -409,13 +493,18 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         case entityMetadata
         case diffSubscription
         case binaryChunkingV1
+        case frameCodecs
         case workspaceSetupObservation
         case workspaceSortTimes
         case canonicalSubmittedPrompts
         case agentMessageProvenance
         case agentMessageBatching
         case agentActiveTurnBehaviors
+        case nonAgentMessageQueue
+        case agentMessageQueue
         case agentTurnIdentity
+        case projectlessWorkspaces
+        case workspaceArchiveWarnings
         case stableProjectIdentity
         case workspaceScriptManagement
         case projectCustomIcon
@@ -426,13 +515,17 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         case agentProfiles
         case agentConfigApply
         case networkTunnel
+        case routedNetworkTunnel
+        case providerShownModels
+        case uploadedImageAttachments
     }
 
-    public init(agentRequestReceipts: Bool? = nil, workspaceRequestReceipts: Bool? = nil, creationLifecycle: Bool? = nil, hubAgentRpc: Bool? = nil, internalAgents: Bool? = nil, internalWorkspaces: Bool? = nil, backgroundWorkspaces: Bool? = nil, backgroundAgents: Bool? = nil, providersSnapshot: Bool? = nil, connectedHosts: Bool? = nil, hostMultiplexing: Bool? = nil, usageSetting: Bool? = nil, usageSources: Bool? = nil, providerInstallation: Bool? = nil, providersSnapshotCwd: Bool? = nil, directorySync: Bool? = nil, workspaceLabels: Bool? = nil, terminalCollection: Bool? = nil, workspaceBaseBranch: Bool? = nil, checkoutWorktreeList: Bool? = nil, worktreeRefActions: Bool? = nil, workspaceSetupRun: Bool? = nil, workspaceTerminals: Bool? = nil, checkoutForgeSetAutoMerge: Bool? = nil, checkoutGithubSetAutoMerge: Bool? = nil, githubCheckDetails: Bool? = nil, forgeCheckDetails: Bool? = nil, forgeSearch: Bool? = nil, daemonStatusRpc: Bool? = nil, tailscale: Bool? = nil, daemonConfigReload: Bool? = nil, speechSettings: Bool? = nil, relayConfig: Bool? = nil, pushTokenRevocation: Bool? = nil, pushNotificationPreferences: Bool? = nil, plugins: Bool? = nil, pluginManagement: Bool? = nil, pluginLogs: Bool? = nil, pluginGitManagement: Bool? = nil, pluginSourceInstallation: Bool? = nil, pluginSourceUpdates: Bool? = nil, pluginRegistry: Bool? = nil, pluginThemes: Bool? = nil, pluginSettings: Bool? = nil, pluginTimelineItems: Bool? = nil, pluginSubscriptions: Bool? = nil, pluginNotifications: Bool? = nil, skillManagement: Bool? = nil, idleRuntimeCleanupSetting: Bool? = nil, resumeOnStartupSetting: Bool? = nil, metadataGenerationInstructions: Bool? = nil, terminalRestoreModes: Bool? = nil, terminalInputModeReplay: Bool? = nil, terminalSizeOwnership: Bool? = nil, terminalGraphemeWidths: Bool? = nil, rewind: Bool? = nil, agentTimelinePromptIndex: Bool? = nil, agentHistorySearch: Bool? = nil, checkoutRefresh: Bool? = nil, workspaceMultiplicity: Bool? = nil, projectRemove: Bool? = nil, projectAdd: Bool? = nil, worktreeRestore: Bool? = nil, workspaceRecovery: Bool? = nil, workspaceArchiveUndo: Bool? = nil, workspaceFileEditing: Bool? = nil, fileByteWrites: Bool? = nil, providerUsageList: Bool? = nil, agentDetach: Bool? = nil, agentThinkingUpdate: Bool? = nil, daemonDiagnostics: Bool? = nil, daemonSelfUpdate: Bool? = nil, terminalsSurviveRestart: Bool? = nil, agentForkContext: Bool? = nil, agentForkContextCursor: Bool? = nil, providerSubagents: Bool? = nil, agentBackgroundWork: Bool? = nil, agentBackgroundWorkStop: Bool? = nil, projectedSubagentTimeline: Bool? = nil, wholeTurnTimeline: Bool? = nil, providerSubagentNesting: Bool? = nil, workspacePinning: Bool? = nil, workspaceMarkUnread: Bool? = nil, hubRelationship: Bool? = nil, relayProtectedSecurity: Bool? = nil, projectGithubClone: Bool? = nil, workspaceGithubRepositorySearch: Bool? = nil, projectCreateDirectory: Bool? = nil, projectList: Bool? = nil, projectSuggestions: Bool? = nil, commitsList: Bool? = nil, commitBaseClassification: Bool? = nil, providerRemoval: Bool? = nil, hopliteProvider: Bool? = nil, fxProvider: Bool? = nil, gooseProvider: Bool? = nil, hermesProvider: Bool? = nil, importSessionWorkspaceTarget: Bool? = nil, importSessionSearch: Bool? = nil, forgeProviders: Bool? = nil, selectiveAgentTimeline: Bool? = nil, timelineFreshnessCheck: Bool? = nil, explicitEventSubscriptions: Bool? = nil, ownedSubscriptions: Bool? = nil, providerOptionControls: Bool? = nil, entityMetadata: Bool? = nil, diffSubscription: Bool? = nil, binaryChunkingV1: Bool? = nil, workspaceSetupObservation: Bool? = nil, workspaceSortTimes: Bool? = nil, canonicalSubmittedPrompts: Bool? = nil, agentMessageProvenance: Bool? = nil, agentMessageBatching: Bool? = nil, agentActiveTurnBehaviors: Bool? = nil, agentTurnIdentity: Bool? = nil, stableProjectIdentity: Bool? = nil, workspaceScriptManagement: Bool? = nil, projectCustomIcon: Bool? = nil, fsEntryOps: Bool? = nil, fsEntryDuplicate: Bool? = nil, checkoutDiscardChanges: Bool? = nil, checkoutDiffAll: Bool? = nil, agentProfiles: Bool? = nil, agentConfigApply: Bool? = nil, networkTunnel: Bool? = nil) {
+    public init(agentRequestReceipts: Bool? = nil, workspaceRequestReceipts: Bool? = nil, creationLifecycle: Bool? = nil, hubAgentRpc: Bool? = nil, toolPolicyEvaluation: Bool? = nil, internalAgents: Bool? = nil, internalWorkspaces: Bool? = nil, backgroundWorkspaces: Bool? = nil, backgroundAgents: Bool? = nil, providersSnapshot: Bool? = nil, connectedHosts: Bool? = nil, hostMultiplexing: Bool? = nil, usageSetting: Bool? = nil, usageSources: Bool? = nil, daemonToolsConfig: Bool? = nil, providerInstallation: Bool? = nil, providersSnapshotCwd: Bool? = nil, directorySync: Bool? = nil, workspaceLabels: Bool? = nil, archivedAgentsFilter: Bool? = nil, terminalCollection: Bool? = nil, workspaceBaseBranch: Bool? = nil, checkoutWorktreeList: Bool? = nil, worktreeRefActions: Bool? = nil, workspaceSetupRun: Bool? = nil, workspaceTerminals: Bool? = nil, checkoutForgeSetAutoMerge: Bool? = nil, checkoutGithubSetAutoMerge: Bool? = nil, githubCheckDetails: Bool? = nil, forgeCheckDetails: Bool? = nil, forgeSearch: Bool? = nil, daemonStatusRpc: Bool? = nil, tailscale: Bool? = nil, connectedClients: Bool? = nil, daemonConfigReload: Bool? = nil, daemonPasswordManagement: Bool? = nil, speechSettings: Bool? = nil, relayConfig: Bool? = nil, pushTokenRevocation: Bool? = nil, pushNotificationPreferences: Bool? = nil, plugins: Bool? = nil, pluginManagement: Bool? = nil, pluginRequired: Bool? = nil, pluginLogs: Bool? = nil, pluginGitManagement: Bool? = nil, pluginSourceInstallation: Bool? = nil, pluginSourceUpdates: Bool? = nil, pluginRegistry: Bool? = nil, pluginRegistryScorecards: Bool? = nil, pluginThemes: Bool? = nil, pluginSettings: Bool? = nil, pluginTimelineItems: Bool? = nil, pluginSubscriptions: Bool? = nil, pluginNotifications: Bool? = nil, tunnelProviders: Bool? = nil, mcpServer: Bool? = nil, mcpServerOAuth: Bool? = nil, workspaceScriptTunnels: Bool? = nil, usageReportUpdates: Bool? = nil, skillManagement: Bool? = nil, idleRuntimeCleanupSetting: Bool? = nil, resumeOnStartupSetting: Bool? = nil, metadataGenerationInstructions: Bool? = nil, terminalRestoreModes: Bool? = nil, terminalInputModeReplay: Bool? = nil, terminalSizeOwnership: Bool? = nil, terminalPaletteOwnership: Bool? = nil, discoveryQuery: Bool? = nil, terminalGraphemeWidths: Bool? = nil, rewind: Bool? = nil, timelineRewindOperations: Bool? = nil, providerSwitching: Bool? = nil, agentTimelinePromptIndex: Bool? = nil, agentHistorySearch: Bool? = nil, checkoutRefresh: Bool? = nil, workspaceMultiplicity: Bool? = nil, projectRemove: Bool? = nil, projectAdd: Bool? = nil, worktreeRestore: Bool? = nil, workspaceRecovery: Bool? = nil, workspaceArchiveUndo: Bool? = nil, workspaceArchiveList: Bool? = nil, archiveHeads: Bool? = nil, workspaceFileEditing: Bool? = nil, fileByteWrites: Bool? = nil, providerUsageList: Bool? = nil, agentDetach: Bool? = nil, agentThinkingUpdate: Bool? = nil, daemonDiagnostics: Bool? = nil, daemonSelfUpdate: Bool? = nil, terminalsSurviveRestart: Bool? = nil, agentForkContext: Bool? = nil, agentForkContextCursor: Bool? = nil, providerSubagents: Bool? = nil, agentBackgroundWork: Bool? = nil, agentBackgroundWorkStop: Bool? = nil, projectedSubagentTimeline: Bool? = nil, wholeTurnTimeline: Bool? = nil, providerSubagentNesting: Bool? = nil, workspacePinning: Bool? = nil, workspaceMarkUnread: Bool? = nil, hubRelationship: Bool? = nil, relayProtectedSecurity: Bool? = nil, projectGithubClone: Bool? = nil, workspaceGithubRepositorySearch: Bool? = nil, projectCreateDirectory: Bool? = nil, projectList: Bool? = nil, projectSuggestions: Bool? = nil, commitsList: Bool? = nil, commitBaseClassification: Bool? = nil, providerRemoval: Bool? = nil, hopliteProvider: Bool? = nil, fxProvider: Bool? = nil, gooseProvider: Bool? = nil, hermesProvider: Bool? = nil, importSessionWorkspaceTarget: Bool? = nil, importSessionSearch: Bool? = nil, forgeProviders: Bool? = nil, selectiveAgentTimeline: Bool? = nil, timelineFreshnessCheck: Bool? = nil, explicitEventSubscriptions: Bool? = nil, ownedSubscriptions: Bool? = nil, providerOptionControls: Bool? = nil, entityMetadata: Bool? = nil, diffSubscription: Bool? = nil, binaryChunkingV1: Bool? = nil, frameCodecs: [String]? = nil, workspaceSetupObservation: Bool? = nil, workspaceSortTimes: Bool? = nil, canonicalSubmittedPrompts: Bool? = nil, agentMessageProvenance: Bool? = nil, agentMessageBatching: Bool? = nil, agentActiveTurnBehaviors: Bool? = nil, nonAgentMessageQueue: Bool? = nil, agentMessageQueue: Bool? = nil, agentTurnIdentity: Bool? = nil, projectlessWorkspaces: Bool? = nil, workspaceArchiveWarnings: Bool? = nil, stableProjectIdentity: Bool? = nil, workspaceScriptManagement: Bool? = nil, projectCustomIcon: Bool? = nil, fsEntryOps: Bool? = nil, fsEntryDuplicate: Bool? = nil, checkoutDiscardChanges: Bool? = nil, checkoutDiffAll: Bool? = nil, agentProfiles: Bool? = nil, agentConfigApply: Bool? = nil, networkTunnel: Bool? = nil, routedNetworkTunnel: Bool? = nil, providerShownModels: Bool? = nil, uploadedImageAttachments: Bool? = nil) {
         self.agentRequestReceipts = agentRequestReceipts
         self.workspaceRequestReceipts = workspaceRequestReceipts
         self.creationLifecycle = creationLifecycle
         self.hubAgentRpc = hubAgentRpc
+        self.toolPolicyEvaluation = toolPolicyEvaluation
         self.internalAgents = internalAgents
         self.internalWorkspaces = internalWorkspaces
         self.backgroundWorkspaces = backgroundWorkspaces
@@ -442,10 +535,12 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         self.hostMultiplexing = hostMultiplexing
         self.usageSetting = usageSetting
         self.usageSources = usageSources
+        self.daemonToolsConfig = daemonToolsConfig
         self.providerInstallation = providerInstallation
         self.providersSnapshotCwd = providersSnapshotCwd
         self.directorySync = directorySync
         self.workspaceLabels = workspaceLabels
+        self.archivedAgentsFilter = archivedAgentsFilter
         self.terminalCollection = terminalCollection
         self.workspaceBaseBranch = workspaceBaseBranch
         self.checkoutWorktreeList = checkoutWorktreeList
@@ -459,23 +554,32 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         self.forgeSearch = forgeSearch
         self.daemonStatusRpc = daemonStatusRpc
         self.tailscale = tailscale
+        self.connectedClients = connectedClients
         self.daemonConfigReload = daemonConfigReload
+        self.daemonPasswordManagement = daemonPasswordManagement
         self.speechSettings = speechSettings
         self.relayConfig = relayConfig
         self.pushTokenRevocation = pushTokenRevocation
         self.pushNotificationPreferences = pushNotificationPreferences
         self.plugins = plugins
         self.pluginManagement = pluginManagement
+        self.pluginRequired = pluginRequired
         self.pluginLogs = pluginLogs
         self.pluginGitManagement = pluginGitManagement
         self.pluginSourceInstallation = pluginSourceInstallation
         self.pluginSourceUpdates = pluginSourceUpdates
         self.pluginRegistry = pluginRegistry
+        self.pluginRegistryScorecards = pluginRegistryScorecards
         self.pluginThemes = pluginThemes
         self.pluginSettings = pluginSettings
         self.pluginTimelineItems = pluginTimelineItems
         self.pluginSubscriptions = pluginSubscriptions
         self.pluginNotifications = pluginNotifications
+        self.tunnelProviders = tunnelProviders
+        self.mcpServer = mcpServer
+        self.mcpServerOAuth = mcpServerOAuth
+        self.workspaceScriptTunnels = workspaceScriptTunnels
+        self.usageReportUpdates = usageReportUpdates
         self.skillManagement = skillManagement
         self.idleRuntimeCleanupSetting = idleRuntimeCleanupSetting
         self.resumeOnStartupSetting = resumeOnStartupSetting
@@ -483,8 +587,12 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         self.terminalRestoreModes = terminalRestoreModes
         self.terminalInputModeReplay = terminalInputModeReplay
         self.terminalSizeOwnership = terminalSizeOwnership
+        self.terminalPaletteOwnership = terminalPaletteOwnership
+        self.discoveryQuery = discoveryQuery
         self.terminalGraphemeWidths = terminalGraphemeWidths
         self.rewind = rewind
+        self.timelineRewindOperations = timelineRewindOperations
+        self.providerSwitching = providerSwitching
         self.agentTimelinePromptIndex = agentTimelinePromptIndex
         self.agentHistorySearch = agentHistorySearch
         self.checkoutRefresh = checkoutRefresh
@@ -494,6 +602,8 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         self.worktreeRestore = worktreeRestore
         self.workspaceRecovery = workspaceRecovery
         self.workspaceArchiveUndo = workspaceArchiveUndo
+        self.workspaceArchiveList = workspaceArchiveList
+        self.archiveHeads = archiveHeads
         self.workspaceFileEditing = workspaceFileEditing
         self.fileByteWrites = fileByteWrites
         self.providerUsageList = providerUsageList
@@ -537,13 +647,18 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         self.entityMetadata = entityMetadata
         self.diffSubscription = diffSubscription
         self.binaryChunkingV1 = binaryChunkingV1
+        self.frameCodecs = frameCodecs
         self.workspaceSetupObservation = workspaceSetupObservation
         self.workspaceSortTimes = workspaceSortTimes
         self.canonicalSubmittedPrompts = canonicalSubmittedPrompts
         self.agentMessageProvenance = agentMessageProvenance
         self.agentMessageBatching = agentMessageBatching
         self.agentActiveTurnBehaviors = agentActiveTurnBehaviors
+        self.nonAgentMessageQueue = nonAgentMessageQueue
+        self.agentMessageQueue = agentMessageQueue
         self.agentTurnIdentity = agentTurnIdentity
+        self.projectlessWorkspaces = projectlessWorkspaces
+        self.workspaceArchiveWarnings = workspaceArchiveWarnings
         self.stableProjectIdentity = stableProjectIdentity
         self.workspaceScriptManagement = workspaceScriptManagement
         self.projectCustomIcon = projectCustomIcon
@@ -554,6 +669,9 @@ public struct ServerInfoStatusPayloadFeatures: Codable, Sendable, Equatable {
         self.agentProfiles = agentProfiles
         self.agentConfigApply = agentConfigApply
         self.networkTunnel = networkTunnel
+        self.routedNetworkTunnel = routedNetworkTunnel
+        self.providerShownModels = providerShownModels
+        self.uploadedImageAttachments = uploadedImageAttachments
     }
 }
 
@@ -567,10 +685,13 @@ public struct ServerInfoStatusPayload: Codable, Sendable, Equatable {
     public var sourceId: String?
     public var permissions: [String]?
     public var desktopManaged: Bool?
+    public var passwordConfigured: Bool?
+    public var passwordManagedByEnv: Bool?
+    public var localCredentialAuth: Bool?
     public var capabilities: JSONValue?
     public var features: ServerInfoStatusPayloadFeatures?
 
-    public init(protocolVersion: Int? = nil, serverId: String, hostname: JSONValue? = nil, version: JSONValue? = nil, machineKind: String? = nil, sourceId: String? = nil, permissions: [String]? = nil, desktopManaged: Bool? = nil, capabilities: JSONValue? = nil, features: ServerInfoStatusPayloadFeatures? = nil) {
+    public init(protocolVersion: Int? = nil, serverId: String, hostname: JSONValue? = nil, version: JSONValue? = nil, machineKind: String? = nil, sourceId: String? = nil, permissions: [String]? = nil, desktopManaged: Bool? = nil, passwordConfigured: Bool? = nil, passwordManagedByEnv: Bool? = nil, localCredentialAuth: Bool? = nil, capabilities: JSONValue? = nil, features: ServerInfoStatusPayloadFeatures? = nil) {
         self.protocolVersion = protocolVersion
         self.serverId = serverId
         self.hostname = hostname
@@ -579,6 +700,9 @@ public struct ServerInfoStatusPayload: Codable, Sendable, Equatable {
         self.sourceId = sourceId
         self.permissions = permissions
         self.desktopManaged = desktopManaged
+        self.passwordConfigured = passwordConfigured
+        self.passwordManagedByEnv = passwordManagedByEnv
+        self.localCredentialAuth = localCredentialAuth
         self.capabilities = capabilities
         self.features = features
     }
@@ -755,10 +879,12 @@ public enum AgentSnapshotControl: Codable, Sendable, Equatable {
 public struct AgentSnapshotBackgroundWork: Codable, Sendable, Equatable {
     public var count: Int
     public var runningCount: Int?
+    public var heartbeatCount: Int?
 
-    public init(count: Int, runningCount: Int? = nil) {
+    public init(count: Int, runningCount: Int? = nil, heartbeatCount: Int? = nil) {
         self.count = count
         self.runningCount = runningCount
+        self.heartbeatCount = heartbeatCount
     }
 }
 
@@ -804,13 +930,25 @@ public struct AgentSnapshotAvailableMode: Codable, Sendable, Equatable {
     public var description: String?
     public var icon: String?
     public var colorTier: String?
+    public var isUnattended: Bool?
 
-    public init(id: String, label: String, description: String? = nil, icon: String? = nil, colorTier: String? = nil) {
+    public init(id: String, label: String, description: String? = nil, icon: String? = nil, colorTier: String? = nil, isUnattended: Bool? = nil) {
         self.id = id
         self.label = label
         self.description = description
         self.icon = icon
         self.colorTier = colorTier
+        self.isUnattended = isUnattended
+    }
+}
+
+public struct PermissionRequestMcp: Codable, Sendable, Equatable {
+    public var server: String
+    public var tool: String
+
+    public init(server: String, tool: String) {
+        self.server = server
+        self.tool = tool
     }
 }
 
@@ -1115,6 +1253,7 @@ public struct PermissionRequest: Codable, Sendable, Equatable {
     public var id: String
     public var provider: String
     public var name: String
+    public var mcp: PermissionRequestMcp?
     public var kind: String
     public var title: String?
     public var description: String?
@@ -1124,10 +1263,11 @@ public struct PermissionRequest: Codable, Sendable, Equatable {
     public var actions: [PermissionRequestAction]?
     public var metadata: [String: JSONValue]?
 
-    public init(id: String, provider: String, name: String, kind: String, title: String? = nil, description: String? = nil, input: [String: JSONValue]? = nil, detail: ToolDetail? = nil, suggestions: [[String: JSONValue]]? = nil, actions: [PermissionRequestAction]? = nil, metadata: [String: JSONValue]? = nil) {
+    public init(id: String, provider: String, name: String, mcp: PermissionRequestMcp? = nil, kind: String, title: String? = nil, description: String? = nil, input: [String: JSONValue]? = nil, detail: ToolDetail? = nil, suggestions: [[String: JSONValue]]? = nil, actions: [PermissionRequestAction]? = nil, metadata: [String: JSONValue]? = nil) {
         self.id = id
         self.provider = provider
         self.name = name
+        self.mcp = mcp
         self.kind = kind
         self.title = title
         self.description = description
@@ -1217,7 +1357,10 @@ public struct AgentSnapshot: Codable, Sendable, Equatable {
     public var lastUserMessageAt: String?
     public var status: String
     public var backgroundWork: AgentSnapshotBackgroundWork?
+    public var waitingOn: Int?
+    public var localWaitingOn: Int?
     public var activeTurn: AgentSnapshotActiveTurn?
+    public var nextTurnPending: Bool?
     public var capabilities: AgentSnapshotCapabilities
     public var currentModeId: String?
     public var availableModes: [AgentSnapshotAvailableMode]
@@ -1239,7 +1382,7 @@ public struct AgentSnapshot: Codable, Sendable, Equatable {
     public var `internal`: Bool?
     public var background: Bool?
 
-    public init(id: String, provider: String, cwd: String, workspaceId: String? = nil, model: String? = nil, features: [AgentSnapshotFeature]? = nil, options: [String: JSONValue]? = nil, controls: [AgentSnapshotControl]? = nil, thinkingOptionId: String? = nil, effectiveThinkingOptionId: String? = nil, createdAt: String, updatedAt: String, lastUserMessageAt: String? = nil, status: String, backgroundWork: AgentSnapshotBackgroundWork? = nil, activeTurn: AgentSnapshotActiveTurn? = nil, capabilities: AgentSnapshotCapabilities, currentModeId: String? = nil, availableModes: [AgentSnapshotAvailableMode], pendingPermissions: [PermissionRequest], persistence: AgentSnapshotPersistence? = nil, runtimeInfo: AgentSnapshotRuntimeInfo? = nil, usageScopeKey: String? = nil, lastUsage: AgentSnapshotLastUsage? = nil, sessionMetrics: [AgentSnapshotSessionMetric]? = nil, lastError: String? = nil, title: String? = nil, labels: [String: String]? = nil, metadata: [String: JSONValue]? = nil, requiresAttention: Bool? = nil, attentionReason: String? = nil, attentionTimestamp: String? = nil, archivedAt: String? = nil, providerUnavailable: Bool? = nil, `internal`: Bool? = nil, background: Bool? = nil) {
+    public init(id: String, provider: String, cwd: String, workspaceId: String? = nil, model: String? = nil, features: [AgentSnapshotFeature]? = nil, options: [String: JSONValue]? = nil, controls: [AgentSnapshotControl]? = nil, thinkingOptionId: String? = nil, effectiveThinkingOptionId: String? = nil, createdAt: String, updatedAt: String, lastUserMessageAt: String? = nil, status: String, backgroundWork: AgentSnapshotBackgroundWork? = nil, waitingOn: Int? = nil, localWaitingOn: Int? = nil, activeTurn: AgentSnapshotActiveTurn? = nil, nextTurnPending: Bool? = nil, capabilities: AgentSnapshotCapabilities, currentModeId: String? = nil, availableModes: [AgentSnapshotAvailableMode], pendingPermissions: [PermissionRequest], persistence: AgentSnapshotPersistence? = nil, runtimeInfo: AgentSnapshotRuntimeInfo? = nil, usageScopeKey: String? = nil, lastUsage: AgentSnapshotLastUsage? = nil, sessionMetrics: [AgentSnapshotSessionMetric]? = nil, lastError: String? = nil, title: String? = nil, labels: [String: String]? = nil, metadata: [String: JSONValue]? = nil, requiresAttention: Bool? = nil, attentionReason: String? = nil, attentionTimestamp: String? = nil, archivedAt: String? = nil, providerUnavailable: Bool? = nil, `internal`: Bool? = nil, background: Bool? = nil) {
         self.id = id
         self.provider = provider
         self.cwd = cwd
@@ -1255,7 +1398,10 @@ public struct AgentSnapshot: Codable, Sendable, Equatable {
         self.lastUserMessageAt = lastUserMessageAt
         self.status = status
         self.backgroundWork = backgroundWork
+        self.waitingOn = waitingOn
+        self.localWaitingOn = localWaitingOn
         self.activeTurn = activeTurn
+        self.nextTurnPending = nextTurnPending
         self.capabilities = capabilities
         self.currentModeId = currentModeId
         self.availableModes = availableModes
@@ -1280,20 +1426,30 @@ public struct AgentSnapshot: Codable, Sendable, Equatable {
 }
 
 public struct FetchAgentsRequestMessageFilter: Codable, Sendable, Equatable {
+    public var query: String?
+    public var workspaceId: String?
+    public var cwd: String?
     public var labels: [String: String]?
     public var projectKeys: [String]?
     public var statuses: [String]?
     public var includeArchived: Bool?
+    public var archivedOnly: Bool?
+    public var excludeSubagents: Bool?
     public var requiresAttention: Bool?
     public var thinkingOptionId: String?
     public var includeInternal: Bool?
     public var includeBackground: Bool?
 
-    public init(labels: [String: String]? = nil, projectKeys: [String]? = nil, statuses: [String]? = nil, includeArchived: Bool? = nil, requiresAttention: Bool? = nil, thinkingOptionId: String? = nil, includeInternal: Bool? = nil, includeBackground: Bool? = nil) {
+    public init(query: String? = nil, workspaceId: String? = nil, cwd: String? = nil, labels: [String: String]? = nil, projectKeys: [String]? = nil, statuses: [String]? = nil, includeArchived: Bool? = nil, archivedOnly: Bool? = nil, excludeSubagents: Bool? = nil, requiresAttention: Bool? = nil, thinkingOptionId: String? = nil, includeInternal: Bool? = nil, includeBackground: Bool? = nil) {
+        self.query = query
+        self.workspaceId = workspaceId
+        self.cwd = cwd
         self.labels = labels
         self.projectKeys = projectKeys
         self.statuses = statuses
         self.includeArchived = includeArchived
+        self.archivedOnly = archivedOnly
+        self.excludeSubagents = excludeSubagents
         self.requiresAttention = requiresAttention
         self.thinkingOptionId = thinkingOptionId
         self.includeInternal = includeInternal
@@ -1345,16 +1501,18 @@ public struct FetchAgentsRequestMessage: Codable, Sendable, Equatable {
     public var scope: String?
     public var includeBackground: Bool?
     public var filter: FetchAgentsRequestMessageFilter?
+    public var order: String?
     public var sort: [FetchAgentsRequestMessageSortItem]?
     public var page: FetchAgentsRequestMessagePage?
     public var subscribe: FetchAgentsRequestMessageSubscribe?
     public var sync: FetchAgentsRequestMessageSync?
 
-    public init(requestId: String, scope: String? = nil, includeBackground: Bool? = nil, filter: FetchAgentsRequestMessageFilter? = nil, sort: [FetchAgentsRequestMessageSortItem]? = nil, page: FetchAgentsRequestMessagePage? = nil, subscribe: FetchAgentsRequestMessageSubscribe? = nil, sync: FetchAgentsRequestMessageSync? = nil) {
+    public init(requestId: String, scope: String? = nil, includeBackground: Bool? = nil, filter: FetchAgentsRequestMessageFilter? = nil, order: String? = nil, sort: [FetchAgentsRequestMessageSortItem]? = nil, page: FetchAgentsRequestMessagePage? = nil, subscribe: FetchAgentsRequestMessageSubscribe? = nil, sync: FetchAgentsRequestMessageSync? = nil) {
         self.requestId = requestId
         self.scope = scope
         self.includeBackground = includeBackground
         self.filter = filter
+        self.order = order
         self.sort = sort
         self.page = page
         self.subscribe = subscribe
@@ -1398,12 +1556,12 @@ public struct AgentEntrySearchMatche: Codable, Sendable, Equatable {
 
 public struct AgentEntry: Codable, Sendable, Equatable {
     public var agent: AgentSnapshot
-    public var project: AgentEntryProject
+    public var project: AgentEntryProject?
     public var searchScore: Double?
     public var searchMatches: [AgentEntrySearchMatche]?
     public var syncSeq: Int?
 
-    public init(agent: AgentSnapshot, project: AgentEntryProject, searchScore: Double? = nil, searchMatches: [AgentEntrySearchMatche]? = nil, syncSeq: Int? = nil) {
+    public init(agent: AgentSnapshot, project: AgentEntryProject? = nil, searchScore: Double? = nil, searchMatches: [AgentEntrySearchMatche]? = nil, syncSeq: Int? = nil) {
         self.agent = agent
         self.project = project
         self.searchScore = searchScore
@@ -1416,11 +1574,13 @@ public struct FetchAgentsResponseMessagePayloadPageInfo: Codable, Sendable, Equa
     public var nextCursor: String?
     public var prevCursor: String?
     public var hasMore: Bool
+    public var totalCount: Int?
 
-    public init(nextCursor: String? = nil, prevCursor: String? = nil, hasMore: Bool) {
+    public init(nextCursor: String? = nil, prevCursor: String? = nil, hasMore: Bool, totalCount: Int? = nil) {
         self.nextCursor = nextCursor
         self.prevCursor = prevCursor
         self.hasMore = hasMore
+        self.totalCount = totalCount
     }
 }
 
@@ -1572,12 +1732,14 @@ public struct StreamEventTurnCompleted: Codable, Sendable, Equatable {
     public var turnId: String?
     public var usage: AgentSnapshotLastUsage?
     public var metrics: [AgentSnapshotSessionMetric]?
+    public var nextTurnPending: Bool?
 
-    public init(provider: String, turnId: String? = nil, usage: AgentSnapshotLastUsage? = nil, metrics: [AgentSnapshotSessionMetric]? = nil) {
+    public init(provider: String, turnId: String? = nil, usage: AgentSnapshotLastUsage? = nil, metrics: [AgentSnapshotSessionMetric]? = nil, nextTurnPending: Bool? = nil) {
         self.provider = provider
         self.turnId = turnId
         self.usage = usage
         self.metrics = metrics
+        self.nextTurnPending = nextTurnPending
     }
 }
 
@@ -1603,11 +1765,29 @@ public struct StreamEventTurnCanceled: Codable, Sendable, Equatable {
     public var provider: String
     public var turnId: String?
     public var reason: String
+    public var nextTurnPending: Bool?
 
-    public init(provider: String, turnId: String? = nil, reason: String) {
+    public init(provider: String, turnId: String? = nil, reason: String, nextTurnPending: Bool? = nil) {
         self.provider = provider
         self.turnId = turnId
         self.reason = reason
+        self.nextTurnPending = nextTurnPending
+    }
+}
+
+public struct TimelineItemUserMessageImage: Codable, Sendable, Equatable {
+    public var id: String
+    public var fileName: String
+    public var mimeType: String
+    public var size: Int
+    public var path: String
+
+    public init(id: String, fileName: String, mimeType: String, size: Int, path: String) {
+        self.id = id
+        self.fileName = fileName
+        self.mimeType = mimeType
+        self.size = size
+        self.path = path
     }
 }
 
@@ -1616,11 +1796,13 @@ public struct TimelineItemUserMessage: Codable, Sendable, Equatable {
     public var text: String
     public var messageId: String?
     public var clientMessageId: String?
+    public var images: [TimelineItemUserMessageImage]?
 
-    public init(text: String, messageId: String? = nil, clientMessageId: String? = nil) {
+    public init(text: String, messageId: String? = nil, clientMessageId: String? = nil, images: [TimelineItemUserMessageImage]? = nil) {
         self.text = text
         self.messageId = messageId
         self.clientMessageId = clientMessageId
+        self.images = images
     }
 }
 
@@ -1673,15 +1855,17 @@ public struct ToolCallRunning: Codable, Sendable, Equatable {
     public var type: String = "tool_call"
     public var callId: String
     public var name: String
+    public var mcp: PermissionRequestMcp?
     public var detail: ToolDetail
     public var metadata: [String: JSONValue]?
     public var status: String = "running"
     public var error: JSONValue
 
-    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
+    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, mcp: PermissionRequestMcp? = nil, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
         self.agentMessage = agentMessage
         self.callId = callId
         self.name = name
+        self.mcp = mcp
         self.detail = detail
         self.metadata = metadata
         self.error = error
@@ -1693,15 +1877,17 @@ public struct ToolCallCompleted: Codable, Sendable, Equatable {
     public var type: String = "tool_call"
     public var callId: String
     public var name: String
+    public var mcp: PermissionRequestMcp?
     public var detail: ToolDetail
     public var metadata: [String: JSONValue]?
     public var status: String = "completed"
     public var error: JSONValue
 
-    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
+    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, mcp: PermissionRequestMcp? = nil, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
         self.agentMessage = agentMessage
         self.callId = callId
         self.name = name
+        self.mcp = mcp
         self.detail = detail
         self.metadata = metadata
         self.error = error
@@ -1713,15 +1899,17 @@ public struct ToolCallFailed: Codable, Sendable, Equatable {
     public var type: String = "tool_call"
     public var callId: String
     public var name: String
+    public var mcp: PermissionRequestMcp?
     public var detail: ToolDetail
     public var metadata: [String: JSONValue]?
     public var status: String = "failed"
     public var error: JSONValue
 
-    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
+    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, mcp: PermissionRequestMcp? = nil, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
         self.agentMessage = agentMessage
         self.callId = callId
         self.name = name
+        self.mcp = mcp
         self.detail = detail
         self.metadata = metadata
         self.error = error
@@ -1733,15 +1921,17 @@ public struct ToolCallCanceled: Codable, Sendable, Equatable {
     public var type: String = "tool_call"
     public var callId: String
     public var name: String
+    public var mcp: PermissionRequestMcp?
     public var detail: ToolDetail
     public var metadata: [String: JSONValue]?
     public var status: String = "canceled"
     public var error: JSONValue
 
-    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
+    public init(agentMessage: ToolCallRunningAgentMessage? = nil, callId: String, name: String, mcp: PermissionRequestMcp? = nil, detail: ToolDetail, metadata: [String: JSONValue]? = nil, error: JSONValue) {
         self.agentMessage = agentMessage
         self.callId = callId
         self.name = name
+        self.mcp = mcp
         self.detail = detail
         self.metadata = metadata
         self.error = error
@@ -1859,6 +2049,43 @@ public struct TimelineItemPlugin: Codable, Sendable, Equatable {
     }
 }
 
+public struct TimelineItemProviderSwitchContext: Codable, Sendable, Equatable {
+    public var includedItems: Int
+    public var truncated: Bool
+    public var charCount: Int
+    public var budgetChars: Int
+    public var omittedReasons: [String]?
+
+    public init(includedItems: Int, truncated: Bool, charCount: Int, budgetChars: Int, omittedReasons: [String]? = nil) {
+        self.includedItems = includedItems
+        self.truncated = truncated
+        self.charCount = charCount
+        self.budgetChars = budgetChars
+        self.omittedReasons = omittedReasons
+    }
+}
+
+public struct TimelineItemProviderSwitch: Codable, Sendable, Equatable {
+    public var type: String = "provider_switch"
+    public var fromProvider: String
+    public var toProvider: String
+    public var fromModel: String?
+    public var toModel: String?
+    public var fromSessionId: String?
+    public var toSessionId: String?
+    public var context: TimelineItemProviderSwitchContext
+
+    public init(fromProvider: String, toProvider: String, fromModel: String? = nil, toModel: String? = nil, fromSessionId: String? = nil, toSessionId: String? = nil, context: TimelineItemProviderSwitchContext) {
+        self.fromProvider = fromProvider
+        self.toProvider = toProvider
+        self.fromModel = fromModel
+        self.toModel = toModel
+        self.fromSessionId = fromSessionId
+        self.toSessionId = toSessionId
+        self.context = context
+    }
+}
+
 public enum TimelineItem: Codable, Sendable, Equatable {
     case userMessage(TimelineItemUserMessage)
     case assistantMessage(TimelineItemAssistantMessage)
@@ -1869,6 +2096,7 @@ public enum TimelineItem: Codable, Sendable, Equatable {
     case notification(TimelineItemNotification)
     case compaction(TimelineItemCompaction)
     case plugin(TimelineItemPlugin)
+    case providerSwitch(TimelineItemProviderSwitch)
     case unrecognized(JSONValue)
 
     public static let discriminator = "type"
@@ -1894,6 +2122,8 @@ public enum TimelineItem: Codable, Sendable, Equatable {
             if let v = try? TimelineItemCompaction(from: decoder) { self = .compaction(v) } else { self = .unrecognized(raw) }
         case "plugin":
             if let v = try? TimelineItemPlugin(from: decoder) { self = .plugin(v) } else { self = .unrecognized(raw) }
+        case "provider_switch":
+            if let v = try? TimelineItemProviderSwitch(from: decoder) { self = .providerSwitch(v) } else { self = .unrecognized(raw) }
         default:
             self = .unrecognized(raw)
         }
@@ -1910,6 +2140,7 @@ public enum TimelineItem: Codable, Sendable, Equatable {
         case .notification(let v): try v.encode(to: encoder)
         case .compaction(let v): try v.encode(to: encoder)
         case .plugin(let v): try v.encode(to: encoder)
+        case .providerSwitch(let v): try v.encode(to: encoder)
         case .unrecognized(let v): try v.encode(to: encoder)
         }
     }
@@ -1920,11 +2151,13 @@ public struct StreamEventTimeline: Codable, Sendable, Equatable {
     public var provider: String
     public var item: TimelineItem
     public var turnId: String?
+    public var turnMetrics: [AgentSnapshotSessionMetric]?
 
-    public init(provider: String, item: TimelineItem, turnId: String? = nil) {
+    public init(provider: String, item: TimelineItem, turnId: String? = nil, turnMetrics: [AgentSnapshotSessionMetric]? = nil) {
         self.provider = provider
         self.item = item
         self.turnId = turnId
+        self.turnMetrics = turnMetrics
     }
 }
 
@@ -2237,6 +2470,16 @@ public struct TimelineEntry: Codable, Sendable, Equatable {
     }
 }
 
+public struct FetchAgentTimelineResponseMessagePayloadRetirement: Codable, Sendable, Equatable {
+    public var seq: Int
+    public var retireFromSeq: Int
+
+    public init(seq: Int, retireFromSeq: Int) {
+        self.seq = seq
+        self.retireFromSeq = retireFromSeq
+    }
+}
+
 public struct FetchAgentTimelineResponseMessagePayload: Codable, Sendable, Equatable {
     public var requestId: String
     public var agentId: String
@@ -2254,9 +2497,11 @@ public struct FetchAgentTimelineResponseMessagePayload: Codable, Sendable, Equat
     public var hasNewer: Bool
     public var mergeWindow: Bool?
     public var entries: [TimelineEntry]
+    public var retirements: [FetchAgentTimelineResponseMessagePayloadRetirement]?
+    public var activeSegmentStartSeq: Int?
     public var error: String?
 
-    public init(requestId: String, agentId: String, agent: AgentSnapshot? = nil, direction: String, projection: String, epoch: String, reset: Bool, staleCursor: Bool, gap: Bool, window: FetchAgentTimelineResponseMessagePayloadWindow, startCursor: FetchAgentTimelineRequestMessageCursor? = nil, endCursor: FetchAgentTimelineRequestMessageCursor? = nil, hasOlder: Bool, hasNewer: Bool, mergeWindow: Bool? = nil, entries: [TimelineEntry], error: String? = nil) {
+    public init(requestId: String, agentId: String, agent: AgentSnapshot? = nil, direction: String, projection: String, epoch: String, reset: Bool, staleCursor: Bool, gap: Bool, window: FetchAgentTimelineResponseMessagePayloadWindow, startCursor: FetchAgentTimelineRequestMessageCursor? = nil, endCursor: FetchAgentTimelineRequestMessageCursor? = nil, hasOlder: Bool, hasNewer: Bool, mergeWindow: Bool? = nil, entries: [TimelineEntry], retirements: [FetchAgentTimelineResponseMessagePayloadRetirement]? = nil, activeSegmentStartSeq: Int? = nil, error: String? = nil) {
         self.requestId = requestId
         self.agentId = agentId
         self.agent = agent
@@ -2273,6 +2518,8 @@ public struct FetchAgentTimelineResponseMessagePayload: Codable, Sendable, Equat
         self.hasNewer = hasNewer
         self.mergeWindow = mergeWindow
         self.entries = entries
+        self.retirements = retirements
+        self.activeSegmentStartSeq = activeSegmentStartSeq
         self.error = error
     }
 }
@@ -2312,7 +2559,7 @@ public struct SessionEventsSetSubscriptionRequest: Codable, Sendable, Equatable 
     }
 }
 
-public struct CreateAgentRequestMessageConfigToolPolicyPreapprovedItem: Codable, Sendable, Equatable {
+public struct CreateAgentRequestMessageConfigToolPolicyPreapprovedItemMcp: Codable, Sendable, Equatable {
     public var kind: String = "mcp"
     public var server: String
     public var tool: String
@@ -2323,11 +2570,52 @@ public struct CreateAgentRequestMessageConfigToolPolicyPreapprovedItem: Codable,
     }
 }
 
+public struct CreateAgentRequestMessageConfigToolPolicyPreapprovedItemTool: Codable, Sendable, Equatable {
+    public var kind: String = "tool"
+    public var name: String
+
+    public init(name: String) {
+        self.name = name
+    }
+}
+
+public enum CreateAgentRequestMessageConfigToolPolicyPreapprovedItem: Codable, Sendable, Equatable {
+    case mcp(CreateAgentRequestMessageConfigToolPolicyPreapprovedItemMcp)
+    case tool(CreateAgentRequestMessageConfigToolPolicyPreapprovedItemTool)
+    case unrecognized(JSONValue)
+
+    public static let discriminator = "kind"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        switch raw["kind"]?.stringValue {
+        case "mcp":
+            if let v = try? CreateAgentRequestMessageConfigToolPolicyPreapprovedItemMcp(from: decoder) { self = .mcp(v) } else { self = .unrecognized(raw) }
+        case "tool":
+            if let v = try? CreateAgentRequestMessageConfigToolPolicyPreapprovedItemTool(from: decoder) { self = .tool(v) } else { self = .unrecognized(raw) }
+        default:
+            self = .unrecognized(raw)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .mcp(let v): try v.encode(to: encoder)
+        case .tool(let v): try v.encode(to: encoder)
+        case .unrecognized(let v): try v.encode(to: encoder)
+        }
+    }
+}
+
 public struct CreateAgentRequestMessageConfigToolPolicy: Codable, Sendable, Equatable {
     public var preapproved: [CreateAgentRequestMessageConfigToolPolicyPreapprovedItem]
+    public var unmatched: String?
+    public var denyMessage: String?
 
-    public init(preapproved: [CreateAgentRequestMessageConfigToolPolicyPreapprovedItem]) {
+    public init(preapproved: [CreateAgentRequestMessageConfigToolPolicyPreapprovedItem], unmatched: String? = nil, denyMessage: String? = nil) {
         self.preapproved = preapproved
+        self.unmatched = unmatched
+        self.denyMessage = denyMessage
     }
 }
 
@@ -2617,14 +2905,16 @@ public struct SendAgentMessageResponseMessagePayload: Codable, Sendable, Equatab
     public var agentId: String
     public var accepted: Bool
     public var deliveryStatus: String = "queued"
+    public var messageId: String?
     public var activeTurnBehavior: String?
     public var guidance: String?
     public var error: String?
 
-    public init(requestId: String, agentId: String, accepted: Bool, activeTurnBehavior: String? = nil, guidance: String? = nil, error: String? = nil) {
+    public init(requestId: String, agentId: String, accepted: Bool, messageId: String? = nil, activeTurnBehavior: String? = nil, guidance: String? = nil, error: String? = nil) {
         self.requestId = requestId
         self.agentId = agentId
         self.accepted = accepted
+        self.messageId = messageId
         self.activeTurnBehavior = activeTurnBehavior
         self.guidance = guidance
         self.error = error
@@ -2723,11 +3013,13 @@ public struct SetAgentModeRequestMessage: Codable, Sendable, Equatable {
     public var type: String = "set_agent_mode_request"
     public var agentId: String
     public var modeId: String
+    public var expectedProvider: String?
     public var requestId: String
 
-    public init(agentId: String, modeId: String, requestId: String) {
+    public init(agentId: String, modeId: String, expectedProvider: String? = nil, requestId: String) {
         self.agentId = agentId
         self.modeId = modeId
+        self.expectedProvider = expectedProvider
         self.requestId = requestId
     }
 }
@@ -2736,11 +3028,13 @@ public struct SetAgentModelRequestMessage: Codable, Sendable, Equatable {
     public var type: String = "set_agent_model_request"
     public var agentId: String
     public var modelId: String?
+    public var expectedProvider: String?
     public var requestId: String
 
-    public init(agentId: String, modelId: String? = nil, requestId: String) {
+    public init(agentId: String, modelId: String? = nil, expectedProvider: String? = nil, requestId: String) {
         self.agentId = agentId
         self.modelId = modelId
+        self.expectedProvider = expectedProvider
         self.requestId = requestId
     }
 }
@@ -2749,11 +3043,13 @@ public struct SetAgentThinkingRequestMessage: Codable, Sendable, Equatable {
     public var type: String = "set_agent_thinking_request"
     public var agentId: String
     public var thinkingOptionId: String?
+    public var expectedProvider: String?
     public var requestId: String
 
-    public init(agentId: String, thinkingOptionId: String? = nil, requestId: String) {
+    public init(agentId: String, thinkingOptionId: String? = nil, expectedProvider: String? = nil, requestId: String) {
         self.agentId = agentId
         self.thinkingOptionId = thinkingOptionId
+        self.expectedProvider = expectedProvider
         self.requestId = requestId
     }
 }
@@ -2867,16 +3163,18 @@ public struct ImportAgentRequestMessage: Codable, Sendable, Equatable {
     public var providerHandleId: String?
     public var cwd: String?
     public var workspaceId: String?
+    public var newWorkspace: Bool?
     public var labels: [String: String]?
     public var requestId: String
 
-    public init(provider: String? = nil, providerId: String? = nil, sessionId: String? = nil, providerHandleId: String? = nil, cwd: String? = nil, workspaceId: String? = nil, labels: [String: String]? = nil, requestId: String) {
+    public init(provider: String? = nil, providerId: String? = nil, sessionId: String? = nil, providerHandleId: String? = nil, cwd: String? = nil, workspaceId: String? = nil, newWorkspace: Bool? = nil, labels: [String: String]? = nil, requestId: String) {
         self.provider = provider
         self.providerId = providerId
         self.sessionId = sessionId
         self.providerHandleId = providerHandleId
         self.cwd = cwd
         self.workspaceId = workspaceId
+        self.newWorkspace = newWorkspace
         self.labels = labels
         self.requestId = requestId
     }
@@ -2909,12 +3207,14 @@ public struct SetAgentFeatureRequestMessage: Codable, Sendable, Equatable {
     public var agentId: String
     public var featureId: String
     public var value: JSONValue
+    public var expectedProvider: String?
     public var requestId: String
 
-    public init(agentId: String, featureId: String, value: JSONValue, requestId: String) {
+    public init(agentId: String, featureId: String, value: JSONValue, expectedProvider: String? = nil, requestId: String) {
         self.agentId = agentId
         self.featureId = featureId
         self.value = value
+        self.expectedProvider = expectedProvider
         self.requestId = requestId
     }
 }
@@ -3082,11 +3382,13 @@ public struct GetProvidersSnapshotRequestMessage: Codable, Sendable, Equatable {
     public var type: String = "get_providers_snapshot_request"
     public var cwd: String?
     public var ifNoneMatch: String?
+    public var knownHashes: [String]?
     public var requestId: String
 
-    public init(cwd: String? = nil, ifNoneMatch: String? = nil, requestId: String) {
+    public init(cwd: String? = nil, ifNoneMatch: String? = nil, knownHashes: [String]? = nil, requestId: String) {
         self.cwd = cwd
         self.ifNoneMatch = ifNoneMatch
+        self.knownHashes = knownHashes
         self.requestId = requestId
     }
 }
@@ -3103,8 +3405,9 @@ public struct GetProvidersSnapshotResponseMessagePayloadEntryModel: Codable, Sen
     public var contextWindowMaxTokens: Double?
     public var thinkingOptions: [AgentSnapshotFeatureSelectOption]?
     public var defaultThinkingOptionId: String?
+    public var legacy: Bool?
 
-    public init(provider: String, id: String, aliases: [String]? = nil, isSelectable: Bool? = nil, label: String, description: String? = nil, isDefault: Bool? = nil, metadata: [String: JSONValue]? = nil, contextWindowMaxTokens: Double? = nil, thinkingOptions: [AgentSnapshotFeatureSelectOption]? = nil, defaultThinkingOptionId: String? = nil) {
+    public init(provider: String, id: String, aliases: [String]? = nil, isSelectable: Bool? = nil, label: String, description: String? = nil, isDefault: Bool? = nil, metadata: [String: JSONValue]? = nil, contextWindowMaxTokens: Double? = nil, thinkingOptions: [AgentSnapshotFeatureSelectOption]? = nil, defaultThinkingOptionId: String? = nil, legacy: Bool? = nil) {
         self.provider = provider
         self.id = id
         self.aliases = aliases
@@ -3116,6 +3419,7 @@ public struct GetProvidersSnapshotResponseMessagePayloadEntryModel: Codable, Sen
         self.contextWindowMaxTokens = contextWindowMaxTokens
         self.thinkingOptions = thinkingOptions
         self.defaultThinkingOptionId = defaultThinkingOptionId
+        self.legacy = legacy
     }
 }
 
@@ -3134,8 +3438,9 @@ public struct GetProvidersSnapshotResponseMessagePayloadEntry: Codable, Sendable
     public var docsUrl: String?
     public var defaultModeId: String?
     public var launchWrap: Bool?
+    public var shownModels: [String]?
 
-    public init(provider: String, status: String, enabled: Bool? = nil, source: String? = nil, error: String? = nil, models: [GetProvidersSnapshotResponseMessagePayloadEntryModel]? = nil, modes: [AgentSnapshotAvailableMode]? = nil, fetchedAt: String? = nil, label: String? = nil, description: String? = nil, iconSvg: String? = nil, docsUrl: String? = nil, defaultModeId: String? = nil, launchWrap: Bool? = nil) {
+    public init(provider: String, status: String, enabled: Bool? = nil, source: String? = nil, error: String? = nil, models: [GetProvidersSnapshotResponseMessagePayloadEntryModel]? = nil, modes: [AgentSnapshotAvailableMode]? = nil, fetchedAt: String? = nil, label: String? = nil, description: String? = nil, iconSvg: String? = nil, docsUrl: String? = nil, defaultModeId: String? = nil, launchWrap: Bool? = nil, shownModels: [String]? = nil) {
         self.provider = provider
         self.status = status
         self.enabled = enabled
@@ -3150,6 +3455,7 @@ public struct GetProvidersSnapshotResponseMessagePayloadEntry: Codable, Sendable
         self.docsUrl = docsUrl
         self.defaultModeId = defaultModeId
         self.launchWrap = launchWrap
+        self.shownModels = shownModels
     }
 }
 
@@ -3163,9 +3469,10 @@ public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryMode
     public var metadata: [String: JSONValue]?
     public var contextWindowMaxTokens: Double?
     public var defaultThinkingOptionId: String?
+    public var legacy: Bool?
     public var thinkingSet: Int?
 
-    public init(id: String, aliases: [String]? = nil, isSelectable: Bool? = nil, label: String, description: String? = nil, isDefault: Bool? = nil, metadata: [String: JSONValue]? = nil, contextWindowMaxTokens: Double? = nil, defaultThinkingOptionId: String? = nil, thinkingSet: Int? = nil) {
+    public init(id: String, aliases: [String]? = nil, isSelectable: Bool? = nil, label: String, description: String? = nil, isDefault: Bool? = nil, metadata: [String: JSONValue]? = nil, contextWindowMaxTokens: Double? = nil, defaultThinkingOptionId: String? = nil, legacy: Bool? = nil, thinkingSet: Int? = nil) {
         self.id = id
         self.aliases = aliases
         self.isSelectable = isSelectable
@@ -3175,6 +3482,7 @@ public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryMode
         self.metadata = metadata
         self.contextWindowMaxTokens = contextWindowMaxTokens
         self.defaultThinkingOptionId = defaultThinkingOptionId
+        self.legacy = legacy
         self.thinkingSet = thinkingSet
     }
 }
@@ -3193,9 +3501,10 @@ public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntry: Co
     public var docsUrl: String?
     public var defaultModeId: String?
     public var launchWrap: Bool?
+    public var shownModels: [String]?
     public var models: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryModel]?
 
-    public init(provider: String, status: String, enabled: Bool? = nil, source: String? = nil, error: String? = nil, modes: [AgentSnapshotAvailableMode]? = nil, fetchedAt: String? = nil, label: String? = nil, description: String? = nil, iconSvg: String? = nil, docsUrl: String? = nil, defaultModeId: String? = nil, launchWrap: Bool? = nil, models: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryModel]? = nil) {
+    public init(provider: String, status: String, enabled: Bool? = nil, source: String? = nil, error: String? = nil, modes: [AgentSnapshotAvailableMode]? = nil, fetchedAt: String? = nil, label: String? = nil, description: String? = nil, iconSvg: String? = nil, docsUrl: String? = nil, defaultModeId: String? = nil, launchWrap: Bool? = nil, shownModels: [String]? = nil, models: [GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntryModel]? = nil) {
         self.provider = provider
         self.status = status
         self.enabled = enabled
@@ -3209,6 +3518,7 @@ public struct GetProvidersSnapshotResponseMessagePayloadCompactSnapshotEntry: Co
         self.docsUrl = docsUrl
         self.defaultModeId = defaultModeId
         self.launchWrap = launchWrap
+        self.shownModels = shownModels
         self.models = models
     }
 }
@@ -3483,6 +3793,7 @@ public struct WorkspaceCreateRequestAgentAttachmentUploadedFile: Codable, Sendab
     public var mimeType: String
     public var size: Int
     public var path: String
+    public var role: String = "image"
 
     public init(id: String, fileName: String, mimeType: String, size: Int, path: String) {
         self.id = id
@@ -3596,6 +3907,13 @@ public struct WorkspaceCreateRequestSourceDirectory: Codable, Sendable, Equatabl
     }
 }
 
+public struct WorkspaceCreateRequestSourceManagedDirectory: Codable, Sendable, Equatable {
+    public var kind: String = "managed_directory"
+
+    public init() {
+    }
+}
+
 public struct WorkspaceCreateRequestSourceWorktree: Codable, Sendable, Equatable {
     public var kind: String = "worktree"
     public var cwd: String?
@@ -3623,6 +3941,7 @@ public struct WorkspaceCreateRequestSourceWorktree: Codable, Sendable, Equatable
 
 public enum WorkspaceCreateRequestSource: Codable, Sendable, Equatable {
     case directory(WorkspaceCreateRequestSourceDirectory)
+    case managedDirectory(WorkspaceCreateRequestSourceManagedDirectory)
     case worktree(WorkspaceCreateRequestSourceWorktree)
     case unrecognized(JSONValue)
 
@@ -3633,6 +3952,8 @@ public enum WorkspaceCreateRequestSource: Codable, Sendable, Equatable {
         switch raw["kind"]?.stringValue {
         case "directory":
             if let v = try? WorkspaceCreateRequestSourceDirectory(from: decoder) { self = .directory(v) } else { self = .unrecognized(raw) }
+        case "managed_directory":
+            if let v = try? WorkspaceCreateRequestSourceManagedDirectory(from: decoder) { self = .managedDirectory(v) } else { self = .unrecognized(raw) }
         case "worktree":
             if let v = try? WorkspaceCreateRequestSourceWorktree(from: decoder) { self = .worktree(v) } else { self = .unrecognized(raw) }
         default:
@@ -3643,6 +3964,7 @@ public enum WorkspaceCreateRequestSource: Codable, Sendable, Equatable {
     public func encode(to encoder: Encoder) throws {
         switch self {
         case .directory(let v): try v.encode(to: encoder)
+        case .managedDirectory(let v): try v.encode(to: encoder)
         case .worktree(let v): try v.encode(to: encoder)
         case .unrecognized(let v): try v.encode(to: encoder)
         }
@@ -3690,6 +4012,26 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspaceDiffStat: Codable, 
     }
 }
 
+public struct WorkspaceCreateResponsePayloadCreationWorkspaceScriptTunnel: Codable, Sendable, Equatable {
+    public var exposureId: String
+    public var providerId: String
+    public var state: String
+    public var url: String?
+    public var stability: String?
+    public var detail: String?
+    public var error: String?
+
+    public init(exposureId: String, providerId: String, state: String, url: String? = nil, stability: String? = nil, detail: String? = nil, error: String? = nil) {
+        self.exposureId = exposureId
+        self.providerId = providerId
+        self.state = state
+        self.url = url
+        self.stability = stability
+        self.detail = detail
+        self.error = error
+    }
+}
+
 public struct WorkspaceCreateResponsePayloadCreationWorkspaceScript: Codable, Sendable, Equatable {
     public var scriptName: String
     public var type: String?
@@ -3698,12 +4040,13 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspaceScript: Codable, Se
     public var localProxyUrl: String?
     public var publicProxyUrl: String?
     public var proxyUrl: String?
+    public var tunnel: WorkspaceCreateResponsePayloadCreationWorkspaceScriptTunnel?
     public var lifecycle: String
     public var health: String?
     public var exitCode: Double?
     public var terminalId: String?
 
-    public init(scriptName: String, type: String? = nil, hostname: String, port: Int? = nil, localProxyUrl: String? = nil, publicProxyUrl: String? = nil, proxyUrl: String? = nil, lifecycle: String, health: String? = nil, exitCode: Double? = nil, terminalId: String? = nil) {
+    public init(scriptName: String, type: String? = nil, hostname: String, port: Int? = nil, localProxyUrl: String? = nil, publicProxyUrl: String? = nil, proxyUrl: String? = nil, tunnel: WorkspaceCreateResponsePayloadCreationWorkspaceScriptTunnel? = nil, lifecycle: String, health: String? = nil, exitCode: Double? = nil, terminalId: String? = nil) {
         self.scriptName = scriptName
         self.type = type
         self.hostname = hostname
@@ -3711,6 +4054,7 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspaceScript: Codable, Se
         self.localProxyUrl = localProxyUrl
         self.publicProxyUrl = publicProxyUrl
         self.proxyUrl = proxyUrl
+        self.tunnel = tunnel
         self.lifecycle = lifecycle
         self.health = health
         self.exitCode = exitCode
@@ -3837,18 +4181,20 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspaceForgeWeb: Codable, 
 public struct WorkspaceCreateResponsePayloadCreationWorkspace: Codable, Sendable, Equatable {
     public var parentWorkspaceId: String?
     public var id: String
-    public var projectId: String
-    public var projectDisplayName: String
+    public var projectId: String?
+    public var projectDisplayName: String?
     public var projectCustomName: String?
     public var projectCustomIconRevision: String?
-    public var projectRootPath: String
+    public var projectRootPath: String?
     public var workspaceDirectory: String?
     public var setupStatus: String?
     public var worktreeSlug: String?
-    public var projectKind: String
+    public var projectKind: String?
     public var workspaceKind: String
     public var name: String
     public var title: String?
+    public var branch: String?
+    public var baseBranch: String?
     public var pinnedAt: String?
     public var labels: [String]?
     public var metadata: [String: JSONValue]?
@@ -3856,9 +4202,12 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspace: Codable, Sendable
     public var background: Bool?
     public var archivingAt: String?
     public var status: String
+    public var waitingOn: Int?
+    public var heartbeatCount: Int?
     public var statusEnteredAt: String?
     public var activityAt: String?
     public var createdAt: String?
+    public var updatedAt: String?
     public var lastUserMessageAt: String?
     public var diffStat: WorkspaceCreateResponsePayloadCreationWorkspaceDiffStat?
     public var scripts: [WorkspaceCreateResponsePayloadCreationWorkspaceScript]?
@@ -3869,7 +4218,7 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspace: Codable, Sendable
     public var project: AgentEntryProject?
     public var syncSeq: Int?
 
-    public init(parentWorkspaceId: String? = nil, id: String, projectId: String, projectDisplayName: String, projectCustomName: String? = nil, projectCustomIconRevision: String? = nil, projectRootPath: String, workspaceDirectory: String? = nil, setupStatus: String? = nil, worktreeSlug: String? = nil, projectKind: String, workspaceKind: String, name: String, title: String? = nil, pinnedAt: String? = nil, labels: [String]? = nil, metadata: [String: JSONValue]? = nil, `internal`: Bool? = nil, background: Bool? = nil, archivingAt: String? = nil, status: String, statusEnteredAt: String? = nil, activityAt: String? = nil, createdAt: String? = nil, lastUserMessageAt: String? = nil, diffStat: WorkspaceCreateResponsePayloadCreationWorkspaceDiffStat? = nil, scripts: [WorkspaceCreateResponsePayloadCreationWorkspaceScript]? = nil, gitRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntime? = nil, githubRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntime? = nil, forge: String? = nil, forgeWeb: WorkspaceCreateResponsePayloadCreationWorkspaceForgeWeb? = nil, project: AgentEntryProject? = nil, syncSeq: Int? = nil) {
+    public init(parentWorkspaceId: String? = nil, id: String, projectId: String? = nil, projectDisplayName: String? = nil, projectCustomName: String? = nil, projectCustomIconRevision: String? = nil, projectRootPath: String? = nil, workspaceDirectory: String? = nil, setupStatus: String? = nil, worktreeSlug: String? = nil, projectKind: String? = nil, workspaceKind: String, name: String, title: String? = nil, branch: String? = nil, baseBranch: String? = nil, pinnedAt: String? = nil, labels: [String]? = nil, metadata: [String: JSONValue]? = nil, `internal`: Bool? = nil, background: Bool? = nil, archivingAt: String? = nil, status: String, waitingOn: Int? = nil, heartbeatCount: Int? = nil, statusEnteredAt: String? = nil, activityAt: String? = nil, createdAt: String? = nil, updatedAt: String? = nil, lastUserMessageAt: String? = nil, diffStat: WorkspaceCreateResponsePayloadCreationWorkspaceDiffStat? = nil, scripts: [WorkspaceCreateResponsePayloadCreationWorkspaceScript]? = nil, gitRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGitRuntime? = nil, githubRuntime: WorkspaceCreateResponsePayloadCreationWorkspaceGithubRuntime? = nil, forge: String? = nil, forgeWeb: WorkspaceCreateResponsePayloadCreationWorkspaceForgeWeb? = nil, project: AgentEntryProject? = nil, syncSeq: Int? = nil) {
         self.parentWorkspaceId = parentWorkspaceId
         self.id = id
         self.projectId = projectId
@@ -3884,6 +4233,8 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspace: Codable, Sendable
         self.workspaceKind = workspaceKind
         self.name = name
         self.title = title
+        self.branch = branch
+        self.baseBranch = baseBranch
         self.pinnedAt = pinnedAt
         self.labels = labels
         self.metadata = metadata
@@ -3891,9 +4242,12 @@ public struct WorkspaceCreateResponsePayloadCreationWorkspace: Codable, Sendable
         self.background = background
         self.archivingAt = archivingAt
         self.status = status
+        self.waitingOn = waitingOn
+        self.heartbeatCount = heartbeatCount
         self.statusEnteredAt = statusEnteredAt
         self.activityAt = activityAt
         self.createdAt = createdAt
+        self.updatedAt = updatedAt
         self.lastUserMessageAt = lastUserMessageAt
         self.diffStat = diffStat
         self.scripts = scripts
@@ -4069,6 +4423,18 @@ public struct ListTerminalsResponse: Codable, Sendable, Equatable {
     }
 }
 
+public struct CreateTerminalRequestDefaultColors: Codable, Sendable, Equatable {
+    public var foreground: String
+    public var background: String
+    public var cursor: String?
+
+    public init(foreground: String, background: String, cursor: String? = nil) {
+        self.foreground = foreground
+        self.background = background
+        self.cursor = cursor
+    }
+}
+
 public struct CreateTerminalRequestSize: Codable, Sendable, Equatable {
     public var rows: Int
     public var cols: Int
@@ -4087,16 +4453,18 @@ public struct CreateTerminalRequest: Codable, Sendable, Equatable {
     public var agentId: String?
     public var command: String?
     public var args: [String]?
+    public var defaultColors: CreateTerminalRequestDefaultColors?
     public var size: CreateTerminalRequestSize?
     public var requestId: String
 
-    public init(cwd: String, workspaceId: String? = nil, name: String? = nil, agentId: String? = nil, command: String? = nil, args: [String]? = nil, size: CreateTerminalRequestSize? = nil, requestId: String) {
+    public init(cwd: String, workspaceId: String? = nil, name: String? = nil, agentId: String? = nil, command: String? = nil, args: [String]? = nil, defaultColors: CreateTerminalRequestDefaultColors? = nil, size: CreateTerminalRequestSize? = nil, requestId: String) {
         self.cwd = cwd
         self.workspaceId = workspaceId
         self.name = name
         self.agentId = agentId
         self.command = command
         self.args = args
+        self.defaultColors = defaultColors
         self.size = size
         self.requestId = requestId
     }
@@ -4225,10 +4593,22 @@ public struct TerminalInputMessageMouse: Codable, Sendable, Equatable {
     }
 }
 
+public struct TerminalInputMessagePalette: Codable, Sendable, Equatable {
+    public var type: String = "palette"
+    public var defaultColors: CreateTerminalRequestDefaultColors
+    public var intent: String?
+
+    public init(defaultColors: CreateTerminalRequestDefaultColors, intent: String? = nil) {
+        self.defaultColors = defaultColors
+        self.intent = intent
+    }
+}
+
 public enum TerminalInputMessage: Codable, Sendable, Equatable {
     case input(TerminalInputMessageInput)
     case resize(TerminalInputMessageResize)
     case mouse(TerminalInputMessageMouse)
+    case palette(TerminalInputMessagePalette)
     case unrecognized(JSONValue)
 
     public static let discriminator = "type"
@@ -4242,6 +4622,8 @@ public enum TerminalInputMessage: Codable, Sendable, Equatable {
             if let v = try? TerminalInputMessageResize(from: decoder) { self = .resize(v) } else { self = .unrecognized(raw) }
         case "mouse":
             if let v = try? TerminalInputMessageMouse(from: decoder) { self = .mouse(v) } else { self = .unrecognized(raw) }
+        case "palette":
+            if let v = try? TerminalInputMessagePalette(from: decoder) { self = .palette(v) } else { self = .unrecognized(raw) }
         default:
             self = .unrecognized(raw)
         }
@@ -4252,6 +4634,7 @@ public enum TerminalInputMessage: Codable, Sendable, Equatable {
         case .input(let v): try v.encode(to: encoder)
         case .resize(let v): try v.encode(to: encoder)
         case .mouse(let v): try v.encode(to: encoder)
+        case .palette(let v): try v.encode(to: encoder)
         case .unrecognized(let v): try v.encode(to: encoder)
         }
     }
@@ -4348,14 +4731,16 @@ public struct FileExplorerRequest: Codable, Sendable, Equatable {
     public var requestId: String
     public var acceptBinary: Bool?
     public var maxBytes: Int?
+    public var ifRevision: String?
 
-    public init(cwd: String, path: String? = nil, mode: String, requestId: String, acceptBinary: Bool? = nil, maxBytes: Int? = nil) {
+    public init(cwd: String, path: String? = nil, mode: String, requestId: String, acceptBinary: Bool? = nil, maxBytes: Int? = nil, ifRevision: String? = nil) {
         self.cwd = cwd
         self.path = path
         self.mode = mode
         self.requestId = requestId
         self.acceptBinary = acceptBinary
         self.maxBytes = maxBytes
+        self.ifRevision = ifRevision
     }
 }
 
@@ -4415,8 +4800,14 @@ public struct FileExplorerResponsePayload: Codable, Sendable, Equatable {
     public var file: FileExplorerResponsePayloadFile?
     public var error: String?
     public var requestId: String
+    public var notModified: Bool?
+    public var revision: String?
+    public var modifiedAt: String?
+    public var size: Double?
+    public var mimeType: String?
+    public var kind: String?
 
-    public init(cwd: String, path: String, mode: String, directory: FileExplorerResponsePayloadDirectory? = nil, file: FileExplorerResponsePayloadFile? = nil, error: String? = nil, requestId: String) {
+    public init(cwd: String, path: String, mode: String, directory: FileExplorerResponsePayloadDirectory? = nil, file: FileExplorerResponsePayloadFile? = nil, error: String? = nil, requestId: String, notModified: Bool? = nil, revision: String? = nil, modifiedAt: String? = nil, size: Double? = nil, mimeType: String? = nil, kind: String? = nil) {
         self.cwd = cwd
         self.path = path
         self.mode = mode
@@ -4424,6 +4815,12 @@ public struct FileExplorerResponsePayload: Codable, Sendable, Equatable {
         self.file = file
         self.error = error
         self.requestId = requestId
+        self.notModified = notModified
+        self.revision = revision
+        self.modifiedAt = modifiedAt
+        self.size = size
+        self.mimeType = mimeType
+        self.kind = kind
     }
 }
 
@@ -4709,29 +5106,71 @@ public struct PaseoWorktreeArchiveRequest: Codable, Sendable, Equatable {
     public var branchName: String?
     public var workspaceId: String?
     public var scope: String?
+    public var force: Bool?
     public var deleteWorktreeFromDisk: Bool?
     public var requestId: String
 
-    public init(worktreePath: String? = nil, repoRoot: String? = nil, branchName: String? = nil, workspaceId: String? = nil, scope: String? = nil, deleteWorktreeFromDisk: Bool? = nil, requestId: String) {
+    public init(worktreePath: String? = nil, repoRoot: String? = nil, branchName: String? = nil, workspaceId: String? = nil, scope: String? = nil, force: Bool? = nil, deleteWorktreeFromDisk: Bool? = nil, requestId: String) {
         self.worktreePath = worktreePath
         self.repoRoot = repoRoot
         self.branchName = branchName
         self.workspaceId = workspaceId
         self.scope = scope
+        self.force = force
         self.deleteWorktreeFromDisk = deleteWorktreeFromDisk
         self.requestId = requestId
+    }
+}
+
+public struct PaseoWorktreeArchiveResponsePayloadDirectoryLeftBehind: Codable, Sendable, Equatable {
+    public var path: String
+    public var reason: String
+
+    public init(path: String, reason: String) {
+        self.path = path
+        self.reason = reason
+    }
+}
+
+public struct PaseoWorktreeArchiveResponsePayloadWarningPlugin: Codable, Sendable, Equatable {
+    public var id: String
+    public var name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+public struct PaseoWorktreeArchiveResponsePayloadWarning: Codable, Sendable, Equatable {
+    public var message: String
+    public var code: String?
+    public var params: [String: JSONValue]?
+    public var plugin: PaseoWorktreeArchiveResponsePayloadWarningPlugin?
+
+    public init(message: String, code: String? = nil, params: [String: JSONValue]? = nil, plugin: PaseoWorktreeArchiveResponsePayloadWarningPlugin? = nil) {
+        self.message = message
+        self.code = code
+        self.params = params
+        self.plugin = plugin
     }
 }
 
 public struct PaseoWorktreeArchiveResponsePayload: Codable, Sendable, Equatable {
     public var success: Bool
     public var removedAgents: [String]?
+    public var removedDirectory: Bool?
+    public var directoryLeftBehind: PaseoWorktreeArchiveResponsePayloadDirectoryLeftBehind?
+    public var warnings: [PaseoWorktreeArchiveResponsePayloadWarning]?
     public var error: CheckoutDiffGetResponsePayloadError?
     public var requestId: String
 
-    public init(success: Bool, removedAgents: [String]? = nil, error: CheckoutDiffGetResponsePayloadError? = nil, requestId: String) {
+    public init(success: Bool, removedAgents: [String]? = nil, removedDirectory: Bool? = nil, directoryLeftBehind: PaseoWorktreeArchiveResponsePayloadDirectoryLeftBehind? = nil, warnings: [PaseoWorktreeArchiveResponsePayloadWarning]? = nil, error: CheckoutDiffGetResponsePayloadError? = nil, requestId: String) {
         self.success = success
         self.removedAgents = removedAgents
+        self.removedDirectory = removedDirectory
+        self.directoryLeftBehind = directoryLeftBehind
+        self.warnings = warnings
         self.error = error
         self.requestId = requestId
     }

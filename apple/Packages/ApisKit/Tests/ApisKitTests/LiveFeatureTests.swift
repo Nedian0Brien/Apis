@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import ApisSync
 
-/// APIS_FEATURES=1: 모델 목록, 이름 바꾸기, 보관·되살리기, 세션 목록, 그림 보내기, 워크트리 티켓, 앞부분 불러오기를 실제 데몬(6780)에서 본다.
+/// APIS_FEATURES=1: 모델 목록, 이름 바꾸기, 보관·되살리기, 세션 목록, 그림 보내기, 워크트리 티켓, 앞부분 불러오기를 실제 데몬(6780, APIS_DAEMON_URL로 바꿈)에서 본다.
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["APIS_FEATURES"] == "1"), .serialized)
 struct LiveFeatureTests {
@@ -15,7 +15,7 @@ struct LiveFeatureTests {
     }
 
     func connected() async -> AgentStore {
-        let store = AgentStore(url: URL(string: "ws://127.0.0.1:6780/ws")!)
+        let store = AgentStore(url: URL(string: ProcessInfo.processInfo.environment["APIS_DAEMON_URL"] ?? "ws://127.0.0.1:6780/ws")!)
         store.start()
         _ = await wait(10) { if case .connected = store.connection { return true }; return false }
         return store

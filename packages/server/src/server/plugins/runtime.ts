@@ -21,13 +21,21 @@ import {
 import type {
   PluginHookEvents,
   PluginHookAgent,
+  PluginHookWorkspace,
   AgentToolResult,
   PluginWorktreeCreateInput,
   PluginWorktreeRemoveRequest,
   PluginWorktreeRestoreRequest,
+  TunnelEvent,
+  TunnelProviderStatus,
+  TunnelTarget,
 } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { validateBeforeRequest, validateBeforeResult } from "./lifecycle/index.js";
+import {
+  validateArchiveCheckResult,
+  validateBeforeRequest,
+  validateBeforeResult,
+} from "./lifecycle/index.js";
 import { fork } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,15 +52,19 @@ import {
 } from "@getpaseo/plugin/server/provider";
 import type { PluginLogEntry } from "@getpaseo/protocol/messages";
 import { compileDirectoryPlugin } from "./compiler.js";
-import type { PluginRequirements } from "@getpaseo/protocol/messages";
+import type { PluginRequirements, WorkspaceArchiveWarning } from "@getpaseo/protocol/messages";
 import type {
   PluginProcessMessage,
   PluginProcessRequest,
   PluginProviderMetadata,
+  PluginTunnelProviderMetadata,
   PluginUsageSourceMetadata,
   PluginWorktreeManagerCapabilities,
 } from "./plugin-process-protocol.js";
-import { PluginProcessMessageSchema } from "./plugin-process-protocol.js";
+import {
+  PluginProcessMessageSchema,
+  TunnelProviderStatusSchema,
+} from "./plugin-process-protocol.js";
 import {
   BufferedPluginSubscription,
   type PluginRuntimeSubscription,
@@ -60,7 +72,11 @@ import {
 import { PluginSessionSocket } from "./session-socket.js";
 import { InternalPluginChild } from "./internal-child.js";
 import { evaluateBundle } from "./bundle-evaluator.js";
-import { PluginNotificationDispatcher, type ValidatedPluginNotification } from "./notifications.js";
+import {
+  PluginNotificationDispatcher,
+  type PluginNotificationDelivery,
+  type ValidatedPluginNotification,
+} from "./notifications.js";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const WORKTREE_MANAGER_TIMEOUT_MS = 120_000;
@@ -68,15 +84,15 @@ const TOOL_CALL_TIMEOUT_MS = 10 * 60_000;
 
 const worktreeCreateResultSchema = z
   .object({ type: z.literal("created"), path: z.string().min(1) })
-  .strict()
+  .strip()
   .nullable();
 const worktreeRemoveResultSchema = z
   .object({ type: z.literal("removed") })
-  .strict()
+  .strip()
   .nullable();
 const worktreeRestoreResultSchema = z
   .object({ type: z.literal("restored"), path: z.string().min(1) })
-  .strict()
+  .strip()
   .nullable();
 
 export interface PluginWorktreeManagerRuntime {
@@ -136,6 +152,8 @@ interface PluginRequestOptions {
 
 interface LoadedPlugin {
   id: string;
+  /** The manifest name, or the id when the manifest has none. */
+  name: string;
   instanceId: string;
   requirements: PluginRequirements | undefined;
   clientBundle: string;
@@ -148,11 +166,13 @@ interface LoadedPlugin {
   worktreeManager: PluginWorktreeManagerCapabilities | null;
   providers: readonly PluginProviderMetadata[];
   usageSources: readonly PluginUsageSourceMetadata[];
+  tunnelProviders: readonly PluginTunnelProviderMetadata[];
   child: PluginChild | null;
   outputCapture: PluginOutputCapture | null;
   pending: Map<string, PendingInvocation>;
   providerConnections: Map<string, RemoteProviderConnection>;
   providerConnectionTombstones: Set<string>;
+  tunnelExposures: Map<string, RemoteTunnelExposure>;
   sessionSocket: PluginSessionSocket | null;
   sessionClosed: Promise<void> | null;
 }
@@ -194,9 +214,19 @@ interface RemoteProviderConnection {
   rejectClosed(error: Error): void;
 }
 
+interface RemoteTunnelExposure {
+  onEvent(event: TunnelEvent): void;
+  onClosed(error?: string): void;
+  closed: boolean;
+  closedPromise: Promise<void>;
+  resolveClosed(): void;
+}
+
 interface PluginRuntimeDependencies {
   settingsDirectory?: string;
   onSettingsChanged?: (pluginId: string, settingsId: string) => void;
+  onTunnelProvidersChanged?: (pluginId: string) => void;
+  onUnexpectedExit?: (pluginId: string, reason: string) => void;
   spawnChild?: () => PluginChild;
   sessionHost?: PluginPaseoSessionHost;
 }
@@ -279,7 +309,7 @@ export interface PluginPaseoSessionHost {
     pluginId: string,
     socket: PluginSessionSocket,
   ): Promise<{ closed: Promise<void> }>;
-  sendPluginNotification?(notification: ValidatedPluginNotification): void | Promise<void>;
+  sendPluginNotification(notification: ValidatedPluginNotification): PluginNotificationDelivery;
 }
 
 function resolveWorkerUrl(): URL {
@@ -304,11 +334,12 @@ function resolveWorkerExecArgv(): string[] {
   ];
 }
 
-function spawnPluginChild(): PluginChild {
-  return fork(fileURLToPath(resolveWorkerUrl()), [], {
+export function spawnPluginChild(forkChild: typeof fork = fork): PluginChild {
+  return forkChild(fileURLToPath(resolveWorkerUrl()), [], {
     execArgv: resolveWorkerExecArgv(),
     serialization: "advanced",
     stdio: ["ignore", "pipe", "pipe", "ipc"],
+    windowsHide: true,
   }) as PluginChild;
 }
 
@@ -376,6 +407,7 @@ export class PluginRuntime {
   private readonly spawnChild: () => PluginChild;
   private sessionHost: PluginPaseoSessionHost | null;
   private readonly listeners = new Set<(pluginId: string, error?: string) => void>();
+  private readonly unexpectedExitListeners = new Set<(pluginId: string, reason: string) => void>();
   private readonly notifications: PluginNotificationDispatcher;
   /** What `agent.open.before` plugins attached to each live session. */
   readonly sessionAttachments: SessionAttachments;
@@ -386,10 +418,10 @@ export class PluginRuntime {
     private readonly dependencies: PluginRuntimeDependencies = {},
   ) {
     this.logger = logger.child({ module: "plugins" });
-    this.spawnChild = dependencies.spawnChild ?? spawnPluginChild;
+    this.spawnChild = dependencies.spawnChild ?? (() => spawnPluginChild());
     this.sessionHost = dependencies.sessionHost ?? null;
     this.notifications = new PluginNotificationDispatcher({
-      deliver: (notification) => this.sessionHost?.sendPluginNotification?.(notification),
+      deliver: (notification) => this.requireSessionHost().sendPluginNotification(notification),
     });
     this.sessionAttachments = new SessionAttachments(
       {
@@ -398,6 +430,11 @@ export class PluginRuntime {
       },
       this.logger,
     );
+  }
+
+  private requireSessionHost(): PluginPaseoSessionHost {
+    if (!this.sessionHost) throw new Error("Plugin Paseo session host is not attached");
+    return this.sessionHost;
   }
 
   bindPaseoSessionHost(sessionHost: PluginPaseoSessionHost): void {
@@ -409,6 +446,11 @@ export class PluginRuntime {
   subscribe(listener: (pluginId: string, error?: string) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  subscribeUnexpectedExit(listener: (pluginId: string, reason: string) => void): () => void {
+    this.unexpectedExitListeners.add(listener);
+    return () => this.unexpectedExitListeners.delete(listener);
   }
 
   async startPlugin(
@@ -445,6 +487,7 @@ export class PluginRuntime {
     if (!bundles.serverBundle) throw new Error(`Built-in plugin ${input.id} needs a server entry`);
     const loaded = await this.launchPlugin({
       pluginId: input.id,
+      name: manifest.name ?? input.id,
       pluginDirectory: directory,
       requirements: manifest.requirements,
       child: new InternalPluginChild(evaluateBundle(bundles.serverBundle)),
@@ -491,6 +534,101 @@ export class PluginRuntime {
 
   getUsageSourceRegistrations(pluginId: string): readonly PluginUsageSourceMetadata[] {
     return this.plugins.get(pluginId)?.usageSources ?? [];
+  }
+
+  getTunnelProviderRegistrations(pluginId: string): readonly PluginTunnelProviderMetadata[] {
+    return this.plugins.get(pluginId)?.tunnelProviders ?? [];
+  }
+
+  async getTunnelProviderStatus(
+    pluginId: string,
+    providerId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<TunnelProviderStatus> {
+    const loaded = this.plugins.get(pluginId);
+    if (!loaded) throw new Error(`Plugin is not available: ${pluginId}`);
+    if (!loaded.tunnelProviders.some((provider) => provider.id === providerId)) {
+      throw new Error(`Plugin ${pluginId} does not contribute tunnel provider ${providerId}`);
+    }
+    return TunnelProviderStatusSchema.parse(
+      await this.request(
+        loaded,
+        { type: "tunnel.status", requestId: randomUUID(), providerId },
+        { signal: options?.signal },
+      ),
+    );
+  }
+
+  openTunnel(
+    pluginId: string,
+    providerId: string,
+    exposureId: string,
+    target: TunnelTarget,
+    callbacks: {
+      onEvent(event: TunnelEvent): void;
+      onClosed(error?: string): void;
+    },
+  ): { close(): Promise<void> } {
+    const loaded = this.plugins.get(pluginId);
+    if (!loaded?.child) throw new Error(`Plugin is not available: ${pluginId}`);
+    if (!loaded.tunnelProviders.some((provider) => provider.id === providerId)) {
+      throw new Error(`Plugin ${pluginId} does not contribute tunnel provider ${providerId}`);
+    }
+    if (loaded.tunnelExposures.has(exposureId)) {
+      throw new Error(`Duplicate tunnel exposure: ${exposureId}`);
+    }
+    let resolveClosed!: () => void;
+    const closedPromise = new Promise<void>((resolve) => {
+      resolveClosed = resolve;
+    });
+    const state: RemoteTunnelExposure = {
+      onEvent: callbacks.onEvent,
+      onClosed: callbacks.onClosed,
+      closed: false,
+      closedPromise,
+      resolveClosed,
+    };
+    const finish = (error?: string) => {
+      if (state.closed) return;
+      state.closed = true;
+      loaded.tunnelExposures.delete(exposureId);
+      state.resolveClosed();
+      state.onClosed(error);
+    };
+    loaded.tunnelExposures.set(exposureId, state);
+    void send(loaded.child, {
+      type: "tunnel.open",
+      exposureId,
+      providerId,
+      target,
+    }).catch((error) => {
+      finish(describeError(error));
+    });
+    return {
+      close: async () => {
+        if (state.closed) return;
+        if (loaded.child?.connected) {
+          await send(loaded.child, { type: "tunnel.close", exposureId }).catch(() => undefined);
+        } else {
+          finish();
+          return;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            state.closedPromise,
+            new Promise<void>((resolve) => {
+              timer = setTimeout(() => {
+                finish();
+                resolve();
+              }, 5_000);
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      },
+    };
   }
 
   fetchUsage(pluginId: string, sourceId: string, input: unknown): Promise<unknown> {
@@ -707,6 +845,11 @@ export class PluginRuntime {
     };
   }
 
+  hasHook(name: keyof PluginHookEvents): boolean {
+    for (const loaded of this.plugins.values()) if (loaded.hooks.includes(name)) return true;
+    return false;
+  }
+
   emit<Name extends keyof PluginHookEvents>(name: Name, event: PluginHookEvents[Name]): void {
     for (const loaded of this.plugins.values()) {
       if (!loaded.hooks.includes(name)) {
@@ -788,6 +931,63 @@ export class PluginRuntime {
       }
     }
     return request;
+  }
+
+  /**
+   * Asks every plugin with a `workspace.archive.before` hook, in parallel, what archiving this
+   * workspace would destroy. A check that throws, returns an invalid result or times out becomes a
+   * `check_failed` warning, so a broken plugin cannot make a workspace impossible to archive.
+   * Rejects only when `signal` aborts.
+   */
+  async checkWorkspaceArchive(
+    workspace: PluginHookWorkspace,
+    options: { signal: AbortSignal },
+  ): Promise<WorkspaceArchiveWarning[]> {
+    const plugins = [...this.plugins.values()]
+      .filter((loaded) => loaded.hooks.includes("workspace.archive.before"))
+      .sort((left, right) => left.id.localeCompare(right.id));
+    const results = await Promise.all(
+      plugins.map((loaded) => this.checkPluginWorkspaceArchive(loaded, workspace, options.signal)),
+    );
+    return results.flat();
+  }
+
+  private async checkPluginWorkspaceArchive(
+    loaded: LoadedPlugin,
+    workspace: PluginHookWorkspace,
+    signal: AbortSignal,
+  ): Promise<WorkspaceArchiveWarning[]> {
+    const plugin = { id: loaded.id, name: loaded.name };
+    try {
+      const output = await this.request(
+        loaded,
+        {
+          type: "hook",
+          requestId: randomUUID(),
+          name: "workspace.archive.before",
+          input: { workspace },
+        },
+        { signal },
+      );
+      const { warnings } = validateArchiveCheckResult(output);
+      return warnings.map(({ message, code }) =>
+        code === undefined ? { message, plugin } : { message, code, plugin },
+      );
+    } catch (error) {
+      signal.throwIfAborted();
+      this.appendLog(
+        loaded.id,
+        "stderr",
+        `Lifecycle hook workspace.archive.before failed: ${describeError(error)}`,
+      );
+      return [
+        {
+          code: "check_failed",
+          message: `Couldn't check this workspace: ${describeError(error)}`,
+          plugin,
+        },
+      ];
+    }
   }
 
   hasWorktreeManager(options?: {
@@ -985,10 +1185,14 @@ export class PluginRuntime {
         loaded.pending.delete(requestId);
         if (message.type === "tool.call")
           void send(child, { type: "tool.cancel", requestId }).catch(() => {});
+        if (message.type === "hook")
+          void send(child, { type: "hook.cancel", requestId }).catch(() => {});
         if (isWorktreeManagerRequest(message))
           void send(child, { type: "worktree.cancel", requestId }).catch(() => {});
         if (isInstallationRequest(message))
           void send(child, { type: "provider.installation.cancel", requestId }).catch(() => {});
+        if (message.type === "tunnel.status")
+          void send(child, { type: "tunnel.status.cancel", requestId }).catch(() => {});
         signal?.removeEventListener("abort", cancel);
         reject(signal?.reason ?? new Error("Plugin request canceled"));
       };
@@ -1016,7 +1220,13 @@ export class PluginRuntime {
                 void send(child, { type: "provider.installation.cancel", requestId }).catch(
                   () => {},
                 );
-              reject(new Error(`Plugin RPC timed out: ${pluginId}.${message.type}`));
+              if (message.type === "tunnel.status")
+                void send(child, { type: "tunnel.status.cancel", requestId }).catch(() => {});
+              const operation =
+                message.type === "invoke" || message.type === "subscribe"
+                  ? message.method
+                  : message.type;
+              reject(new Error(`Plugin RPC timed out: ${pluginId}.${operation}`));
             }, timeoutMs);
       signal?.addEventListener("abort", cancel, { once: true });
       loaded.pending.set(requestId, {
@@ -1064,6 +1274,7 @@ export class PluginRuntime {
       const clientBundle = bundles.clientBundle ?? "";
       return {
         id: pluginId,
+        name: manifest.name ?? pluginId,
         instanceId: randomUUID(),
         clientBundle,
         clientBundleHash: hashClientBundle(clientBundle),
@@ -1075,17 +1286,20 @@ export class PluginRuntime {
         worktreeManager: null,
         providers: [],
         usageSources: [],
+        tunnelProviders: [],
         child: null,
         outputCapture: null,
         pending: new Map(),
         providerConnections: new Map(),
         providerConnectionTombstones: new Set(),
+        tunnelExposures: new Map(),
         sessionSocket: null,
         sessionClosed: null,
       };
     }
     return this.launchPlugin({
       pluginId,
+      name: manifest.name ?? pluginId,
       pluginDirectory: directory,
       requirements: manifest.requirements,
       child: this.spawnChild(),
@@ -1096,6 +1310,7 @@ export class PluginRuntime {
 
   private async launchPlugin(input: {
     pluginId: string;
+    name: string;
     pluginDirectory: string;
     requirements: PluginRequirements | undefined;
     child: PluginChild;
@@ -1103,8 +1318,7 @@ export class PluginRuntime {
     clientBundle: string;
   }): Promise<LoadedPlugin> {
     const { pluginId, requirements, child, bundle, clientBundle } = input;
-    const sessionHost = this.sessionHost;
-    if (!sessionHost) throw new Error("Plugin Paseo session host is not attached");
+    const sessionHost = this.requireSessionHost();
     const outputCapture = new PluginOutputCapture(child, (stream, message) => {
       this.appendLog(pluginId, stream, message);
     });
@@ -1197,6 +1411,7 @@ export class PluginRuntime {
     }
     loaded = {
       id: pluginId,
+      name: input.name,
       instanceId: randomUUID(),
       clientBundle,
       clientBundleHash: hashClientBundle(clientBundle),
@@ -1208,11 +1423,13 @@ export class PluginRuntime {
       worktreeManager: ready.worktreeManager ?? null,
       providers: ready.providers ?? [],
       usageSources: ready.usageSources ?? [],
+      tunnelProviders: ready.tunnelProviders ?? [],
       child,
       outputCapture,
       pending,
       providerConnections: new Map(),
       providerConnectionTombstones: new Set(),
+      tunnelExposures: new Map(),
       sessionSocket: session.socket,
       sessionClosed: sessionAttachment.closed,
     };
@@ -1292,6 +1509,7 @@ export class PluginRuntime {
       loaded.worktreeManager = message.worktreeManager;
       return;
     }
+    if (this.handleTunnelMessage(loaded, message)) return;
     if (message.type === "settings.changed") {
       this.dependencies.onSettingsChanged?.(loaded.id, message.settingsId);
       return;
@@ -1325,6 +1543,30 @@ export class PluginRuntime {
     clearTimeout(pending.timeout);
     if (message.type === "result") pending.resolve(message.output);
     else pending.reject(new Error(message.error));
+  }
+
+  private handleTunnelMessage(loaded: LoadedPlugin, message: PluginProcessMessage): boolean {
+    if (message.type === "tunnel_providers.changed") {
+      loaded.tunnelProviders = message.tunnelProviders;
+      this.dependencies.onTunnelProvidersChanged?.(loaded.id);
+      return true;
+    }
+    if (message.type === "tunnel.event") {
+      const exposure = loaded.tunnelExposures.get(message.exposureId);
+      if (exposure && !exposure.closed) exposure.onEvent(message.event);
+      return true;
+    }
+    if (message.type === "tunnel.closed") {
+      const exposure = loaded.tunnelExposures.get(message.exposureId);
+      if (exposure && !exposure.closed) {
+        exposure.closed = true;
+        loaded.tunnelExposures.delete(message.exposureId);
+        exposure.resolveClosed();
+        exposure.onClosed(message.error);
+      }
+      return true;
+    }
+    return false;
   }
 
   private async handleNotificationSend(
@@ -1601,7 +1843,6 @@ export class PluginRuntime {
     if (input.type === "session.open" && !state.sessions.has(input.sessionId)) {
       state.sessions.set(input.sessionId, []);
     }
-    if (input.type === "session.close") state.sessions.delete(input.sessionId);
   }
 
   private handleMalformedChildMessage(
@@ -1652,8 +1893,21 @@ export class PluginRuntime {
       this.failRemoteProviderConnection(state, new Error(`Plugin process exited: ${loaded.id}`));
     }
     loaded.providerConnections.clear();
+    const exposures = [...loaded.tunnelExposures.values()];
+    loaded.tunnelExposures.clear();
+    for (const exposure of exposures) {
+      if (exposure.closed) continue;
+      exposure.closed = true;
+      exposure.resolveClosed();
+      exposure.onClosed(`Plugin process exited: ${loaded.id}`);
+    }
     await loaded.sessionClosed;
-    if (wasPublished) this.notify(loaded.id, `Plugin process exited: ${loaded.id}`);
+    if (wasPublished) {
+      const reason = `Plugin process exited: ${loaded.id}`;
+      this.notify(loaded.id, reason);
+      this.dependencies.onUnexpectedExit?.(loaded.id, reason);
+      for (const listener of this.unexpectedExitListeners) listener(loaded.id, reason);
+    }
   }
 
   private async stopPlugin(loaded: LoadedPlugin): Promise<void> {
