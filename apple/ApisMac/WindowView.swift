@@ -364,8 +364,33 @@ struct Sidebar: View {
         }
         .padding(.horizontal, 10).padding(.bottom, 10)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Tok.bg)
+        .background { SidebarGlass() }
         .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
+    }
+}
+
+/// 사이드바의 바탕: 창 뒤를 흐리게 비추는 macOS 사이드바 재질(Claude 데스크톱·Codex의 사이드바와 같은 재질).
+/// 창이 뒤로 가면 시스템 관례대로 불투명해진다. `-shot`(`cacheDisplay`)은 창 뒤 섞기를 그리지 못하므로 찍을 때는 바탕색을 깐다.
+struct SidebarGlass: View {
+    private static let shooting = UserDefaults.standard.string(forKey: "shot") != nil
+
+    var body: some View {
+        if Self.shooting {
+            Rectangle().fill(Tok.bg)
+        } else {
+            Backdrop()
+        }
+    }
+
+    private struct Backdrop: NSViewRepresentable {
+        func makeNSView(context: Context) -> NSVisualEffectView {
+            let v = NSVisualEffectView()
+            v.material = .sidebar
+            v.blendingMode = .behindWindow
+            v.state = .followsWindowActiveState
+            return v
+        }
+        func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
     }
 }
 
