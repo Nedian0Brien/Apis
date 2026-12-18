@@ -260,15 +260,7 @@ final class LiveLink {
     }
 
     private func line(of a: AgentStore.Agent, turns: [Turn]) -> String {
-        if let p = store.permissions[a.id]?.first {
-            return (p.title ?? p.name) + " 허가 대기"
-        }
-        if let err = a.snapshot.lastError, a.snapshot.status == "error" { return err }
-        guard let last = turns.last else { return a.snapshot.status == "running" ? "시작하는 중" : "" }
-        if !last.done, let tool = last.tools.last { return tool.name + " " + tool.target }
-        if let answer = last.answer { return Self.firstLine(answer) }
-        if let said = last.steps.last?.said { return Self.firstLine(said) }
-        return Self.firstLine(last.request)
+        TimelineMapper.ticketLine(a, permission: store.permissions[a.id]?.first, turns: turns)
     }
 
     // 타임라인을 화면의 턴으로 옮기는 일은 TimelineMapper(Mac·iPhone·iPad가 함께 쓴다)가 맡는다

@@ -60,3 +60,20 @@ enum AskMapping {
         }
     }
 }
+
+extension TimelineMapper {
+    /// 사이드바·칸반·폰 목록의 티켓 한 줄. 결정 요청은 질문을, 허가는 「… 허가 대기」를, 아니면 하는 일이나 마지막 답을 보인다.
+    static func ticketLine(_ a: AgentStore.Agent, permission p: PermissionRequest?, turns: [Turn]) -> String {
+        if let p {
+            if p.kind == "question", let q = p.input?["questions"]?.arrayValue?.first?["question"]?.stringValue { return firstLine(q) }
+            if p.kind == "plan" { return "계획 승인 대기" }
+            return (p.title ?? p.name) + " 허가 대기"
+        }
+        if let err = a.snapshot.lastError, a.snapshot.status == "error" { return err }
+        guard let last = turns.last else { return a.snapshot.status == "running" ? "시작하는 중" : "" }
+        if !last.done, let tool = last.tools.last { return tool.name + " " + tool.target }
+        if let answer = last.answer { return firstLine(answer) }
+        if let said = last.steps.last?.said { return firstLine(said) }
+        return firstLine(last.request)
+    }
+}

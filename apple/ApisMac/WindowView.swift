@@ -622,21 +622,6 @@ struct TicketLine: View {
     }
 }
 
-/// 작은 마크(.sm): 16 상자에 테두리 육각형(선 2.2, 노드 선 색)과 가운데 육각형(상태 색).
-struct SmallMark: View {
-    let tint: ThemeColor
-    var body: some View {
-        Canvas { ctx, size in
-            let k = size.width / 16
-            func hex(_ pts: [(Double, Double)]) -> Path { var p = Path(); p.addLines(pts.map { CGPoint(x: $0.0 * k, y: $0.1 * k) }); p.closeSubpath(); return p }
-            let ring = hex([(8, 1.2), (13.9, 4.6), (13.9, 11.4), (8, 14.8), (2.1, 11.4), (2.1, 4.6)])
-            let eye = hex([(8, 5.4), (10.25, 6.7), (10.25, 9.3), (8, 10.6), (5.75, 9.3), (5.75, 6.7)])
-            ctx.stroke(ring, with: .style(Tok.nodeLine), style: StrokeStyle(lineWidth: 2.2 * k, lineJoin: .round))
-            ctx.fill(eye, with: .style(tint))
-        }
-    }
-}
-
 // MARK: 제목 줄
 
 /// 제목 줄: 몸통과 같은 칸으로 나뉜다. 왼쪽은 티켓(사이드바 단추, 이름, 브랜치, 확대 단추), 오른쪽은 오른쪽 칸의 용도 탭.

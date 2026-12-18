@@ -6,7 +6,10 @@ import ApisSync
 enum TimelineMapper {
     static func firstLine(_ text: String, limit: Int = 80) -> String {
         let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
-        let t = line.trimmingCharacters(in: .whitespaces)
+        // 한 줄로 보일 때는 마크다운 줄머리 기호(제목 #, 목록 - * 1., 인용 >), 굵게 **, 인라인 코드의 백틱을 걷는다
+        var t = line.trimmingCharacters(in: .whitespaces)
+        t = t.replacingOccurrences(of: #"^(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)"#, with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
         return t.count > limit ? String(t.prefix(limit - 1)) + "…" : t
     }
 

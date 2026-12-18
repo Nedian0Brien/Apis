@@ -48,10 +48,7 @@ struct KanbanLayout {
                     if col.0 == .done {
                         dones.append((t, CGRect(x: xs[ci], y: cy, width: ws[ci], height: 30))); cy += 30 + 8
                     } else {
-                        let tw = ws[ci] - 60
-                        let tl = min(2, TextMeasure.lines(t.name, size: 14, width: tw))
-                        let ll = min(2, TextMeasure.lines(t.line, size: 13, width: tw))
-                        let h = 10 + Double(tl) * 20 + 17 + 8 + max(30, Double(ll) * 18) + 9
+                        let (h, tl, ll) = KanbanCardFace.measure(t, width: ws[ci])
                         cards.append(Card(ticket: t, rect: CGRect(x: xs[ci], y: cy, width: ws[ci], height: h), titleLines: tl, lineLines: ll))
                         cy += h + 8
                     }
@@ -191,38 +188,13 @@ struct KanbanCard: View {
     let enterable: Bool
     @State private var over = false
 
-    static let mood: [TicketRow.State: Mood] = [.ask: .ask, .new: .done, .run: .work, .idle: .awake, .done: .awake]
-
     var body: some View {
         let t = card.ticket, r = card.rect
         let born = model.boardBorn[t.name]
         let bornE = born.map { Bench.glide.value(at: min(1, max(0, (now - $0) / 0.42))) } ?? 1
         let hidden = born.map { now < $0 } ?? false
-        ZStack(alignment: .topLeading) {
-            // 거터: 고리(10, 위 5), 선(1.5), 마크(30, 아래)
-            Rectangle().fill(Tok.railLine).frame(width: 1.5, height: max(0, r.height - 9 - 15 - 20)).offset(x: 4 + 18 - 0.75, y: 10 + 10)
-            Circle().fill(Tok.panel).overlay(Circle().strokeBorder(Tok.dim, lineWidth: 1.5)).frame(width: 10, height: 10).offset(x: 4 + 13, y: 10 + 5)
-            CreatureView(mood: t.project.isEmpty ? .think : Self.mood[t.state] ?? .awake, seed: UInt64(t.name.unicodeScalars.reduce(7) { ($0 &* 31 &+ UInt64($1.value)) % 9973 }), desync: true,
-                         hops: model.boardHops[t.name] ?? 0, pointer: over ? CGSize(width: 0, height: -15) : nil, quiet: !over)
-                .frame(width: 30, height: 30)
-                .offset(x: 4 + 3, y: r.height - 9 - 30)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(t.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(2)
-                    .frame(height: Double(card.titleLines) * 20, alignment: .leading)
-                Text(t.when).font(.system(size: 12)).foregroundStyle(Tok.muted).frame(height: 17)
-                Text(t.line).font(.system(size: 13)).foregroundStyle(Tok.sub).lineLimit(2)
-                    .frame(height: max(30, Double(card.lineLines) * 18)).padding(.top, 8)
-            }
-            .frame(width: r.width - 60, alignment: .leading)
-            .offset(x: 4 + 36 + 8, y: 10)
-
-        }
-        .frame(width: r.width, height: r.height, alignment: .topLeading)
-        .background(Tok.panel, in: RoundedRectangle(cornerRadius: 12))
-        // 지금 보는 티켓은 포인트 색 테두리, 다른 카드는 포인터를 올리면 옅은 포인트 색
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(enterable ? (over ? Tok.accentText : Tok.accent) : over ? Tok.accent : Tok.line, lineWidth: enterable ? 1.5 : 1))
-        .opacity(hidden ? 0 : bornE)
-        .scaleEffect(hidden ? 0.92 : 0.92 + 0.08 * bornE)
+        KanbanCardFace(ticket: t, titleLines: card.titleLines, lineLines: card.lineLines, size: r.size,
+                       hops: model.boardHops[t.name] ?? 0, over: over, enterable: enterable, born: bornE, hidden: hidden)
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { over = $0 }
         // 들어가기: 들어갈 수 있는 카드만 눌린다

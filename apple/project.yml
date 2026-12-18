@@ -90,6 +90,7 @@ targets:
       - path: ApisMac/ChatColumn.swift
       - path: ApisMac/Ticket.swift
       - path: ApisMac/Tickets.swift
+      - path: ApisMac/KanbanCardFace.swift
       - path: ApisMac/PaneViews.swift
       - path: ApisMac/WinIcons.swift
     dependencies:

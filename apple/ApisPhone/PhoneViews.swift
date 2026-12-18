@@ -108,6 +108,36 @@ struct TicketsSplit: View {
 
     var body: some View {
         NavigationSplitView {
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "lab") == "board" {
+                PhoneBoard(model: model) { selected = $0 }
+                    .navigationTitle("모든 티켓")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Menu { Button("페어링 해제", role: .destructive) { model.unpair() } } label: { Image(systemName: "ellipsis") }
+                        }
+                    }
+            } else { list }
+            #else
+            list
+            #endif
+        } detail: {
+            if let id = selected { ChatScreen(model: model, id: id).id(id) }
+            else { Text("티켓을 고른다").foregroundStyle(.secondary) }
+        }
+        .sheet(isPresented: $creating) { NewTicketSheet(model: model) { id in creating = false; if let id { selected = id } } }
+        // 확인용: `-open <제목 일부>`로 그 티켓을 연다
+        .task {
+            guard let want = UserDefaults.standard.string(forKey: "open") else { return }
+            for _ in 0..<40 {
+                if let r = model.rows.first(where: { $0.title.contains(want) }) { selected = r.id; return }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+        }
+    }
+
+    private var list: some View {
             List(selection: $selected) {
                 if !model.connected {
                     Label("Mac에 붙는 중", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(.secondary)
@@ -130,19 +160,6 @@ struct TicketsSplit: View {
                     Menu { Button("페어링 해제", role: .destructive) { model.unpair() } } label: { Image(systemName: "ellipsis.circle") }
                 }
             }
-        } detail: {
-            if let id = selected { ChatScreen(model: model, id: id).id(id) }
-            else { Text("티켓을 고른다").foregroundStyle(.secondary) }
-        }
-        .sheet(isPresented: $creating) { NewTicketSheet(model: model) { id in creating = false; if let id { selected = id } } }
-        // 확인용: `-open <제목 일부>`로 그 티켓을 연다
-        .task {
-            guard let want = UserDefaults.standard.string(forKey: "open") else { return }
-            for _ in 0..<40 {
-                if let r = model.rows.first(where: { $0.title.contains(want) }) { selected = r.id; return }
-                try? await Task.sleep(for: .milliseconds(300))
-            }
-        }
     }
 }
 

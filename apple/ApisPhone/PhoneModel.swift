@@ -77,9 +77,7 @@ final class PhoneModel {
         guard let store else { return [] }
         return store.tickets.map { a in
             let turns = store.timelines[a.id].map { TimelineMapper.turns(from: $0, agent: a.snapshot, cwd: a.snapshot.cwd) } ?? []
-            var line = ""
-            if let p = store.permissions[a.id]?.first { line = (p.title ?? p.name) + " 허가 대기" }
-            else if let last = turns.last { line = TimelineMapper.firstLine(last.answer ?? last.steps.last?.said ?? last.request) }
+            let line = TimelineMapper.ticketLine(a, permission: store.permissions[a.id]?.first, turns: turns)
             return Row(id: a.id, title: TimelineMapper.title(of: a, timeline: store.timelines[a.id]),
                        project: a.project?.projectName ?? URL(fileURLWithPath: a.snapshot.cwd).lastPathComponent,
                        line: line, when: TimelineMapper.when(a.snapshot.updatedAt), column: column(a))
@@ -122,6 +120,9 @@ final class PhoneModel {
 
     // MARK: 시키기
 
+    /// 판의 카드가 마지막 한 줄을 보이도록 타임라인을 받아 둔다(끝난 티켓은 빼고)
+    func preview(_ ids: [String]) { for id in ids { store?.watchTimeline(id) } }
+
     func open(_ id: String) {
         store?.watchTimeline(id)
         Task { await store?.clearAttention(id) }
@@ -133,6 +134,9 @@ final class PhoneModel {
     }
 
     func stop(_ id: String) { Task { try? await store?.cancel(id) } }
+
+    /// 끝내기: 티켓을 보관한다(Mac 판의 「끝내기」와 같다)
+    func finish(_ id: String) { Task { try? await store?.archive(id) } }
 
     func answer(_ id: String, allow: Bool, always: Bool = false, message: String? = nil) {
         guard let store, let p = store.permissions[id]?.first else { return }
