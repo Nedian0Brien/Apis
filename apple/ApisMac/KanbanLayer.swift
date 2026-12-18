@@ -17,7 +17,7 @@ struct KanbanLayout {
     var dones: [(TicketRow, CGRect)] = []
     var addTop = 0.0
     var height = 0.0
-    static let top = 44.0, header = 40.0, pad = 18.0, gap = 12.0
+    static let top = WindowMetrics.top, header = 40.0, pad = 18.0, gap = 12.0
     /// 고른 프로젝트 폴더의 이름(설정의 프로젝트 목록, 첫 실행 안내에서 고른 폴더)
     static var saved: [String] { (UserDefaults.standard.stringArray(forKey: "projects") ?? []).map { URL(fileURLWithPath: $0).lastPathComponent } }
 
@@ -140,13 +140,13 @@ struct KanbanLayer: View {
                 }
                 .frame(width: size.width, height: layout.height, alignment: .topLeading)
             }
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 22 / max(1, size.height - 44 - dockH))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - 22 / max(1, size.height - KanbanLayout.top - dockH))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
           }
           .guideRegion(.board, model)
             // 판 아래: Apis 마크가 받침을 내밀어 묻는다. 새 티켓이 여기서 생긴다
             KanbanDock(model: model, now: t, width: dockW)
                 .guideRegion(.dock, model)
-                .padding(.top, 6).padding(.bottom, 16).padding(.horizontal, 18)
+                .padding(.top, 6).padding(.bottom, 12 + PaperShape.inset).padding(.horizontal, 18)
                 .frame(width: min(760, size.width))
                 .frame(maxWidth: .infinity)
         }
@@ -176,7 +176,8 @@ struct KanbanTop: View {
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.line, lineWidth: 1))
         }
         .padding(.leading, 14).padding(.trailing, 12)
-        .frame(height: 44)
+        .padding(.top, PaperShape.inset)
+        .frame(height: WindowMetrics.top)
         .background(Tok.panelTop)
         .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
     }

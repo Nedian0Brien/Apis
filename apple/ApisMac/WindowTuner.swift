@@ -38,8 +38,8 @@ struct WindowTuner: NSViewRepresentable {
             let total = buttons.reduce(0) { $0 + $1.frame.width } + gap * 2
             var x = 44 - total / 2
             for b in buttons {
-                // 제목 줄 띠 안의 좌표(아래가 원점): 창 위에서 22 아래가 단추의 가운데
-                let y = bar.bounds.height - 22 - b.frame.height / 2
+                // 제목 줄 띠 안의 좌표(아래가 원점): 창 위에서 28(판 안 제목 줄 띠의 가운데) 아래가 단추의 가운데
+                let y = bar.bounds.height - (WindowMetrics.top + PaperShape.inset) / 2 - b.frame.height / 2
                 if b.frame.origin != NSPoint(x: x, y: y) { b.setFrameOrigin(NSPoint(x: x, y: y)) }
                 x += b.frame.width + gap
             }

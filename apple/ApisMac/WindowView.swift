@@ -8,7 +8,8 @@ struct WindowMetrics {
     let talkW: Double
     let narrow: Bool
     let right: Bool
-    static let top = 44.0
+    /// 제목 줄 높이. 가운데 판이 6pt 들어가 있어 판 안에서 보이는 띠(6~50)의 가운데(28)에 제목 줄 내용과 신호등을 둔다
+    static let top = 50.0
 
     /// 작업대 넓게(대화 줄 접음): 사이드바가 들어가고 대화 줄은 선과 노드만 남은 84pt 레일이 된다
     let mini: Bool
@@ -26,10 +27,10 @@ struct WindowMetrics {
     /// 대화 기둥의 너비와 왼쪽 끝(창 좌표). 오른쪽 칸이 없으면 738로 가운데.
     var columnWidth: Double { right ? talkW - 36 : min(738, talkW - 36) }
     var columnX: Double { right ? sideW + 14 : sideW + 14 + (talkW - 36 - columnWidth) / 2 }
-    /// 기둥의 위쪽 끝(제목 줄 44 + 위 여백 18)
+    /// 기둥의 위쪽 끝(제목 줄 + 위 여백 18)
     var columnTop: Double { Self.top + 18 }
-    /// 받침 아래의 여백
-    static let dockBottom = 18.0
+    /// 받침 아래의 여백: 둥근 판의 아랫변에서 18
+    static let dockBottom = 18.0 + PaperShape.inset
     /// 좁은 창에서 오른쪽 칸과 나란히 있는 대화 칸(시안 `.tight`): 작업 줄의 토큰·줄 수와 받침 설명의 뒷부분을 뺀다.
     var tight: Bool { narrow && right }
 }
@@ -246,7 +247,8 @@ struct Talk: View {
             }
         }
         .frame(width: metrics.talkW, height: size.height - WindowMetrics.top, alignment: .topLeading)
-        .clipped()
+        // 둥근 판 밖으로 받침의 그림자가 번지지 않게 판의 모양(양옆과 아래)으로 자른다
+        .clipShape(TalkClip())
     }
 }
 
@@ -286,7 +288,7 @@ struct Sidebar: View {
     var body: some View {
         let tickets = model.ticketRows
         VStack(alignment: .leading, spacing: 0) {
-            Lights().frame(height: 44, alignment: .center).padding(.leading, 8)
+            Lights().frame(height: WindowMetrics.top - PaperShape.inset).padding(.top, PaperShape.inset).padding(.leading, 8)
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "새 티켓", key: "⌘N", isNew: true, action: { model.newTicket() })
                 SideButton(icon: "board", text: "칸반으로 보기", key: "⌘0", on: model.zoom < 0.5 && model.boardShown && !model.settingsOpen && !model.schedulesOpen, action: { model.snap(to: 0) })
@@ -365,6 +367,14 @@ struct Sidebar: View {
             .padding(.top, 6).padding(.bottom, 8)
             }
             .scrollIndicators(.automatic)
+            // 스크롤되는 목록의 위아래 끝은 12pt에 걸쳐 옅게 사라진다(잘린 글자가 깨져 보이지 않게)
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 12)
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 12)
+                }
+            }
             .frame(maxHeight: .infinity)
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "프로젝트 추가", action: { model.addProject() })
@@ -412,8 +422,36 @@ struct PaneGlass: View {
 struct PaperShape: Shape {
     static let inset = 6.0
     static let radius = 12.0
+    /// 테두리처럼 판 안쪽으로 더 들일 폭
+    var more = 0.0
     func path(in rect: CGRect) -> Path {
-        Path(roundedRect: rect.insetBy(dx: Self.inset, dy: Self.inset), cornerRadius: Self.radius, style: .continuous)
+        Path(roundedRect: rect.insetBy(dx: Self.inset + more, dy: Self.inset + more), cornerRadius: Self.radius - more, style: .continuous)
+    }
+}
+
+/// 대화 칸(제목 줄 아래)을 판의 양옆·아래 모양으로 자른다. 위쪽은 제목 줄에 이어지므로 자르지 않는다.
+struct TalkClip: Shape {
+    func path(in rect: CGRect) -> Path {
+        let i = PaperShape.inset
+        return Path(roundedRect: CGRect(x: i, y: rect.minY - 40, width: rect.width - 2 * i, height: rect.height + 40 - i),
+                    cornerRadius: PaperShape.radius, style: .continuous)
+    }
+}
+
+/// 판의 테두리와 그림자: 유리와 판을 가르는 안쪽 선(어둠 white 8%, 밝음 black 7%), 밝은 테마에서는 옅은 그림자로 판을 띄운다.
+extension Tok {
+    static let paperEdge = ThemeColor(light: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 0.07), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.08))
+}
+
+struct PaperEdge: View {
+    var body: some View { PaperShape(more: 0.5).stroke(Tok.paperEdge, lineWidth: 1).allowsHitTesting(false) }
+}
+
+struct PaperLift: View {
+    let fill: ThemeColor
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        PaperShape().fill(fill).shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.07), radius: 6, y: 1)
     }
 }
 
@@ -426,7 +464,8 @@ struct PaperCard: View {
             .fill(LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0),
                                          .init(color: Tok.panel.color(scheme), location: min(1, (WindowMetrics.top + 200) / max(1, height)))],
                                  startPoint: .top, endPoint: .bottom))
-            .overlay { PaperShape().stroke(Tok.line, lineWidth: 1) }
+            .background { PaperLift(fill: Tok.panel) }
+            .overlay { PaperEdge() }
     }
 }
 
@@ -434,7 +473,7 @@ extension View {
     /// 가운데 판(칸반, 새 티켓, 설정, 예약 작업)을 둥근 판 모양으로 자르고 테두리를 긋는다.
     @ViewBuilder func paper(_ on: Bool = true) -> some View {
         if on {
-            self.clipShape(PaperShape()).overlay { PaperShape().stroke(Tok.line, lineWidth: 1).allowsHitTesting(false) }
+            self.clipShape(PaperShape()).overlay { PaperEdge() }.background { PaperLift(fill: Tok.panel) }
         } else {
             self
         }
@@ -670,6 +709,7 @@ struct TitleBar: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
             }
         }
+        .padding(.top, PaperShape.inset)
         .frame(height: WindowMetrics.top)
         .zIndex(3)
     }

@@ -12,7 +12,7 @@ struct NewTicketLayer: View {
     static let markSize = 96.0, overlap = 22.0
     static func dockWidth(_ size: CGSize) -> Double { min(680, size.width - 120) }
     /// 판의 위 끝: 본문 높이의 가운데. 위에 물음과 마크가 설 자리는 남긴다
-    static func trayTop(_ size: CGSize) -> Double { max(44 + 24 + 40 + 16 + markSize - overlap, 44 + (size.height - 44) * 0.5) }
+    static func trayTop(_ size: CGSize) -> Double { max(WindowMetrics.top + 24 + 40 + 16 + markSize - overlap, WindowMetrics.top + (size.height - WindowMetrics.top) * 0.5) }
     /// 가운데 마크의 가운데(본문 좌표). 대화로 들어갈 때 날아가는 마크가 여기서 출발한다
     static func markCenter(_ size: CGSize) -> CGPoint { CGPoint(x: size.width / 2, y: trayTop(size) - markSize / 2 + overlap) }
 
@@ -105,7 +105,8 @@ struct NewTicketTop: View {
             Spacer(minLength: 0)
         }
         .padding(.leading, 14).padding(.trailing, 12)
-        .frame(height: 44)
+        .padding(.top, PaperShape.inset)
+        .frame(height: WindowMetrics.top)
     }
 }
 

@@ -19,7 +19,7 @@ struct SettingsView: View {
                 Text("설정").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Tok.fg)
                 Spacer()
             }
-            .padding(.leading, Self.edge).frame(height: WindowMetrics.top)
+            .padding(.leading, Self.edge).padding(.top, PaperShape.inset).frame(height: WindowMetrics.top)
             .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
