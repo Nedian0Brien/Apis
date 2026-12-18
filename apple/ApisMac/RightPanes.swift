@@ -274,11 +274,15 @@ struct PaneTab: View {
                 .help("닫기")
             }
         }
-        .foregroundStyle(on ? (active ? Tok.fg : Tok.sub) : Tok.muted)
+        .foregroundStyle(on ? (active ? Tok.fg : Tok.muted) : Tok.muted)
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottom) {
             // 아래 칸의 유리(NSView)가 SwiftUI 위에 그려져 선 아래로 내려간 부분이 가려지므로 점은 선 바로 위에 둔다
-            if on { Circle().fill(active ? Tok.accent : Tok.dim).frame(width: 8, height: 8).offset(y: -3) }
+            // 고른 칸은 찬 점, 고르지 않은 칸은 속 빈 고리
+            if on {
+                if active { Circle().fill(Tok.accent).frame(width: 8, height: 8).offset(y: -3) }
+                else { Circle().strokeBorder(Tok.dim, lineWidth: 1.5).frame(width: 7, height: 7).offset(y: -3.5) }
+            }
         }
         .onHover { hover = $0 }
         .contextMenu {

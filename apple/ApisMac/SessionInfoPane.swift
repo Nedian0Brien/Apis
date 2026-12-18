@@ -23,6 +23,13 @@ struct SessionInfoPane: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.automatic)
+            // 낮은 칸에서 아래에 내용이 더 있음을 알리도록 아래 끝 16pt는 옅게 사라진다
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                }
+            }
             // 다른 탭을 보는 동안에도 바뀐 파일 수가 맞도록: 티켓을 바꾸거나 에이전트 상태가 바뀌면 다시 읽는다
             .task(id: model.ticketID + agent.status + agent.updatedAt) { await model.live.panes.loadDiff() }
         } else {
@@ -170,8 +177,11 @@ struct SessionInfoPane: View {
                         Text("+\(files.reduce(0) { $0 + $1.added })").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Tok.plus)
                         Text("−\(files.reduce(0) { $0 + $1.removed })").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(Tok.minus)
                         Spacer(minLength: 0)
-                        Text("열기").font(.system(size: 12.5)).foregroundStyle(Tok.muted)
-                        SVGIcon(d: WinIcon.d("right")).frame(width: 11, height: 11).foregroundStyle(Tok.dim)
+                        // 변경 칸이 이미 보이면 요약만 둔다
+                        if !model.paneVisible("changes") {
+                            Text("열기").font(.system(size: 12.5)).foregroundStyle(Tok.muted)
+                            SVGIcon(d: WinIcon.d("right")).frame(width: 11, height: 11).foregroundStyle(Tok.dim)
+                        }
                     }
                     .padding(.horizontal, 12).frame(height: 38)
                     .background(Tok.glassChip, in: RoundedRectangle(cornerRadius: 10))
