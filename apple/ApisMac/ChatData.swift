@@ -102,6 +102,8 @@ struct Turn: Identifiable, Sendable, Equatable {
     var done: Bool
     /// 멈춤으로 그친 턴(작업 줄에 「멈춤」)
     var stopped = false
+    /// 일하는 중인 턴이 시작된 시각. 작업 줄의 「일하는 중」 옆에 걸린 시간이 초마다 늘어난다.
+    var started: Date?
     /// 요청과 함께 전해진 줄(작업대의 표시, 탭에서 짚은 것). 요청 말풍선 아래에 오른쪽으로 붙는다(시안 `.cv-cxs.cv-sent`).
     var att: [CtxLine] = []
 
@@ -133,6 +135,16 @@ struct Turn: Identifiable, Sendable, Equatable {
         return seen
     }
     var added: Int { tools.reduce(0) { $0 + ($1.added ?? 0) } }
+    /// 일하는 중에 걸린 시간(분:초, 한 시간이 넘으면 시:분:초)
+    static func clock(_ seconds: Double) -> String {
+        let s = max(0, Int(seconds))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+    }
+    /// 작업 줄의 「일하는 중」 글. 시작 시각을 알면 걸린 시간을 붙인다.
+    func runningText(at now: Date = Date()) -> String {
+        guard let started else { return "일하는 중" }
+        return "일하는 중 " + Self.clock(now.timeIntervalSince(started))
+    }
     var removed: Int { tools.reduce(0) { $0 + ($1.removed ?? 0) } }
 }
 

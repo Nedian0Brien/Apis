@@ -139,10 +139,40 @@ struct Bubble: View {
     let lines: Int
     let rect: CGRect
     var menu: ((RequestAction) -> Void)?
+    /// 긴 요청: 보이는 줄 수(nil이면 접을 일 없음), 펼쳐져 있는지, 끝 줄 위에 포인터가 있는지
+    var shown: Int? = nil
+    var open = false
+    var toggleHover = false
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 17, bottomLeadingRadius: 17, bottomTrailingRadius: 5, topTrailingRadius: 17)
-        Prose(text: text, lines: lines, width: rect.width - 2 * ChatMetrics.bubblePadX - 2)
+        let textWidth = rect.width - 2 * ChatMetrics.bubblePadX - 2
+        Group {
+            if let shown {
+                // 긴 요청: 보이는 줄만 남기고 아래를 흐리게 자른 뒤, 끝에 「더 보기」(「접기」) 줄
+                VStack(alignment: .trailing, spacing: 0) {
+                    Prose(text: text, lines: lines, width: textWidth)
+                        .frame(width: textWidth, height: Double(shown) * ChatMetrics.lineBox, alignment: .top)
+                        .clipped()
+                        .mask(LinearGradient(stops: open ? [.init(color: .black, location: 0), .init(color: .black, location: 1)]
+                                             : [.init(color: .black, location: 0.7), .init(color: .black.opacity(0), location: 1)],
+                                             startPoint: .top, endPoint: .bottom))
+                    HStack(spacing: 4) {
+                        Text(open ? "접기" : "더 보기 · \(lines)줄")
+                        Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
+                    }
+                    .font(.system(size: ChatMetrics.smallSize, weight: .medium))
+                    .foregroundStyle(Tok.accentText)
+                    .opacity(toggleHover ? 1 : 0.85)
+                    .frame(height: ChatMetrics.lineBox)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                }
+                .frame(width: textWidth)
+            } else {
+                Prose(text: text, lines: lines, width: textWidth)
+            }
+        }
             .frame(width: rect.width, height: rect.height)
             .background(shape.fill(Tok.bubble))
             .overlay(shape.strokeBorder(Tok.bubbleLine, lineWidth: 1))
@@ -198,7 +228,8 @@ struct TurnView: View, Equatable {
 
             RingNode(edge: selected ? Tok.accentText : Tok.dim).position(x: railX, y: M.ringDrop)
             let up = motion?.rise(box.id) ?? (opacity: 1, y: 0)
-            Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble, menu: requestMenu)
+            Bubble(text: box.turn.request, lines: box.bubbleLines, rect: box.bubble, menu: requestMenu,
+                   shown: box.bubbleShown, open: box.bubbleOpen, toggleHover: moreHover == box.id + ChatLayout.requestKey)
                 .opacity(up.opacity).offset(y: up.y)
             // 요청과 함께 전해진 줄: 말풍선 아래에 오른쪽으로 붙는다
             if !box.under.isEmpty {
@@ -527,6 +558,9 @@ struct WorkStrip: View {
                     if i > 0 { separator }
                     if part.hasPrefix("+"), turn.added + turn.removed > 0, i == parts.count - 1 {
                         Text("\(Text("+\(turn.added)").foregroundStyle(Tok.plus)) \(Text("−\(turn.removed)").foregroundStyle(Tok.minus))")
+                    } else if i == 1, !turn.done, !turn.stopped, turn.started != nil {
+                        // 걸린 시간은 초마다 다시 그린다. 자리는 잴 때의 자릿수만큼 잡혀 있다
+                        TimelineView(.periodic(from: .now, by: 1)) { context in Text(turn.runningText(at: context.date)) }
                     } else {
                         Text(part)
                     }

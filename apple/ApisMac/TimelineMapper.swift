@@ -41,7 +41,9 @@ enum TimelineMapper {
             var (time, tokens) = Self.metricText(metrics)
             // 끝난 턴의 걸린 시간이 아직 안 왔으면 처음과 마지막 기록의 시각으로 잰다
             if done, time.isEmpty, let a = first, let b = last, b > a { time = koreanDuration(String(format: "%.1fs", b.timeIntervalSince(a))) }
-            turns.append(Turn(id: turnId, request: req, time: time, tokens: tokens, done: done, drafts))
+            var turn = Turn(id: turnId, request: req, time: time, tokens: tokens, done: done, drafts)
+            if !done { turn.started = first }
+            turns.append(turn)
             drafts = []; metrics = []; request = nil; first = nil; last = nil
         }
         for e in entries {

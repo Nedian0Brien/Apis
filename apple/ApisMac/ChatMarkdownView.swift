@@ -32,6 +32,13 @@ struct MarkdownProse: View {
                     case .prose(let prose): Text(prose)
                     case .table(let table): ChatTable(table: table, width: width)
                     case .code(let code): CodeBox(code: code, width: width, key: id + "#\(codeIndex(blocks, n))")
+                    case .quote(let quote):
+                        HStack(alignment: .top, spacing: 0) {
+                            RoundedRectangle(cornerRadius: 1.5).fill(Tok.muted.opacity(0.5)).frame(width: 3)
+                            Text(quote).foregroundStyle(Tok.sub).padding(.leading, ChatMarkdown.quoteIndent - 3)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: width, alignment: .leading)
                     }
                 }
             }

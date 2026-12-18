@@ -281,6 +281,10 @@ struct TurnBox: Identifiable, Equatable {
     var fullHeight = 0.0
     /// 요청과 함께 전해진 줄(말풍선 아래 4, 오른쪽 맞춤)
     var under: [CtxRowBox] = []
+    /// 긴 요청을 접어 보이는 줄 수(접을 일이 없으면 nil). 접힌 말풍선은 이 줄 수만큼과 「더 보기」 한 줄이다.
+    var bubbleShown: Int? = nil
+    /// 긴 요청이 펼쳐져 있다(끝의 줄이 「접기」)
+    var bubbleOpen = false
     /// 지금 일하는 턴(끝나지 않음): 선 끝이 밝다
     var live: Bool { turn.answer == nil && !turn.stopped }
 
@@ -424,6 +428,7 @@ struct ChatLayout {
     func target(at point: CGPoint) -> ChatTarget? {
         guard let box = turn(at: point) else { return nil }
         let p = CGPoint(x: point.x, y: point.y - box.top)
+        if let r = Self.requestToggleFrame(box), r.contains(p) { return .more(box.id + Self.requestKey) }
         if box.foldable, box.open < 0.5, box.hitUpper.contains(p) || box.hitLower.contains(p) { return .bracket(box.id) }
         if box.foldable, p.y >= box.workTop, p.y < box.processTop, p.x >= ChatMetrics.rail - ChatMetrics.stripInset {
             return .work(box.id)
@@ -474,7 +479,8 @@ struct ChatLayout {
         func running(_ id: String) -> Bool { runningIDs.contains(id) }
         typealias M = ChatMetrics
 
-        let (bubble, bubbleLines) = bubbleBox(turn.request, width: width)
+        let requestOpen = full.contains(turn.id + Self.requestKey)
+        let (bubble, bubbleLines, bubbleShown) = requestBox(turn.request, width: width, open: requestOpen)
         let messageWidth = min(M.messageMax, width - M.rail)
         var rows: [RowBox] = []
         var y = 0.0
@@ -521,7 +527,8 @@ struct ChatLayout {
             turn: turn, top: top, height: full * g,
             isFirst: isFirst, isLast: isLast, fold: fold, bubble: bubble, bubbleLines: bubbleLines,
             workTop: workTop, strip: strip, rows: rows, processHeight: y, answerLines: answerLines, answerHeight: answerHeight,
-            grow: g, answerGrow: answerGrow, answerFull: answerFull, fullHeight: full, under: under
+            grow: g, answerGrow: answerGrow, answerFull: answerFull, fullHeight: full, under: under,
+            bubbleShown: bubbleShown, bubbleOpen: requestOpen
         )
     }
 
@@ -550,7 +557,7 @@ struct ChatLayout {
 
     /// 작업 줄의 글(`WorkStrip`과 같은 것).
     static func stripStats(_ turn: Turn, tight: Bool = false) -> [String] {
-        var parts = ["도구 \(turn.tools.count)회", turn.done ? turn.time : turn.stopped ? "멈춤" : "일하는 중"]
+        var parts = ["도구 \(turn.tools.count)회", turn.done ? turn.time : turn.stopped ? "멈춤" : turn.runningText()]
         if tight { return parts }
         if turn.done { parts.append(turn.tokens) }
         if turn.added + turn.removed > 0 { parts.append("+\(turn.added) −\(turn.removed)") }
@@ -591,6 +598,30 @@ struct ChatLayout {
             y += h + 6
         }
         return StripBox(parts: parts, kinds: frames[0], stats: frames[1], act: frames[2], size: CGSize(width: maxW + 20, height: y - 6 + 10))
+    }
+
+    /// 긴 요청의 펼침을 `full`에 적는 이름(턴 id 뒤에 붙인다)
+    static let requestKey = "-request"
+    /// 요청이 이 줄 수를 넘으면 접는다. 접으면 `requestPreview`줄과 「더 보기」 한 줄이 보인다(원본 `PREVIEW_HEIGHT` 240pt ≈ 본문 9.5줄).
+    static let requestFoldAt = 10
+    static let requestPreview = 8
+
+    /// 요청 말풍선. 길면 접은 높이(보이는 줄 + 「더 보기」 줄), 펼치면 전부와 「접기」 줄. 셋째 값은 끝에 접기 줄이 붙을 때 보이는 줄 수.
+    @MainActor
+    static func requestBox(_ text: String, width: Double, open: Bool) -> (CGRect, Int, Int?) {
+        let (rect, lines) = bubbleBox(text, width: width)
+        guard lines > requestFoldAt else { return (rect, lines, nil) }
+        let shown = open ? lines : requestPreview
+        var r = rect
+        r.size.height = Double(shown + 1) * ChatMetrics.lineBox + 2 * ChatMetrics.bubblePadY + 2
+        return (r, lines, shown)
+    }
+
+    /// 접힌(펼친) 요청의 끝 줄 「더 보기」(「접기」) 자리. 턴의 왼쪽 위가 원점.
+    static func requestToggleFrame(_ box: TurnBox) -> CGRect? {
+        guard let shown = box.bubbleShown else { return nil }
+        let y = box.bubble.minY + 1 + ChatMetrics.bubblePadY + Double(shown) * ChatMetrics.lineBox
+        return CGRect(x: box.bubble.minX, y: y, width: box.bubble.width, height: ChatMetrics.lineBox + ChatMetrics.bubblePadY)
     }
 
     /// 말풍선: 오른쪽에 붙고, 글이 짧으면 글 너비만큼만 차지한다(최대 너비는 줄 너비의 78%).

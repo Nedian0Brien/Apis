@@ -31,13 +31,19 @@ enum ChatMarkdown {
         case prose(AttributedString)
         case table(Table)
         case code(Code)
+        /// 인용 블록(`> `): 이어진 인용 줄을 한 덩어리로, 왼쪽에 세로 막대를 두고 그만큼 들여 쓴다
+        case quote(AttributedString)
     }
 
-    /// 나눈 결과의 한 항목: 글 한 줄, 표 하나, 코드 블록 하나.
+    /// 인용 블록의 들여쓰기(막대 3 + 사이 11)
+    static let quoteIndent = 14.0
+
+    /// 나눈 결과의 한 항목: 글 한 줄, 표 하나, 코드 블록 하나, 인용 한 줄.
     private enum Item {
         case line(AttributedString)
         case table(Table)
         case code(Code)
+        case quote(AttributedString)
     }
 
     /// 코드 블록마다 머리 줄이 글의 몇째 줄(0부터)에 놓이는지와 코드 원문. 대화 줄에서 복사 단추의 자리를 찾을 때 쓴다.
@@ -47,6 +53,7 @@ enum ChatMarkdown {
         for item in parse(text) {
             switch item {
             case .line(let a): n += TextMeasure.paragraphLines(measuredLine(a, size: size, attributes: base), width: width)
+            case .quote(let a): n += TextMeasure.paragraphLines(measuredLine(a, size: size, attributes: quoted(base)), width: width)
             case .table(let t): n += t.lineCount
             case .code(let c): out.append((n, c.source)); n += c.lineCount
             }
@@ -57,6 +64,7 @@ enum ChatMarkdown {
     static func hasMarkup(_ text: String) -> Bool {
         text.contains("`") || text.contains("**") || text.contains("](") || text.contains("\n#") || text.hasPrefix("#")
             || text.contains("\n- ") || text.hasPrefix("- ") || text.contains("\n* ") || text.contains("__")
+            || text.contains("~") || text.contains("\n>") || text.hasPrefix(">")
             || (text.contains("|") && text.range(of: #"(?m)^[ \t]*\|?[ \t]*:?-+:?[ \t]*\|"#, options: .regularExpression) != nil)
     }
 
@@ -71,7 +79,7 @@ enum ChatMarkdown {
         var first = true
         for item in parse(text) {
             switch item {
-            case .line(let line):
+            case .line(let line), .quote(let line):
                 if !first { out.append(AttributedString("\n")) }
                 out.append(line)
                 first = false
@@ -114,7 +122,19 @@ enum ChatMarkdown {
             out = [.prose(attributed(text))]
         } else {
             var lines: [AttributedString] = []
+            var quotes: [AttributedString] = []
+            func flushQuote() {
+                guard !quotes.isEmpty else { return }
+                var q = AttributedString()
+                for (n, line) in quotes.enumerated() {
+                    if n > 0 { q.append(AttributedString("\n")) }
+                    q.append(line.characters.isEmpty ? AttributedString(" ") : line)
+                }
+                out.append(.quote(q))
+                quotes = []
+            }
             func flush() {
+                flushQuote()
                 guard !lines.isEmpty else { return }
                 var prose = AttributedString()
                 for (n, line) in lines.enumerated() {
@@ -126,7 +146,10 @@ enum ChatMarkdown {
             }
             for item in items {
                 switch item {
-                case .line(let line): lines.append(line)
+                case .line(let line): flushQuote(); lines.append(line)
+                case .quote(let line):
+                    if !lines.isEmpty { flush() }
+                    quotes.append(line)
                 case .table(let table): flush(); out.append(.table(table))
                 case .code(let code): flush(); out.append(.code(code))
                 }
@@ -151,6 +174,8 @@ enum ChatMarkdown {
             switch item {
             case .line(let a):
                 paragraph(measuredLine(a, size: size, attributes: base))
+            case .quote(let a):
+                paragraph(measuredLine(a, size: size, attributes: quoted(base)))
             case .table(let table):
                 for _ in 0..<table.lineCount { paragraph(NSAttributedString(string: "·", attributes: base)) }
             case .code(let code):
@@ -170,6 +195,16 @@ enum ChatMarkdown {
             line.append(NSAttributedString(string: String(a[run.range].characters), attributes: attrs))
         }
         return line
+    }
+
+    /// 인용 줄을 재는 글: 막대만큼 들여 쓴다
+    private static func quoted(_ base: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] {
+        let style = NSMutableParagraphStyle()
+        style.firstLineHeadIndent = quoteIndent
+        style.headIndent = quoteIndent
+        var a = base
+        a[.paragraphStyle] = style
+        return a
     }
 
     /// 줄 수를 잴 때 쓰는 글(기호를 걷은 것)
@@ -223,6 +258,14 @@ enum ChatMarkdown {
                 i = found.1
                 continue
             }
+            if let r = raw.range(of: #"^\s{0,3}>\s?"#, options: .regularExpression) {
+                // 인용: `>` 를 걷는다. 겹친 인용(`> >`)은 한 겹으로 그린다
+                var body = String(raw[r.upperBound...])
+                while let inner = body.range(of: #"^>\s?"#, options: .regularExpression) { body.removeSubrange(inner) }
+                out.append(.quote(inline(body)))
+                i += 1
+                continue
+            }
             out.append(.line(inline(raw)))
             i += 1
         }
@@ -238,9 +281,27 @@ enum ChatMarkdown {
             let indent = String(line[r]).prefix { $0 == " " }
             line.replaceSubrange(r, with: indent + "• ")
         }
+        line = singleTildeEscaped(line)
         var part = (try? AttributedString(markdown: line, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(line)
         if heading { part.inlinePresentationIntent = .stronglyEmphasized }
         return part
+    }
+
+    /// 취소선은 `~~`만 인정한다(원본 Paseo와 같다). 코드 밖의 홀로 선 `~`는 글자로 둔다.
+    static func singleTildeEscaped(_ line: String) -> String {
+        guard line.contains("~") else { return line }
+        var out = ""
+        var inCode = false
+        let chars = Array(line)
+        for (i, c) in chars.enumerated() {
+            if c == "`" { inCode.toggle() }
+            if c == "~", !inCode {
+                let prev = i > 0 ? chars[i - 1] : " ", next = i + 1 < chars.count ? chars[i + 1] : " "
+                if prev != "~", next != "~", prev != "\\" { out.append("\\~"); continue }
+            }
+            out.append(c)
+        }
+        return out
     }
 
     /// 여는 울타리의 언어 이름(```swift → swift).
@@ -303,6 +364,6 @@ enum ChatMarkdown {
     /// 칸 하나의 글. 빈 칸도 한 줄 높이를 지키도록 띄어쓰기를 둔다.
     private static func cell(_ text: String) -> AttributedString {
         guard !text.isEmpty else { return AttributedString(" ") }
-        return (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+        return (try? AttributedString(markdown: singleTildeEscaped(text), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
     }
 }
