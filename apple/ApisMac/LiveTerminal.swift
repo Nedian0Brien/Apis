@@ -56,7 +56,7 @@ struct LiveTermPane: View {
                         }
                         .foregroundStyle(on ? Tok.fg : Tok.sub)
                         .padding(.horizontal, 10).frame(height: 28)
-                        .background(on ? Tok.chip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
+                        .background(on ? Tok.glassChip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -109,7 +109,8 @@ struct TerminalHost: NSViewRepresentable {
         view.terminalDelegate = context.coordinator
         view.font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
         view.nativeForegroundColor = NSColor(fg)
-        view.nativeBackgroundColor = NSColor(bg)
+        // 기본 바탕은 투명하게 그려 오른쪽 칸의 유리가 비치게 한다(색은 반전 글자 등에 쓰이도록 그대로 둔다)
+        view.nativeBackgroundColor = NSColor(bg).withAlphaComponent(0)
         view.caretColor = NSColor(fg)
         context.coordinator.attach(view)
         return view
@@ -117,7 +118,7 @@ struct TerminalHost: NSViewRepresentable {
 
     func updateNSView(_ view: TerminalView, context: Context) {
         view.nativeForegroundColor = NSColor(fg)
-        view.nativeBackgroundColor = NSColor(bg)
+        view.nativeBackgroundColor = NSColor(bg).withAlphaComponent(0)
     }
 
     static func dismantleNSView(_ view: TerminalView, coordinator: Coordinator) {

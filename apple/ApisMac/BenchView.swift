@@ -101,7 +101,7 @@ struct BenchPane: View {
                     .frame(width: size.width).offset(y: size.height - 14 - 44)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .background(Tok.inset)
+            .background { PaneGlass(shot: Tok.inset) }
             .clipped()
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in

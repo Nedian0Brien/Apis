@@ -44,7 +44,7 @@ struct LiveBrowserPane: View {
                     .textFieldStyle(.plain)
                     .font(.mono(12.5)).monoTrack(12.5).foregroundStyle(Tok.fg)
                     .padding(.horizontal, 10).frame(height: 28)
-                    .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))
+                    .background(Tok.glassChip, in: RoundedRectangle(cornerRadius: 8))
                     .onSubmit { data.go() }
                 Button {
                     Task {

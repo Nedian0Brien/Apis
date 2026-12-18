@@ -1,7 +1,7 @@
 import AppKit
 
 /// 확인용: 실제 창의 내용을 PNG로 쓴다(`-shot <경로> -shotafter <초>`, 여러 장이면 `-shotevery <초> -shotcount <n>`).
-/// 화면 녹화 권한 없이, 창을 앞으로 띄우지 않고 찍는다. `-shotzoom <0~3>`과 `-shotticket <제목 일부>`로 그 화면을 연다.
+/// 화면 녹화 권한 없이, 창을 앞으로 띄우지 않고 찍는다. `-shotzoom <0~3>`, `-shotticket <제목 일부>`, `-shottab <탭>`으로 그 화면을 연다.
 @MainActor
 enum WindowShot {
     static func schedule(_ model: ZoomModel) {
@@ -16,6 +16,8 @@ enum WindowShot {
                 model.select(ticket: t.id)
             }
             if d.object(forKey: "shotzoom") != nil { model.snap(to: d.double(forKey: "shotzoom")) }
+            // `-shottab <탭>`: 오른쪽 칸을 열고 그 탭(bench, browser, files, changes, term, chat, pick)을 고른다
+            if let tab = d.string(forKey: "shottab") { model.rightShown = true; model.rightTab = tab }
             // `-shotgive <글>`: 지금 화면의 판 받침(새 티켓 화면 또는 칸반)에서 그 글로 새 티켓을 시킨다
             if let text = d.string(forKey: "shotgive") { model.boardDock.text = text; model.boardGive() }
             // `-shottype <글>`: 판 받침에 한 글자씩(.09초) 친다. 찍기와 함께 돈다

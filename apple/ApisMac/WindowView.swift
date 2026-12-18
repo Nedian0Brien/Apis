@@ -111,6 +111,7 @@ struct WindowView: View {
                     }
                     .frame(width: mainW, height: size.height, alignment: .topLeading)
                     .background(Tok.panel)
+                    .environment(\.paneGlassOff, e < 1)
                     // 판의 폭에 맞춰 줄인 대화 화면: 판 밖으로 나가는 아래쪽은 판의 모양으로 잘린다
                     .scaleEffect(e >= 1 ? 1 : k, anchor: .topLeading)
                     .offset(x: e >= 1 ? 0 : box.minX, y: e >= 1 ? 0 : box.minY)
@@ -294,8 +295,8 @@ struct Sidebar: View {
                         Text(byState ? "상태별" : "프로젝트별")
                             .font(.system(size: 12.5)).foregroundStyle(on ? Tok.fg : Tok.muted)
                             .frame(maxWidth: .infinity).frame(height: 28)
-                            .background(on ? Tok.panel : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
-                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+                            .background(on ? Tok.glassOn : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(on ? Tok.glassLine.color(scheme) : .clear, lineWidth: 1))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -364,19 +365,23 @@ struct Sidebar: View {
         }
         .padding(.horizontal, 10).padding(.bottom, 10)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background { SidebarGlass() }
+        .background { PaneGlass() }
         .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
     }
 }
 
-/// 사이드바의 바탕: 창 뒤를 흐리게 비추는 macOS 사이드바 재질(Claude 데스크톱·Codex의 사이드바와 같은 재질).
-/// 창이 뒤로 가면 시스템 관례대로 불투명해진다. `-shot`(`cacheDisplay`)은 창 뒤 섞기를 그리지 못하므로 찍을 때는 바탕색을 깐다.
-struct SidebarGlass: View {
-    private static let shooting = UserDefaults.standard.string(forKey: "shot") != nil
+/// 양쪽 칸(사이드바, 오른쪽 칸)의 바탕: 창 뒤를 흐리게 비추는 macOS 사이드바 재질(Claude 데스크톱·Codex의 사이드바와 같은 재질).
+/// 가운데 대화 칸만 불투명한 종이로 남는다. 창이 뒤로 가면 시스템 관례대로 불투명해진다.
+/// `-shot`(`cacheDisplay`)은 창 뒤 섞기를 그리지 못하므로 찍을 때는 `shot` 색을 깐다.
+/// `-shotglass YES`면 찍을 때도 유리를 둔다(`-shotticket`으로 화면을 열고 실제 화면 캡처로 유리를 볼 때).
+struct PaneGlass: View {
+    private static let shooting = UserDefaults.standard.string(forKey: "shot") != nil && !UserDefaults.standard.bool(forKey: "shotglass")
+    var shot: ThemeColor = Tok.bg
+    @Environment(\.paneGlassOff) private var off
 
     var body: some View {
-        if Self.shooting {
-            Rectangle().fill(Tok.bg)
+        if Self.shooting || off {
+            Rectangle().fill(shot)
         } else {
             Backdrop()
         }
@@ -392,6 +397,27 @@ struct SidebarGlass: View {
         }
         func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
     }
+}
+
+/// 카드가 대화 화면으로 커지는 동안(줄이고 잘라 그리는 동안) 유리를 칠한 바탕으로 바꾼다.
+/// 유리는 AppKit 뷰라 SwiftUI의 `scaleEffect`·`mask`를 따르지 않아 판 밖으로 비어져 나올 수 있다.
+private struct PaneGlassOffKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var paneGlassOff: Bool {
+        get { self[PaneGlassOffKey.self] }
+        set { self[PaneGlassOffKey.self] = newValue }
+    }
+}
+
+/// 유리(`PaneGlass`) 위에 얹는 색. 어두운 테마에서 판 색(거의 검정)은 유리 위에서 구멍처럼 튀므로 흰빛을 얇게 얹어 고른 것을 띄운다.
+/// 밝은 테마는 시안의 색 그대로다. 시안 HTML에는 유리가 없어 `Tokens.swift`(생성 파일)가 아닌 여기에 둔다.
+extension Tok {
+    /// 고른 줄·「새 티켓」의 바탕(밝음: 판 색)
+    static let glassOn = ThemeColor(light: Color(hex: 0xffffff), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.10))
+    /// 고른 단추의 칩(밝음: 칩 색)
+    static let glassChip = ThemeColor(light: Color(hex: 0xf5f6f7), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.07))
+    /// 고른 것의 테두리(밝음: 선 색)
+    static let glassLine = ThemeColor(light: Color(hex: 0xe2e4e7), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.08))
 }
 
 /// 넘치면 다음 줄로 넘기는 줄(flex-wrap). 항목은 제 크기를 지킨다.
@@ -475,8 +501,8 @@ struct SideButtonLabel: View {
             if !small.isEmpty { Text(small).font(.system(size: 12)).foregroundStyle(Tok.muted) }
         }
         .padding(.horizontal, 10).frame(height: 32)
-        .background(isNew ? Tok.panel : on ? Tok.chip : (live && over ? Tok.hover : ThemeColor(light: .clear, dark: .clear)), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(isNew ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+        .background(isNew ? Tok.glassOn : on ? Tok.glassChip : (live && over ? Tok.hover : ThemeColor(light: .clear, dark: .clear)), in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(isNew ? Tok.glassLine.color(scheme) : .clear, lineWidth: 1))
         .contentShape(Rectangle())
         .onHover { over = $0 }
     }
@@ -502,8 +528,8 @@ struct TicketLine: View {
                 Text(tail).font(.system(size: 12)).foregroundStyle(Tok.muted).lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 10).frame(height: 34)
-            .background(on ? Tok.panel : over ? Tok.hover : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? Tok.line.color(scheme) : .clear, lineWidth: 1))
+            .background(on ? Tok.glassOn : over ? Tok.hover : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? Tok.glassLine.color(scheme) : .clear, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -583,18 +609,20 @@ struct TitleBar: View {
                         if model.rightTab == "pick" {
                             TabItem(tab: ("pick", "새 탭", "", false), on: true, narrow: false) {}
                         }
-                        BarButton(icon: "plus", on: model.rightTab == "pick", size: 15) { model.rightTab = "pick" }
+                        BarButton(icon: "plus", on: model.rightTab == "pick", size: 15, glass: true) { model.rightTab = "pick" }
                             .padding(.leading, 2)
                             .help("새 탭")
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .clipped()
-                    BarButton(icon: "panel", on: true) { model.rightShown = false }
+                    BarButton(icon: "panel", on: true, glass: true) { model.rightShown = false }
                         .padding(.leading, 2)
                 }
                 .padding(.leading, 14).padding(.trailing, 10)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // 오른쪽 칸의 탭 줄: 아래 칸과 같은 유리
+                .background { PaneGlass(shot: Tok.panelTop) }
                 .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
             }
         }
@@ -646,20 +674,22 @@ struct BarButton: View {
     let icon: String
     let on: Bool
     var size = 16.0
+    /// 유리 위(오른쪽 칸의 탭 줄)에 놓인 단추
+    var glass = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             SVGIcon(d: WinIcon.d(icon)).frame(width: size, height: size).foregroundStyle(on ? Tok.fg : Tok.muted)
                 .frame(width: 28, height: 28)
-                .background(on ? Tok.chip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 8))
+                .background(on ? (glass ? Tok.glassChip : Tok.chip) : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 }
 
-/// 오른쪽 칸의 탭: 그림과 이름(주소·파일은 고정폭 12.5, 최대 150), 고른 탭은 글자가 진하고 아래에 포인트 색 점(8, 둘레 3)과 닫기.
+/// 오른쪽 칸의 탭: 그림과 이름(주소·파일은 고정폭 12.5, 최대 150), 고른 탭은 글자가 진하고 아래에 포인트 색 점(8)과 닫기.
 struct TabItem: View {
     let tab: (String, String, String, Bool)
     let on: Bool
@@ -687,9 +717,9 @@ struct TabItem: View {
             .padding(.horizontal, 9).frame(height: 44)
             .overlay(alignment: .bottom) {
                 if on {
+                    // 아래 칸의 유리(NSView)가 SwiftUI 위에 그려져 선 아래로 내려간 부분이 가려지므로 점은 선 바로 위에 둔다
                     Circle().fill(Tok.accent).frame(width: 8, height: 8)
-                        .background(Circle().fill(Tok.panel).frame(width: 14, height: 14))
-                        .offset(y: 4.5)
+                        .offset(y: -3)
                 }
             }
             .contentShape(Rectangle())

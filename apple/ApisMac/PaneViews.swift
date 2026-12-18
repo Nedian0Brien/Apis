@@ -176,7 +176,8 @@ struct RightPane: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Tok.panel)
+        // 사이드바와 같은 유리. 내용을 담은 판(카드, diff 상자, 터미널)은 그 위에 불투명하게 놓인다
+        .background { PaneGlass(shot: Tok.panel) }
         .clipped()
         .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
     }

@@ -263,7 +263,7 @@ struct LiveChangesPane: View {
                                 }
                                 .foregroundStyle(on ? Tok.fg : Tok.sub)
                                 .padding(.vertical, 7).padding(.horizontal, 8)
-                                .background(on ? Tok.chip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 8))
+                                .background(on ? Tok.glassChip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 8))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -306,7 +306,6 @@ struct LiveChangesPane: View {
                 Text(note).font(.system(size: 12)).foregroundStyle(Tok.sub).lineLimit(2).textSelection(.enabled)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Tok.panelTop)
                     .overlay(alignment: .top) { Rectangle().fill(Tok.line).frame(height: 1) }
             }
             HStack(spacing: 8) {
@@ -327,7 +326,6 @@ struct LiveChangesPane: View {
                     .buttonStyle(.plain).disabled(data.busy != nil || data.files.isEmpty)
             }
             .padding(.vertical, 10).padding(.horizontal, 12)
-            .background(Tok.panelTop)
             .overlay(alignment: .top) { if data.note == nil { Rectangle().fill(Tok.line).frame(height: 1) } }
         }
         .task(id: data.cwd) { await data.loadDiff(); await data.loadBranches() }
@@ -377,7 +375,7 @@ struct LiveFilesPane: View {
                                     Spacer(minLength: 0)
                                 }
                                 .padding(.leading, 8 + Double(row.depth) * 14).padding(.trailing, 8).frame(height: 28)
-                                .background(on ? Tok.chip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
+                                .background(on ? Tok.glassChip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
