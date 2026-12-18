@@ -36,6 +36,8 @@ enum TimelineMapper {
         var turnId = ""
         var metrics: [AgentSnapshotSessionMetric] = []
         var first: Date?, last: Date?
+        /// 마지막으로 계획 파일(`~/.claude/plans/…`)에 쓴 글. 빈 값으로 온 계획 제출(ExitPlanMode)에 쓴다
+        var lastPlan: String?
         func close(done: Bool) {
             guard let req = request else { return }
             var (time, tokens) = Self.metricText(metrics)
@@ -65,7 +67,8 @@ enum TimelineMapper {
                 if !text.isEmpty { drafts.append(.say(text)) }
             case .toolCall(let call):
                 if request == nil { request = ""; turnId = "t\(e.seqStart)" }
-                if var step = toolStep(call, cwd: cwd) {
+                if let text = planFileText(call) { lastPlan = text }
+                if var step = planStep(call, fallback: lastPlan) ?? toolStep(call, cwd: cwd) {
                     if case .running = call { step.running = true }
                     drafts.append(.tool(step))
                 }
@@ -236,13 +239,60 @@ enum TimelineMapper {
         return (try? e.encode(v)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
-    static func toolStep(_ call: ToolCall, cwd: String) -> ToolStep? {
-        let base: (name: String, detail: ToolDetail, status: String, error: JSONValue?)
+    /// 도구 호출이 계획 파일(`/.claude/plans/`)을 통째로 쓴 것이면 그 글
+    static func planFileText(_ call: ToolCall) -> String? {
+        let detail: ToolDetail
         switch call {
-        case .running(let c): base = (c.name, c.detail, "running", nil)
-        case .completed(let c): base = (c.name, c.detail, "completed", nil)
-        case .failed(let c): base = (c.name, c.detail, "failed", c.error)
-        case .canceled(let c): base = (c.name, c.detail, "canceled", nil)
+        case .running(let c): detail = c.detail
+        case .completed(let c): detail = c.detail
+        default: return nil
+        }
+        guard case .write(let d) = detail, d.filePath.contains("/.claude/plans/"), let text = d.content, !text.isEmpty else { return nil }
+        return text
+    }
+
+    /// 계획의 첫 줄에서 제목 기호(`# `)를 걷은 것
+    static func planTitle(_ text: String) -> String {
+        let line = firstLine(text, limit: 200)
+        return line.replacingOccurrences(of: #"^#{1,6}\s+"#, with: "", options: .regularExpression)
+    }
+
+    /// 계획 파일의 글을 마지막 쓰기에서 찾는다(계획 승인 받침이 계획 전문을 보이는 데 쓴다)
+    static func latestPlanText(_ entries: [TimelineEntry]) -> String? {
+        var found: String?
+        for e in entries { if case .toolCall(let call) = e.item, let text = planFileText(call) { found = text } }
+        return found
+    }
+
+    /// 계획 제출(ExitPlanMode)이 계획 글 없이 왔을 때(요즘 Claude Code는 계획을 파일로 쓰고 빈 값으로 제출한다): 마지막 계획 파일 글로 계획 카드를 만든다
+    static func planStep(_ call: ToolCall, fallback: String?) -> ToolStep? {
+        let name: String, detail: ToolDetail, status: String, metadata: [String: JSONValue]?
+        switch call {
+        case .running(let c): (name, detail, status, metadata) = (c.name, c.detail, "running", c.metadata)
+        case .completed(let c): (name, detail, status, metadata) = (c.name, c.detail, "completed", c.metadata)
+        case .failed(let c): (name, detail, status, metadata) = (c.name, c.detail, "failed", c.metadata)
+        case .canceled(let c): (name, detail, status, metadata) = (c.name, c.detail, "canceled", c.metadata)
+        case .unrecognized: return nil
+        }
+        guard name == "ExitPlanMode" || name == "plan_approval", let text = fallback else { return nil }
+        if case .plan = detail { return nil }
+        // 원본 매퍼처럼 끝남은 승인, 실패는 거절로 본다
+        let approved: Bool? = metadata?["approved"]?.boolValue ?? (status == "completed" ? true : status == "failed" ? false : nil)
+        let title = status == "canceled" ? "취소한 계획" : approved == false ? "거절한 계획" : approved == true ? "승인한 계획" : "계획"
+        var step = ToolStep(kind: .read, glyph: .canvas, name: title, target: firstLine(planTitle(text), limit: 80))
+        step.key = "plan"
+        if approved == false || status == "canceled" { step.ok = false }
+        step.out = textLines(text, limit: 200)
+        return step
+    }
+
+    static func toolStep(_ call: ToolCall, cwd: String) -> ToolStep? {
+        let base: (name: String, detail: ToolDetail, status: String, error: JSONValue?, metadata: [String: JSONValue]?)
+        switch call {
+        case .running(let c): base = (c.name, c.detail, "running", nil, c.metadata)
+        case .completed(let c): base = (c.name, c.detail, "completed", nil, c.metadata)
+        case .failed(let c): base = (c.name, c.detail, "failed", c.error, c.metadata)
+        case .canceled(let c): base = (c.name, c.detail, "canceled", nil, c.metadata)
         case .unrecognized: return nil
         }
         var step: ToolStep
@@ -329,8 +379,13 @@ enum TimelineMapper {
             step = ToolStep(kind: .read, name: d.label ?? base.name, target: firstLine(d.text ?? "", limit: 80))
             if let text = d.text, text.contains("\n") { step.out = textLines(text, limit: 200) }
         case .plan(let d):
-            step = ToolStep(kind: .read, name: "계획", target: firstLine(d.text, limit: 80))
-            step.out = d.text.split(separator: "\n").prefix(40).map { CodeLine("", String($0)) }
+            // 계획의 결말(원본 `resolvePlanOutcome`): 취소, 거절(metadata.approved false), 승인, 기다림
+            let approved = base.metadata?["approved"]?.boolValue
+            let name = base.status == "canceled" ? "취소한 계획" : approved == false ? "거절한 계획" : approved == true ? "승인한 계획" : "계획"
+            step = ToolStep(kind: .read, glyph: .canvas, name: name, target: firstLine(planTitle(d.text), limit: 80))
+            step.key = "plan"
+            if approved == false || base.status == "canceled" { step.ok = false }
+            step.out = textLines(d.text, limit: 200)
         case .worktreeSetup(let d):
             step = ToolStep(kind: .git, name: "워크트리", target: d.branchName)
             step.summary = relative(d.worktreePath, cwd: cwd)

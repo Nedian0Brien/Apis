@@ -56,6 +56,9 @@ enum WindowShot {
                 }
                 try? await Task.sleep(for: .seconds(1))
             }
+            // 찍기 전에 한 번 더 그리게 한다: 화면 밖 창은 움직임이 멈춘 뒤의 마지막 그림이 남아 있을 수 있다
+            model.busy(0.5)
+            try? await Task.sleep(for: .seconds(0.6))
             for i in 0..<count {
                 write(count == 1 ? path : path.replacingOccurrences(of: ".png", with: "-\(i).png"))
                 if every > 0 { try? await Task.sleep(for: .seconds(every)) }

@@ -193,8 +193,9 @@ struct ToolCard: View {
             .lineHeight(.exact(points: M.codeBox))
             .fixedSize(horizontal: false, vertical: true)
             .offset(y: 1.4)
-            .frame(width: width - 24, height: Double(rows) * M.codeBox, alignment: .topLeading)
-            .padding(.horizontal, 12)
+            // 그리는 폭을 잰 폭보다 3 넓힌다: SwiftUI의 고정폭 글(한글 섞임)이 CoreText로 잰 것보다 조금 일찍 꺾여 아래 줄과 겹치던 것을 막는다
+            .frame(width: width - 21, height: Double(rows) * M.codeBox, alignment: .topLeading)
+            .padding(.leading, 12).padding(.trailing, 9)
     }
 
     /// 찾은 말의 바탕(`.ln mark`): 앞부분의 너비만큼 비켜 놓는다.

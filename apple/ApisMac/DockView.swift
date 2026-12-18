@@ -538,6 +538,7 @@ struct PicksView: View {
     /// 높이: 허가는 실행할 것(8 + 18.4 + 1 + 20 + 9 + 2) + 6 + 단추 줄(32), 결정은 선택지마다(설명이 있으면 61.42) + 사이 6.
     @MainActor
     static func height(_ spec: AskSpec, width: Double) -> Double {
+        if !spec.plan.isEmpty { return planHeight(spec, width: width) + 6 + 32 }
         if spec.kind == "perm" || spec.kind == "merge" { return 58.4 + 6 + 32 }
         let rows = spec.options.map { o -> Double in
             let small = o.1.isEmpty ? 0 : 1 + Double(TextMeasure.lines(o.1, size: 12.5, width: width - 2 - 23 - 26)) * 12.5 * 1.5
@@ -546,9 +547,33 @@ struct PicksView: View {
         return rows.reduce(0, +) + Double(max(0, rows.count - 1)) * 6
     }
 
+    /// 계획 상자의 높이: 계획 글(13, 줄 1.5)과 안쪽 여백 20. 길면 280에서 멈추고 안에서 민다.
+    @MainActor
+    static func planHeight(_ spec: AskSpec, width: Double) -> Double {
+        let lines = TextMeasure.lines(spec.plan, size: 13, width: width - 26)
+        return min(280, Double(lines) * 13 * 1.5 + 20)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if spec.kind == "perm" || spec.kind == "merge" {
+                if !spec.plan.isEmpty {
+                // 계획 승인: 계획 전문을 마크다운으로, 넘치면 상자 안에서 민다
+                ScrollView(.vertical) {
+                    Text(ChatMarkdown.attributed(spec.plan))
+                        .font(.system(size: 13))
+                        .lineHeight(.exact(points: 13 * 1.5))
+                        .foregroundStyle(Tok.fg)
+                        .textSelection(.enabled)
+                        .frame(width: width - 26, alignment: .leading)
+                        .padding(.vertical, 10)
+                }
+                .scrollIndicators(.automatic)
+                .padding(.horizontal, 13)
+                .frame(width: width, height: Self.planHeight(spec, width: width), alignment: .topLeading)
+                .background(Tok.inset, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: 1))
+                } else {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(spec.place).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Tok.muted).frame(height: 18.4)
                     Text(spec.code).font(.system(size: 12.5, design: .monospaced)).foregroundStyle(Tok.fg).frame(height: 20)
@@ -558,12 +583,15 @@ struct PicksView: View {
                 .frame(width: width, alignment: .leading)
                 .background(Tok.inset, in: RoundedRectangle(cornerRadius: 9))
                 .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: 1))
+                }
                 HStack(spacing: 6) {
-                    let labels = spec.kind == "merge" ? ["합치기", "PR 만들기", "나중에"] : ["허락", spec.always.isEmpty ? "이런 명령은 늘 허락" : spec.always, "거절"]
+                    let labels = spec.kind == "merge" ? ["합치기", "PR 만들기", "나중에"]
+                        : !spec.plan.isEmpty && spec.always.isEmpty ? ["허락", "거절"]
+                        : ["허락", spec.always.isEmpty ? "이런 명령은 늘 허락" : spec.always, "거절"]
                     ForEach(labels, id: \.self) { label in
                         let yes = label == labels[0]
                         Button { onPerm(label) } label: {
-                            Text(label).font(.system(size: 13.5, weight: yes ? .medium : .regular))
+                            Text(yes && !spec.plan.isEmpty ? "계획대로 진행" : label).font(.system(size: 13.5, weight: yes ? .medium : .regular))
                                 .foregroundStyle(yes ? Tok.goFg : Tok.fg)
                                 .padding(.horizontal, 12).frame(height: 30)
                                 .background(yes ? Tok.go : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))

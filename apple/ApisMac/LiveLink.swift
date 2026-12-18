@@ -335,7 +335,16 @@ final class LiveLink {
             }
             if p.kind == "plan" { question = "이 계획대로 진행할까요?" }
             let always = (p.actions ?? []).first { $0.behavior == "allow" && $0.id != (p.actions ?? []).first(where: { $0.behavior == "allow" })?.id }?.label
-            questions = [Question(header: "", spec: AskSpec(kind: "perm", question: question, place: Self.relative(a.snapshot.cwd, cwd: ""),  code: Self.firstLine(code, limit: 200), always: always.map { _ in "이런 작업은 늘 허락" } ?? ""))]
+            var spec = AskSpec(kind: "perm", question: question, place: Self.relative(a.snapshot.cwd, cwd: ""),  code: Self.firstLine(code, limit: 200), always: always.map { _ in "이런 작업은 늘 허락" } ?? "")
+            // 계획 전문: 데몬이 준 계획 글, 없으면(계획을 파일로 쓰고 빈 값으로 제출) 마지막 계획 파일 글
+            if p.kind == "plan" || p.name == "ExitPlanMode" {
+                if case .plan(let d)? = p.detail { spec.plan = d.text }
+                else { spec.plan = p.metadata?["planText"]?.stringValue ?? p.input?["plan"]?.stringValue ?? TimelineMapper.latestPlanText(store.timelines[a.id] ?? []) ?? "" }
+                if !spec.plan.isEmpty { spec.code = TimelineMapper.planTitle(spec.plan) }
+                // 계획의 둘째 허락은 데몬이 준 이름 그대로(예: 고칠 때 묻지 않고 진행)
+                if let label = always { spec.always = label }
+            }
+            questions = [Question(header: "", spec: spec)]
         }
         askingRequest = (a.id, p, questions)
         collected = [:]

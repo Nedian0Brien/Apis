@@ -161,4 +161,6 @@ struct AskSpec: Sendable {
     /// 결정 요청: 여러 개 고르기, 맨 위가 권장
     var multi = false
     var recommend = false
+    /// 계획 승인: 계획 마크다운 전문(받침에서 스크롤해 읽는다)
+    var plan = ""
 }
