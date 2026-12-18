@@ -40,6 +40,18 @@ enum TextMeasure {
         return w
     }
 
+    /// 문단 하나가 그 너비에서 차지하는 줄 수(빈 문단도 한 줄)
+    nonisolated static func paragraphLines(_ string: NSAttributedString, width: Double) -> Int {
+        guard string.length > 0 else { return 1 }
+        let setter = CTFramesetterCreateWithAttributedString(string)
+        let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 100_000), transform: nil)
+        let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), path, nil)
+        return max(1, CFArrayGetCount(CTFrameGetLines(frame)))
+    }
+
+    /// 본문 글의 재는 글꼴
+    static func baseAttributes(_ size: Double) -> [NSAttributedString.Key: Any] { attributes(size, mono: false, weight: .regular) }
+
     private static var lineCounts: [String: Int] = [:]
 
     /// 그 너비에서 글이 차지하는 줄 수. 접고 펼치는 동안 프레임마다 묻기 때문에 한 번 잰 값을 적어 둔다.
@@ -301,11 +313,13 @@ enum ChatTarget: Equatable {
     case more(String)
     /// 누르면 작업대의 그것으로 가는 도구 줄(마크가 사람의 글에 체크한 흔적, .ch-tool.jump)
     case jump(String)
+    /// 답 속 코드 블록의 복사 단추(답 id#번째, 코드 원문)
+    case copyCode(String, String)
 
     var turnID: String? {
         switch self {
         case .work(let id), .bracket(let id): id
-        case .more, .jump: nil
+        case .more, .jump, .copyCode: nil
         }
     }
 }
@@ -413,6 +427,23 @@ struct ChatLayout {
         if box.foldable, box.open < 0.5, box.hitUpper.contains(p) || box.hitLower.contains(p) { return .bracket(box.id) }
         if box.foldable, p.y >= box.workTop, p.y < box.processTop, p.x >= ChatMetrics.rail - ChatMetrics.stripInset {
             return .work(box.id)
+        }
+        // 답 속 코드 블록의 복사 단추(머리 줄 오른쪽 끝)
+        let messageWidth = min(ChatMetrics.messageMax, width - ChatMetrics.rail)
+        func copyHit(_ id: String, _ text: String, top: Double) -> ChatTarget? {
+            let heads = ChatMarkdown.codeHeads(text, size: ChatMetrics.textSize, width: messageWidth, attributes: TextMeasure.baseAttributes(ChatMetrics.textSize))
+            for (n, head) in heads.enumerated() {
+                let y = top + Double(head.line) * ChatMetrics.lineBox
+                let r = CGRect(x: ChatMetrics.rail + messageWidth - CodeBox.copyWidth, y: y, width: CodeBox.copyWidth, height: ChatMetrics.lineBox)
+                if r.contains(p) { return .copyCode(id + "#\(n)", head.code) }
+            }
+            return nil
+        }
+        if let answer = box.turn.answer, p.y >= box.answerTop, let hit = copyHit(box.id + "-answer", answer, top: box.answerTop + ChatMetrics.answerTop) { return hit }
+        if box.open > 0.5 {
+            for row in box.rows {
+                if case .say(let text, _) = row.content, let hit = copyHit(row.id, text, top: box.processTop + row.top + ChatMetrics.sayTop) { return hit }
+            }
         }
         // 카드의 「더 보기」: 과정이 보이고 카드가 풀린 때만
         guard box.open > 0.5, box.fold.spread > 0.5 else { return nil }

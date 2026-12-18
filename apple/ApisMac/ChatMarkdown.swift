@@ -18,16 +18,40 @@ enum ChatMarkdown {
         var lineCount: Int { 1 + rows.count }
     }
 
+    /// ``` 울타리 코드 블록. 머리 줄(언어 이름, 복사 단추) 한 줄과 코드 줄마다 한 줄을 차지한다. 코드는 꺾지 않고 넓으면 옆으로 민다.
+    struct Code: Sendable {
+        let language: String
+        let lines: [AttributedString]
+        let source: String
+        var lineCount: Int { 1 + lines.count }
+    }
+
     /// 위에서부터 쌓는 덩어리.
     enum Block: Sendable {
         case prose(AttributedString)
         case table(Table)
+        case code(Code)
     }
 
-    /// 나눈 결과의 한 항목: 글 한 줄, 또는 표 하나.
+    /// 나눈 결과의 한 항목: 글 한 줄, 표 하나, 코드 블록 하나.
     private enum Item {
         case line(AttributedString)
         case table(Table)
+        case code(Code)
+    }
+
+    /// 코드 블록마다 머리 줄이 글의 몇째 줄(0부터)에 놓이는지와 코드 원문. 대화 줄에서 복사 단추의 자리를 찾을 때 쓴다.
+    static func codeHeads(_ text: String, size: Double, width: Double, attributes base: [NSAttributedString.Key: Any]) -> [(line: Int, code: String)] {
+        guard text.contains("```") else { return [] }
+        var out: [(Int, String)] = [], n = 0
+        for item in parse(text) {
+            switch item {
+            case .line(let a): n += TextMeasure.paragraphLines(measuredLine(a, size: size, attributes: base), width: width)
+            case .table(let t): n += t.lineCount
+            case .code(let c): out.append((n, c.source)); n += c.lineCount
+            }
+        }
+        return out
     }
 
     static func hasMarkup(_ text: String) -> Bool {
@@ -64,6 +88,15 @@ enum ChatMarkdown {
                     out.append(part)
                     first = false
                 }
+            case .code(let code):
+                // 글 한 덩어리로만 그리는 자리: 머리 줄에 언어 이름, 그 아래 코드 줄
+                for (n, line) in ([AttributedString(code.language.isEmpty ? "코드" : code.language)] + code.lines).enumerated() {
+                    if !first { out.append(AttributedString("\n")) }
+                    var part = line
+                    if n == 0 { part.inlinePresentationIntent = .code }
+                    out.append(part)
+                    first = false
+                }
             }
         }
         cache[text] = out
@@ -77,7 +110,7 @@ enum ChatMarkdown {
         if let known = blockCache[text] { return known }
         let items = parse(text)
         var out: [Block] = []
-        if !items.contains(where: { if case .table = $0 { true } else { false } }) {
+        if !items.contains(where: { if case .line = $0 { false } else { true } }) {
             out = [.prose(attributed(text))]
         } else {
             var lines: [AttributedString] = []
@@ -95,6 +128,7 @@ enum ChatMarkdown {
                 switch item {
                 case .line(let line): lines.append(line)
                 case .table(let table): flush(); out.append(.table(table))
+                case .code(let code): flush(); out.append(.code(code))
                 }
             }
             flush()
@@ -116,20 +150,26 @@ enum ChatMarkdown {
         for item in parse(text) {
             switch item {
             case .line(let a):
-                let line = NSMutableAttributedString()
-                for run in a.runs {
-                    var attrs = base
-                    let intent = run.inlinePresentationIntent ?? []
-                    if intent.contains(.code) { attrs[.font] = NSFont.monospacedSystemFont(ofSize: size, weight: .regular) }
-                    else if intent.contains(.stronglyEmphasized) { attrs[.font] = NSFont.systemFont(ofSize: size, weight: .semibold) }
-                    line.append(NSAttributedString(string: String(a[run.range].characters), attributes: attrs))
-                }
-                paragraph(line)
+                paragraph(measuredLine(a, size: size, attributes: base))
             case .table(let table):
                 for _ in 0..<table.lineCount { paragraph(NSAttributedString(string: "·", attributes: base)) }
+            case .code(let code):
+                for _ in 0..<code.lineCount { paragraph(NSAttributedString(string: "·", attributes: base)) }
             }
         }
         return out
+    }
+
+    private static func measuredLine(_ a: AttributedString, size: Double, attributes base: [NSAttributedString.Key: Any]) -> NSAttributedString {
+        let line = NSMutableAttributedString()
+        for run in a.runs {
+            var attrs = base
+            let intent = run.inlinePresentationIntent ?? []
+            if intent.contains(.code) { attrs[.font] = NSFont.monospacedSystemFont(ofSize: size, weight: .regular) }
+            else if intent.contains(.stronglyEmphasized) { attrs[.font] = NSFont.systemFont(ofSize: size, weight: .semibold) }
+            line.append(NSAttributedString(string: String(a[run.range].characters), attributes: attrs))
+        }
+        return line
     }
 
     /// 줄 수를 잴 때 쓰는 글(기호를 걷은 것)
@@ -169,11 +209,13 @@ enum ChatMarkdown {
                 while i < lines.count, !lines[i].trimmingCharacters(in: .whitespaces).hasPrefix("```") { code.append(lines[i]); i += 1 }
                 i += 1
                 guard !code.isEmpty else { continue }
-                for line in CodeHighlight.lines(code.joined(separator: "\n"), language: fenceLanguage(trimmed)) {
+                let language = fenceLanguage(trimmed), source = code.joined(separator: "\n")
+                let lines = CodeHighlight.lines(source, language: language).map { line -> AttributedString in
                     var part = line.characters.isEmpty ? AttributedString(" ") : line
                     part.inlinePresentationIntent = .code
-                    out.append(.line(part))
+                    return part
                 }
+                out.append(.code(Code(language: language, lines: lines, source: source)))
                 continue
             }
             if raw.contains("|"), i + 1 < lines.count, let found = table(at: i, in: lines) {

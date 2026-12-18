@@ -457,6 +457,10 @@ final class ZoomModel {
         switch target(at: point, in: size) {
         case .work(let id), .bracket(let id): toggle(turn: id, in: size)
         case .more(let id): toggleCard(id, at: point, in: size)
+        case .copyCode(let key, let code):
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(code, forType: .string)
+            CodeCopyFlash.shared.flash(key)
         case .jump:
             // 마크가 사람의 글에 체크한 흔적을 누르면 작업대의 그 글로 간다
             if let pane = benchRect(size) {

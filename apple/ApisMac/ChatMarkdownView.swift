@@ -8,6 +8,7 @@ struct MarkdownProse: View {
     let lines: Int
     let width: Double
     var color: ThemeColor = Tok.fg
+    var id = ""
 
     var body: some View {
         content
@@ -30,10 +31,84 @@ struct MarkdownProse: View {
                     switch blocks[n] {
                     case .prose(let prose): Text(prose)
                     case .table(let table): ChatTable(table: table, width: width)
+                    case .code(let code): CodeBox(code: code, width: width, key: id + "#\(codeIndex(blocks, n))")
                     }
                 }
             }
         }
+    }
+
+    private func codeIndex(_ blocks: [ChatMarkdown.Block], _ n: Int) -> Int {
+        blocks[..<n].filter { if case .code = $0 { true } else { false } }.count
+    }
+}
+
+/// 코드 블록을 복사한 자리를 잠깐 기억한다(단추가 「복사함」을 보인다)
+@MainActor @Observable
+final class CodeCopyFlash {
+    static let shared = CodeCopyFlash()
+    var key: String?
+    func flash(_ k: String) {
+        key = k
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.6))
+            if self.key == k { self.key = nil }
+        }
+    }
+}
+
+/// 답 속의 코드 블록. 바탕 상자 안 머리 줄에 언어 이름과 복사 단추, 그 아래 코드 줄. 줄마다 `lineBox` 높이를 차지하고, 넓으면 옆으로 민다.
+/// 복사 단추의 누르기는 대화 줄의 누르기 처리(`ChatLayout.target`의 `.copyCode`)가 받는다.
+struct CodeBox: View {
+    let code: ChatMarkdown.Code
+    let width: Double
+    let key: String
+    static let copyWidth = 64.0
+
+    private typealias M = ChatMetrics
+    private var copied: Bool { CodeCopyFlash.shared.key == key }
+
+    var body: some View {
+        let height = Double(code.lineCount) * M.lineBox
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(code.language.isEmpty ? "코드" : code.language)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Tok.dim)
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 11, weight: .medium))
+                    Text(copied ? "복사함" : "복사").font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(copied ? Tok.accentText : Tok.sub)
+                .frame(width: Self.copyWidth - 12, alignment: .trailing)
+            }
+            .lineHeight(.exact(points: 16))
+            .padding(.horizontal, 12)
+            .frame(height: M.lineBox, alignment: .center)
+            .offset(y: 2 - M.textDrop)
+            ScrollView(.horizontal, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(code.lines.indices, id: \.self) { n in
+                        Text(code.lines[n])
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(height: M.lineBox, alignment: .top)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(minWidth: width, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+        .background(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Tok.bubble)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Tok.bubbleLine, lineWidth: 1))
+                .frame(width: width, height: height - 4)
+                .offset(y: 2)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
     }
 }
 

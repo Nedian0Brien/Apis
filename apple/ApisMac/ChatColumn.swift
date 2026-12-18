@@ -124,10 +124,12 @@ struct Prose: View {
     let lines: Int
     let width: Double
     var color: ThemeColor = Tok.fg
+    /// 코드 블록 복사 단추가 「복사함」을 보일 때 견주는 답 id
+    var id = ""
 
     var body: some View {
         // 표가 없으면 Text 하나(전과 같다), 표가 있으면 글과 표를 쌓는다(ChatMarkdownView.swift)
-        MarkdownProse(text: text, lines: lines, width: width, color: color)
+        MarkdownProse(text: text, lines: lines, width: width, color: color, id: id)
     }
 }
 
@@ -347,7 +349,7 @@ struct Said: View {
             WordReveal(text: text, width: width, color: color) { motion.word(id, $0) }
                 .frame(width: width, height: Double(lines) * ChatMetrics.lineBox, alignment: .topLeading)
         } else {
-            Prose(text: text, lines: lines, width: width, color: color)
+            Prose(text: text, lines: lines, width: width, color: color, id: id)
                 .contextMenu { SaidMenu(text: text) }
         }
     }
