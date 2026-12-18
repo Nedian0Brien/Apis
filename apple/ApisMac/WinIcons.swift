@@ -39,7 +39,7 @@ enum WinIcon {
         "sidebar": "M4 5.5h16v13H4zM9.5 5.5v13",
         "plus": "M12 5v14M5 12h14",
         "info": "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 11v5.5M12 7.7v.3",
-        "splitr": "M4 5.5h16v13H4zM12 5.5v13",
+        "splitr": "M4 5.5h7v13H4zM13 5.5h7v13h-7z",
         "splitd": "M4 5.5h16v13H4zM4 12h16",
         "clock": "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 8v4.500l3 2",
         "host": "M4 5.500h16v10H4zM9 19.500h6M12 15.500v4",

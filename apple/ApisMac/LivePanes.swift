@@ -271,7 +271,7 @@ struct LiveChangesPane: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 10).padding(.horizontal, 8)
+                    .padding(.vertical, 10).padding(.horizontal, stacked ? 8 : 8).padding(.leading, stacked ? 6 : 0).padding(.trailing, stacked ? 6 : 0)
                 }
                 .frame(width: stacked ? nil : narrow ? 200 : 250)
                 .frame(maxWidth: stacked ? .infinity : nil, maxHeight: stacked ? min(150, Double(data.files.count) * 42 + 20) : nil)
@@ -320,7 +320,8 @@ struct LiveChangesPane: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .top) { Rectangle().fill(Tok.line).frame(height: 1) }
             }
-            HStack(spacing: 8) {
+            // 아주 좁은 칸에서는 입력칸이 한 줄을 다 쓰고 단추는 그 아래 오른쪽에 선다
+            (stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
                 TextField("커밋 메시지", text: $data.message)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5)).foregroundStyle(Tok.fg)
@@ -328,6 +329,7 @@ struct LiveChangesPane: View {
                     .background(Tok.glassChip, in: RoundedRectangle(cornerRadius: 9))
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.glassLine, lineWidth: 1))
                     .onSubmit { Task { await data.commitPicked() } }
+                HStack(spacing: 8) {
                 Button { Task { await data.createPR() } } label: { ChipButton(text: data.busy == "PR 만들기" ? "PR 만드는 중" : "PR 만들기") }
                     .buttonStyle(.plain).disabled(data.busy != nil)
                 Button { Task { await data.push() } } label: { ChipButton(text: data.busy == "푸시" ? "푸시하는 중" : "푸시") }
@@ -336,6 +338,7 @@ struct LiveChangesPane: View {
                     ChipButton(text: data.busy == "커밋" ? "커밋하는 중" : data.excluded.isEmpty ? "커밋" : "\(data.files.count - data.excluded.intersection(data.files.map(\.path)).count)개 커밋", pri: !data.files.isEmpty)
                 }
                     .buttonStyle(.plain).disabled(data.busy != nil || data.files.isEmpty)
+                }
             }
             .padding(.vertical, 10).padding(.horizontal, 12)
             .overlay(alignment: .top) { if data.note == nil { Rectangle().fill(Tok.line).frame(height: 1) } }

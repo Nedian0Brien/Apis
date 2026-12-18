@@ -16,18 +16,15 @@ struct SessionInfoPane: View {
                     usage(agent)
                     section("시각", rows: timeRows(agent))
                     changes
-                    if let metrics = agent.sessionMetrics, !metrics.isEmpty {
-                        section("세션", rows: metrics.map { InfoRow(label: $0.label, value: $0.value) })
-                    }
-                    if let sid = agent.runtimeInfo?.sessionId, !sid.isEmpty {
-                        section("세션 ID", rows: [InfoRow(label: "", value: sid, mono: true)])
-                    }
+                    section("세션", rows: metricRows(agent))
+                    if let sid = agent.runtimeInfo?.sessionId, !sid.isEmpty { sessionID(sid) }
                 }
-                .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 28)
-                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 28)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.automatic)
+            // 다른 탭을 보는 동안에도 바뀐 파일 수가 맞도록: 티켓을 바꾸거나 에이전트 상태가 바뀌면 다시 읽는다
+            .task(id: model.ticketID + agent.status + agent.updatedAt) { await model.live.panes.loadDiff() }
         } else {
             VStack(spacing: 10) {
                 SVGIcon(d: WinIcon.d("info")).frame(width: 22, height: 22).foregroundStyle(Tok.dim)
@@ -39,20 +36,58 @@ struct SessionInfoPane: View {
 
     // MARK: 머리
 
+    /// 머리: 상태(티켓 이름은 바로 옆 대화 칸의 제목 줄에 있다)
     private func head(_ a: AgentSnapshot) -> some View {
         let row = model.ticketRows.first { $0.name == model.currentName }
         return VStack(alignment: .leading, spacing: 6) {
-            Text(model.currentName).font(.system(size: 16, weight: .semibold)).foregroundStyle(Tok.fg)
-                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 7) {
-                if let row {
-                    Circle().fill(row.state.tint).frame(width: 7, height: 7)
-                    Text(Tickets.columns.first { $0.0 == row.state }?.1 ?? "").font(.system(size: 12.5)).foregroundStyle(Tok.sub)
-                }
-                if a.status == "error", let err = a.lastError, !err.isEmpty {
-                    Text(err).font(.system(size: 12.5)).foregroundStyle(Tok.minus).lineLimit(2)
+            if let row {
+                HStack(spacing: 8) {
+                    Circle().fill(row.state.tint).frame(width: 8, height: 8)
+                    Text(Tickets.columns.first { $0.0 == row.state }?.1 ?? "").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg)
                 }
             }
+            if a.status == "error", let err = a.lastError, !err.isEmpty {
+                Text(err).font(.system(size: 12.5)).foregroundStyle(Tok.minus).lineLimit(3)
+            }
+        }
+    }
+
+    /// 데몬이 주는 세션 지표: 아는 이름은 우리말로, 「사용량」에 이미 있는 것(토큰, 비용)은 뺀다
+    private func metricRows(_ a: AgentSnapshot) -> [InfoRow] {
+        let u = a.lastUsage
+        let shown = (u?.inputTokens != nil || u?.outputTokens != nil, u?.totalCostUsd != nil)
+        return (a.sessionMetrics ?? []).compactMap { m in
+            let key = m.label.lowercased()
+            if key == "tokens" && shown.0 { return nil }
+            if key == "cost" && shown.1 { return nil }
+            let names = ["tokens": "토큰", "cost": "비용", "cache (last turn)": "캐시 적중", "duration": "걸린 시간", "turns": "턴"]
+            var value = m.value
+            // "2 ↑ · 302 ↓" → "입력 2 · 출력 302"
+            if let r = value.range(of: #"^\s*([\d.,kKmM]+)\s*↑\s*·\s*([\d.,kKmM]+)\s*↓\s*$"#, options: .regularExpression) {
+                let parts = value[r].components(separatedBy: "·").map { $0.replacingOccurrences(of: "↑", with: "").replacingOccurrences(of: "↓", with: "").trimmingCharacters(in: .whitespaces) }
+                if parts.count == 2 { value = "입력 \(parts[0]) · 출력 \(parts[1])" }
+            }
+            return InfoRow(label: names[key] ?? m.label, value: value)
+        }
+    }
+
+    /// 세션 ID: 한 줄(가운데 말줄임)과 복사 단추
+    private func sessionID(_ sid: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            label("세션 ID")
+            HStack(spacing: 8) {
+                Text(sid).font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.fg)
+                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    NSPasteboard.general.clearContents(); NSPasteboard.general.setString(sid, forType: .string)
+                } label: {
+                    Image(systemName: "doc.on.doc").font(.system(size: 12)).foregroundStyle(Tok.muted).frame(width: 24, height: 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help("복사")
+            }
+            .padding(.leading, 12).padding(.trailing, 6).frame(height: 38)
+            .background(Tok.glassChip, in: RoundedRectangle(cornerRadius: 10))
         }
     }
 
@@ -175,7 +210,7 @@ struct SessionInfoPane: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     if !r.label.isEmpty {
-                        Text(r.label).font(.system(size: 12.5)).foregroundStyle(Tok.muted).frame(width: 74, alignment: .leading)
+                        Text(r.label).font(.system(size: 12.5)).foregroundStyle(Tok.muted).lineLimit(1).frame(width: 84, alignment: .leading)
                     }
                     HStack(spacing: 6) {
                         if let logo = r.logo, ProviderLogo.has(logo) { ProviderLogo(name: logo, size: 13).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 } }

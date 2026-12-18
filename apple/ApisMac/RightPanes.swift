@@ -63,16 +63,15 @@ struct PaneDivider: View {
     var body: some View {
         let h = axis == .h
         ZStack {
-            Rectangle().fill(hover || start != nil ? Tok.accent : Tok.line)
+            Rectangle().fill(hover || start != nil ? Tok.accent : Tok.chipLine)
                 .frame(width: h ? (hover || start != nil ? 2 : 1) : nil, height: h ? nil : (hover || start != nil ? 2 : 1))
         }
         .frame(width: h ? PaneSize.gap : nil, height: h ? nil : PaneSize.gap)
         .frame(maxWidth: h ? nil : .infinity, maxHeight: h ? .infinity : nil)
         .contentShape(Rectangle())
-        .onHover { inside in
-            hover = inside
-            if inside { (h ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push() } else { NSCursor.pop() }
-        }
+        .onHover { hover = $0 }
+        // 끄는 동안 띠를 벗어나도 커서가 그대로다
+        .pointerStyle(h ? .columnResize : .rowResize)
         .gesture(
             DragGesture(minimumDistance: 1, coordinateSpace: .global)
                 .onChanged { v in
@@ -106,6 +105,8 @@ struct PaneGroupView: View {
                 content(width: geo.size.width)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .clipped()
+                    // 칸을 누르면 그 칸이 고른 칸이 된다(+ 없이 여는 것과 세션 정보의 「열기」가 이 칸에 열린다)
+                    .simultaneousGesture(TapGesture().onEnded { if model.focusedGroup != group.id { model.focusedGroup = group.id } })
             }
         }
     }
@@ -143,10 +144,17 @@ struct PaneHeader: View {
     let trailing: Bool
     let leading: Bool
     @State private var adding = false
+    @State private var splitting = false
 
     var body: some View {
-        // 탭이 다 들어가지 않으면 고르지 않은 탭은 그림만 남긴다
-        let compact = size.width < Double(group.tabs.count) * 118 + 110
+        // 탭이 다 들어가지 않으면 고르지 않은 탭은 그림만 남긴다: 탭마다 그림·이름·닫기의 폭과 뒤의 단추들(+, 나누기, 숨기기)을 더해 잰다
+        let need = group.tabs.reduce(0.0) { sum, k in
+            let t = PaneTab.label(model, k)
+            return sum + min(140, TextMeasure.width(t.name, size: t.mono ? 12.5 : 13, mono: t.mono)) + 15 + 7 + 9 + 25 + 2
+        } + 32 + 36 + (top && trailing ? 44 : 0) + 24
+        let compact = size.width < need
+        let active = model.panes.groups.count < 2 || model.focusedGroup == group.id
+        let lone = model.panes.groups.count == 1 && group.tabs.count == 1
         let canH = size.width >= PaneSize.minW * 2 + PaneSize.gap
         let canV = size.height - (top ? WindowMetrics.top : PaneSize.bar) >= PaneSize.minH * 2 + PaneSize.gap
         HStack(spacing: 2) {
@@ -157,7 +165,7 @@ struct PaneHeader: View {
             HStack(spacing: 2) {
                 ForEach(group.tabs, id: \.self) { kind in
                     PaneTab(model: model, kind: kind, on: group.current == kind, compact: compact && group.current != kind,
-                            canH: canH, canV: canV,
+                            active: active, closable: !lone, canH: canH, canV: canV,
                             select: { model.selectPane(kind, in: group.id) },
                             close: { model.closePane(kind) },
                             split: { axis in model.splitPane(group.id, axis: axis, moving: kind) })
@@ -175,30 +183,43 @@ struct PaneHeader: View {
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .clipped()
 
-            // 나누기: 단추를 누르면 메뉴가 열린다(오른쪽으로·아래로·이 칸 닫기)
-            Menu {
-                Button { model.splitPane(group.id, axis: .h, moving: nil) } label: { Label("오른쪽으로 나누기", systemImage: "rectangle.split.2x1") }
-                    .disabled(!canH)
-                Button { model.splitPane(group.id, axis: .v, moving: nil) } label: { Label("아래로 나누기", systemImage: "rectangle.split.1x2") }
-                    .disabled(!canV)
-                if model.panes.groups.count > 1 {
-                    Divider()
-                    Button("이 칸 닫기") { model.closeGroup(group.id) }
+            // 나누기: 풍선에 오른쪽으로·아래로·이 칸 닫기
+            BarButton(icon: "splitr", on: splitting, size: 15, glass: true) { splitting.toggle() }
+                .help("칸 나누기")
+                .popover(isPresented: $splitting, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Button { splitting = false; model.splitPane(group.id, axis: .h, moving: nil) } label: {
+                            PaneOpenRow(icon: "splitr", name: "오른쪽으로 나누기", note: canH ? "이 칸 옆에 빈 칸" : "칸이 좁아 나눌 수 없다", tag: nil)
+                        }
+                        .buttonStyle(.plain).disabled(!canH).opacity(canH ? 1 : 0.45)
+                        Button { splitting = false; model.splitPane(group.id, axis: .v, moving: nil) } label: {
+                            PaneOpenRow(icon: "splitd", name: "아래로 나누기", note: canV ? "이 칸 아래에 빈 칸" : "칸이 낮아 나눌 수 없다", tag: nil)
+                        }
+                        .buttonStyle(.plain).disabled(!canV).opacity(canV ? 1 : 0.45)
+                        if model.panes.groups.count > 1 {
+                            Rectangle().fill(Tok.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 10)
+                            Button { splitting = false; model.closeGroup(group.id) } label: {
+                                PaneOpenRow(icon: "x", name: "이 칸 닫기", note: "탭도 함께 닫힌다", tag: nil)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .frame(width: 260)
+                    .padding(6)
                 }
-            } label: {
-                Image(systemName: "rectangle.split.2x1").font(.system(size: 13, weight: .regular)).foregroundStyle(Tok.muted)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
-            .menuIndicator(.hidden)
-            .frame(width: 28, height: 28)
-            .help("칸 나누기")
 
             if top && trailing {
+                // 오른쪽 칸 숨기기는 칸 단추들과 떨어뜨린다
+                Rectangle().fill(Tok.line).frame(width: 1, height: 16).padding(.horizontal, 6)
                 BarButton(icon: "panel", on: true, glass: true) { model.rightShown = false }
-                    .padding(.leading, 2)
                     .help("오른쪽 칸 숨기기")
             }
+        }
+        .onAppear {
+            // 확인용(`-shotadd YES`, `-shotsplit YES`): 맨 위 오른쪽 칸의 풍선을 열어 둔다
+            guard top && trailing else { return }
+            if UserDefaults.standard.bool(forKey: "shotadd") { adding = true }
+            if UserDefaults.standard.bool(forKey: "shotsplit") { splitting = true }
         }
         .padding(.leading, 10).padding(.trailing, top && trailing ? PaperShape.inset + 8 : 8)
         .padding(.top, top ? PaperShape.inset : 0)
@@ -213,6 +234,10 @@ struct PaneTab: View {
     let kind: String
     let on: Bool
     let compact: Bool
+    /// 고른 칸인지(칸이 둘 이상일 때 고르지 않은 칸의 탭은 한 단 옅다)
+    let active: Bool
+    /// 오른쪽 칸 전체에 탭이 하나뿐이면 닫을 수 없다(빈 오른쪽 칸은 없다)
+    let closable: Bool
     let canH: Bool
     let canV: Bool
     let select: () -> Void
@@ -234,12 +259,12 @@ struct PaneTab: View {
                             .lineLimit(1).truncationMode(.tail).frame(width: min(140, natural), alignment: .leading)
                     }
                 }
-                .padding(.leading, 9).padding(.trailing, on || hover ? 2 : 9)
+                .padding(.leading, 9).padding(.trailing, closable && (on || hover) ? 2 : 9)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if on || hover {
+            if closable && (on || hover) {
                 Button(action: close) {
                     SVGIcon(d: WinIcon.d("x")).frame(width: 10, height: 10).foregroundStyle(Tok.dim)
                         .frame(width: 18, height: 18).contentShape(Rectangle())
@@ -249,18 +274,20 @@ struct PaneTab: View {
                 .help("닫기")
             }
         }
-        .foregroundStyle(on ? Tok.fg : Tok.muted)
+        .foregroundStyle(on ? (active ? Tok.fg : Tok.sub) : Tok.muted)
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottom) {
             // 아래 칸의 유리(NSView)가 SwiftUI 위에 그려져 선 아래로 내려간 부분이 가려지므로 점은 선 바로 위에 둔다
-            if on { Circle().fill(Tok.accent).frame(width: 8, height: 8).offset(y: -3) }
+            if on { Circle().fill(active ? Tok.accent : Tok.dim).frame(width: 8, height: 8).offset(y: -3) }
         }
         .onHover { hover = $0 }
         .contextMenu {
             Button("오른쪽으로 나누기") { split(.h) }.disabled(!canH)
             Button("아래로 나누기") { split(.v) }.disabled(!canV)
-            Divider()
-            Button("닫기", action: close)
+            if closable {
+                Divider()
+                Button("닫기", action: close)
+            }
         }
         .help(t.name)
     }
@@ -292,7 +319,7 @@ struct PaneOpenList: View {
         VStack(alignment: .leading, spacing: 2) {
             if !compact {
                 Text("이 칸에 열 것").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tok.fg)
-                    .padding(.horizontal, 10).padding(.bottom, 8)
+                    .padding(.horizontal, 10).padding(.bottom, 6)
             }
             ForEach(ZoomModel.paneItems, id: \.kind) { item in
                 let here = group.tabs.contains(item.kind)
@@ -307,7 +334,8 @@ struct PaneOpenList: View {
             }
             Rectangle().fill(Tok.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 10)
             Button {
-                model.openPane("term", in: group.id)
+                // 터미널이 다른 칸에 열려 있으면 그 칸에 셸만 더한다(탭을 옮기지 않는다)
+                if model.panes.group(holding: "term") != nil { model.openPane("term") } else { model.openPane("term", in: group.id) }
                 Task { do { try await model.live.terminal.add() } catch { model.liveError("터미널을 열지 못했다: " + error.localizedDescription) } }
                 done()
             } label: {
@@ -335,9 +363,13 @@ struct PaneOpenRow: View {
                 Text(note).font(.system(size: 11.5)).foregroundStyle(Tok.muted).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if let tag { Text(tag).font(.system(size: 11)).foregroundStyle(Tok.dim) }
+            if let tag {
+                Text(tag).font(.system(size: 11)).foregroundStyle(Tok.muted)
+                    .padding(.horizontal, 6).frame(height: 18)
+                    .background(Tok.glassChip, in: RoundedRectangle(cornerRadius: 5))
+            }
         }
-        .padding(.horizontal, 8).padding(.vertical, 5)
+        .padding(.horizontal, 10).padding(.vertical, 5)
         .background(hover ? Tok.glassChip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
