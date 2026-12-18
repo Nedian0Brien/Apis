@@ -348,7 +348,51 @@ struct Said: View {
                 .frame(width: width, height: Double(lines) * ChatMetrics.lineBox, alignment: .topLeading)
         } else {
             Prose(text: text, lines: lines, width: width, color: color)
+                .contextMenu { SaidMenu(text: text) }
         }
+    }
+}
+
+/// 답의 오른쪽 클릭 메뉴: 마크다운 원문, 글만, 코드 블록 하나씩 복사
+struct SaidMenu: View {
+    let text: String
+
+    var body: some View {
+        Button("답 복사(마크다운)") { Self.copy(text) }
+        Button("글만 복사") { Self.copy(Self.plain(text)) }
+        let blocks = Self.codeBlocks(text)
+        if !blocks.isEmpty {
+            Divider()
+            ForEach(blocks.indices, id: \.self) { n in
+                let b = blocks[n]
+                Button("코드 복사" + (blocks.count > 1 ? " \(n + 1)" : "") + (b.lang.isEmpty ? "" : " · \(b.lang)") + " — " + TimelineMapper.firstLine(b.code, limit: 32)) { Self.copy(b.code) }
+            }
+        }
+    }
+
+    static func copy(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
+    }
+
+    /// ``` 울타리로 감싼 코드 블록들(언어 이름과 본문)
+    static func codeBlocks(_ text: String) -> [(lang: String, code: String)] {
+        var out: [(String, String)] = [], lang = "", body: [Substring] = [], open = false
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("```") {
+                if open { out.append((lang, body.joined(separator: "\n"))); body = []; open = false }
+                else { lang = String(t.dropFirst(3)).trimmingCharacters(in: .whitespaces); open = true }
+            } else if open { body.append(line) }
+        }
+        if open, !body.isEmpty { out.append((lang, body.joined(separator: "\n"))) }
+        return out
+    }
+
+    /// 마크다운 표시를 벗긴 글
+    static func plain(_ text: String) -> String {
+        let opts = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: opts)).map { String($0.characters) } ?? text
     }
 }
 
