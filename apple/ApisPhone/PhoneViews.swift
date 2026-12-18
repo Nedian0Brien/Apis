@@ -170,98 +170,40 @@ struct TicketRowView: View {
 struct ChatScreen: View {
     @Bindable var model: PhoneModel
     let id: String
-    @State private var draft = ""
-    @State private var open: Set<String> = []
+    @State private var chat = PhoneChatState()
+    @State private var dock: PhoneDock
+    @MainActor static var allowedOnce = false
+
+    init(model: PhoneModel, id: String) {
+        self.model = model
+        self.id = id
+        _dock = State(initialValue: PhoneDock(id: id, store: model.store))
+    }
 
     var body: some View {
         let turns = model.turns(id)
-        let running = model.running(id)
-        VStack(spacing: 0) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
-                        ForEach(turns) { t in turnView(t, last: t.id == turns.last?.id) }
-                        if running { ProgressView().padding(.leading, 4) }
-                        Color.clear.frame(height: 1).id("end")
-                    }
-                    .padding(16)
-                }
-                .defaultScrollAnchor(.bottom)
-                .onChange(of: turns.count + (turns.last?.steps.count ?? 0)) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+        GeometryReader { geo in
+            let width = min(ChatMetrics.column, geo.size.width - 12)
+            VStack(spacing: 0) {
+                PhoneChatColumn(turns: turns, mark: model.mark(id), state: chat)
+                PhoneDockView(dock: dock, width: width, mood: Mood.of(model.mark(id)))
+                    .frame(width: width, height: DockView<EmptyView, EmptyView>.height(dock.dock, width: width) + 8, alignment: .topLeading)
             }
-            if let p = model.store?.permissions[id]?.first {
-                PermissionCard(model: model, id: id, request: p)
-                    // 확인용: `-allow YES`면 화면에 뜬 허가를 허락 단추와 같은 길로 답한다
-                    .task(id: p.id) {
-                        guard UserDefaults.standard.bool(forKey: "allow") else { return }
-                        try? await Task.sleep(for: .seconds(2))
-                        model.answer(id, allow: true)
-                    }
-            }
-            inputBar(running)
+            .frame(width: geo.size.width)
         }
+        .background(Tok.panel)
         .navigationTitle(model.rows.first { $0.id == id }?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { model.open(id) }
-        // 확인용: `-say <글>`을 한 번 보낸다
-        .task {
-            guard let text = UserDefaults.standard.string(forKey: "say"), !UserDefaults.standard.bool(forKey: "said") else { return }
+        .onAppear { model.open(id); chat.reset(last: turns.last?.id); dock.sync() }
+        // 데몬의 상태가 바뀌면 받침에 옮긴다
+        .onChange(of: model.dockSignature(id)) { _, _ in dock.sync() }
+        // 확인용: `-allow YES`면 받침에 처음 뜬 허가 하나만 허락 단추와 같은 길로 답한다(뒤의 허가는 사람이 본다)
+        .task(id: model.store?.permissions[id]?.first?.id) {
+            guard UserDefaults.standard.bool(forKey: "allow"), !Self.allowedOnce, model.store?.permissions[id]?.first != nil else { return }
+            Self.allowedOnce = true
             try? await Task.sleep(for: .seconds(2))
-            model.send(id, text)
+            dock.answer("허락")
         }
-    }
-
-    @ViewBuilder private func turnView(_ t: Turn, last: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if !t.request.isEmpty {
-                HStack { Spacer(minLength: 40); Text(t.request).padding(.horizontal, 14).padding(.vertical, 9).background(PhoneTok.bubble, in: RoundedRectangle(cornerRadius: 16)) }
-            }
-            let tools = t.tools
-            if !tools.isEmpty {
-                Button { if open.contains(t.id) { open.remove(t.id) } else { open.insert(t.id) } } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: open.contains(t.id) || (last && !t.done) ? "chevron.down" : "chevron.right").font(.caption2)
-                        Text("도구 \(tools.count)회" + (t.time.isEmpty ? "" : " · " + t.time) + (t.done ? "" : " · 일하는 중"))
-                    }
-                    .font(.footnote).foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-            if open.contains(t.id) || (last && !t.done) {
-                ForEach(t.process) { step in
-                    switch step {
-                    case .say(_, let text): Text(text).font(.callout).foregroundStyle(.secondary)
-                    case .user(_, let text): HStack { Spacer(minLength: 40); Text(text).font(.callout).padding(8).background(PhoneTok.bubble, in: RoundedRectangle(cornerRadius: 12)) }
-                    case .tool(let s): ToolLine(step: s)
-                    }
-                }
-            }
-            if let answer = t.answer { Text(answer).textSelection(.enabled) }
-        }
-    }
-
-    private func inputBar(_ running: Bool) -> some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField(running ? "지금 끼워 넣을 말" : "무엇을 할까요?", text: $draft, axis: .vertical)
-                .lineLimit(1...6)
-                .padding(.horizontal, 12).padding(.vertical, 9)
-                .background(PhoneTok.bubble, in: RoundedRectangle(cornerRadius: 18))
-            if running && draft.isEmpty {
-                Button { model.stop(id) } label: { Image(systemName: "stop.fill").frame(width: 36, height: 36) }
-                    .buttonStyle(.bordered).clipShape(Circle())
-            } else {
-                Button {
-                    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !text.isEmpty else { return }
-                    draft = ""
-                    model.send(id, text)
-                } label: { Image(systemName: "arrow.up").frame(width: 36, height: 36) }
-                    .buttonStyle(.borderedProminent).clipShape(Circle())
-                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.bar)
     }
 }
 

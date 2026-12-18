@@ -28,6 +28,13 @@ final class PhoneModel {
     var pairError: String?
 
     init() {
+        // 같은 네트워크·시뮬레이터: `-daemon ws://호스트:포트/ws`로 릴레이 없이 데몬에 바로 붙는다
+        if let text = UserDefaults.standard.string(forKey: "daemon"), let url = URL(string: text) {
+            let s = AgentStore(url: url)
+            store = s
+            s.start()
+            return
+        }
         if let text = UserDefaults.standard.string(forKey: "offer"), let offer = PairingOffer.parse(text) { connect(offer, raw: text) }
     }
 
@@ -87,6 +94,24 @@ final class PhoneModel {
     func running(_ id: String) -> Bool {
         let st = store?.agents[id]?.snapshot.status
         return st == "running" || st == "initializing"
+    }
+
+    /// 받침이 따라야 할 데몬 상태가 바뀌었는지 보는 값
+    func dockSignature(_ id: String) -> String {
+        guard let a = store?.agents[id] else { return "" }
+        let s = a.snapshot
+        return [s.status, store?.permissions[id]?.first?.id ?? "", s.model ?? "", s.currentModeId ?? "", "\(s.lastUsage?.contextWindowUsedTokens ?? 0)"].joined(separator: "|")
+    }
+
+    /// 선 끝 마크의 상태
+    func mark(_ id: String) -> MarkState {
+        guard let a = store?.agents[id] else { return .idle }
+        switch column(a) {
+        case .ask: return .needsInput
+        case .run: return .running
+        case .new: return .done
+        default: return a.snapshot.status == "error" ? .failed : .idle
+        }
     }
 
     var projects: [String] {

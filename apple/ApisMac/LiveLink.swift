@@ -34,7 +34,7 @@ final class LiveLink {
         return fm.fileExists(atPath: path + "/AGENTS.md") && fm.fileExists(atPath: path + "/areas") ? path : nil
     }
 
-    struct Question { let header: String; let spec: AskSpec }
+    typealias Question = AskMapping.Question
     /// 티켓마다 처음 읽은 작업대 저장본
     private var storedBench: [String: LiveBench.Stored] = [:]
     /// 「봤음」을 보내는 중인 티켓(겹쳐 보내지 않는다)
@@ -50,7 +50,7 @@ final class LiveLink {
             command: node.path, args: [script.path], env: ["APIS_BENCH_FILE": LiveBench.eventsFile(key).path]
         ))]
     }
-    static let alwaysLabel = "이런 작업은 늘 허락"
+    static let alwaysLabel = AskMapping.alwaysLabel
 
     /// 오른쪽 칸의 변경·파일(지금 보는 티켓의 폴더)
     let panes: PaneData
@@ -311,32 +311,7 @@ final class LiveLink {
     }
 
     private func present(_ p: PermissionRequest, agent a: AgentStore.Agent, model: ZoomModel) {
-        var questions: [Question] = []
-        if p.kind == "question", let qs = p.input?["questions"]?.arrayValue {
-            for q in qs {
-                guard let text = q["question"]?.stringValue else { continue }
-                let header = q["header"]?.stringValue ?? text
-                let opts = (q["options"]?.arrayValue ?? []).map { ($0["label"]?.stringValue ?? "", $0["description"]?.stringValue ?? "") }
-                questions.append(Question(header: header, spec: AskSpec(kind: "pick", question: text, options: opts, multi: q["multiSelect"]?.boolValue ?? false)))
-            }
-        }
-        if questions.isEmpty {
-            var code = p.description ?? ""
-            var question = "이 작업을 해도 될까요?"
-            switch p.detail {
-            case .shell(let d)?: code = d.command; question = "이 명령을 실행해도 될까요?"
-            case .read(let d)?: code = Self.relative(d.filePath, cwd: a.snapshot.cwd); question = "이 파일을 읽어도 될까요?"
-            case .edit(let d)?: code = Self.relative(d.filePath, cwd: a.snapshot.cwd); question = "이 파일을 고쳐도 될까요?"
-            case .write(let d)?: code = Self.relative(d.filePath, cwd: a.snapshot.cwd); question = "이 파일을 써도 될까요?"
-            case .fetch(let d)?: code = d.url; question = "이 주소를 열어도 될까요?"
-            case .plan(let d)?: code = Self.firstLine(d.text, limit: 200); question = "이 계획대로 진행할까요?"
-            default:
-                if code.isEmpty { code = p.title ?? p.name }
-            }
-            if p.kind == "plan" { question = "이 계획대로 진행할까요?" }
-            let always = (p.actions ?? []).first { $0.behavior == "allow" && $0.id != (p.actions ?? []).first(where: { $0.behavior == "allow" })?.id }?.label
-            questions = [Question(header: "", spec: AskSpec(kind: "perm", question: question, place: Self.relative(a.snapshot.cwd, cwd: ""),  code: Self.firstLine(code, limit: 200), always: always.map { _ in "이런 작업은 늘 허락" } ?? ""))]
-        }
+        let questions = AskMapping.questions(for: p, cwd: a.snapshot.cwd)
         askingRequest = (a.id, p, questions)
         collected = [:]
         model.liveAsk(questions.map(\.spec))
@@ -351,22 +326,8 @@ final class LiveLink {
                     let index = collected.count
                     if index < questions.count { collected[questions[index].header] = label }
                     guard collected.count >= questions.count else { return }
-                    var input = request.input ?? [:]
-                    input["answers"] = .object(collected.mapValues { .string($0) })
-                    try await store.answer(agent, request: request, allow: true, updatedInput: input)
-                } else if label == "허락" {
-                    // 계획 승인은 데몬이 준 선택지(implement)로, 도구 허가는 그냥 허락
-                    let first = (request.actions ?? []).first { $0.behavior == "allow" }
-                    try await store.answer(agent, request: request, allow: true, actionId: first?.id)
-                } else if label == Self.alwaysLabel || label == "이런 명령은 늘 허락" {
-                    // 늘 허락: 데몬이 준 권한 제안(suggestions)을 그대로 돌려준다(Claude Code의 「다시 묻지 않기」)
-                    try await store.answer(agent, request: request, allow: true, updatedPermissions: request.suggestions)
-                } else {
-                    // 「거절」이나 받침에 적은 글: 거절하고 적은 글을 이유로 보낸다
-                    let reason = typed.isEmpty ? (label == "거절" ? nil : label) : typed
-                    let deny = (request.actions ?? []).first { $0.behavior == "deny" }
-                    try await store.answer(agent, request: request, allow: false, actionId: deny?.id, message: reason ?? "사용자가 거절했다")
                 }
+                try await AskMapping.respond(store: store, agent: agent, request: request, collected: collected, label: label, typed: typed)
             } catch {
                 // 답이 가지 않았다: 물음을 다시 받침에 올린다
                 model?.liveError(error.localizedDescription)
