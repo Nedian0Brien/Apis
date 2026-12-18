@@ -505,15 +505,6 @@ extension EnvironmentValues {
 
 /// 유리(`PaneGlass`) 위에 얹는 색. 어두운 테마에서 판 색(거의 검정)은 유리 위에서 구멍처럼 튀므로 흰빛을 얇게 얹어 고른 것을 띄운다.
 /// 밝은 테마는 시안의 색 그대로다. 시안 HTML에는 유리가 없어 `Tokens.swift`(생성 파일)가 아닌 여기에 둔다.
-extension Tok {
-    /// 고른 줄·「새 티켓」의 바탕(밝음: 판 색)
-    static let glassOn = ThemeColor(light: Color(hex: 0xffffff), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.10))
-    /// 고른 단추의 칩(밝음: 칩 색)
-    static let glassChip = ThemeColor(light: Color(hex: 0xf5f6f7), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.07))
-    /// 고른 것의 테두리(밝음: 선 색)
-    static let glassLine = ThemeColor(light: Color(hex: 0xe2e4e7), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.08))
-}
-
 /// 넘치면 다음 줄로 넘기는 줄(flex-wrap). 항목은 제 크기를 지킨다.
 struct Wrap: Layout {
     let h: Double

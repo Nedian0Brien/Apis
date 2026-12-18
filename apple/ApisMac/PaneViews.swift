@@ -180,6 +180,7 @@ struct CodeText: View {
 
 // MARK: 오른쪽 칸
 
+#if os(macOS)
 /// 오른쪽 칸: 칸 나무(`RightPanes.swift`). 창 맨 위부터 그리며, 맨 위 칸의 머리줄이 제목 줄 높이다.
 struct RightPane: View {
     let model: ZoomModel
@@ -210,8 +211,7 @@ struct RightPane: View {
             }
     }
 }
-
-
+#endif
 
 /// 바뀐 줄(.dl): 줄 번호 두 칸(전, 후), 표시 한 칸, 글. 낱말 단위로 바뀐 부분을 한 번 더 칠한다.
 struct DiffBox: View {

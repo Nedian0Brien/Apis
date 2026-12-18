@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 /// 답의 코드 블록에 칠하는 색. 채도를 낮춰 `Tok.inset`의 두 바탕(#f7f8f9, #0e0f11) 모두에서 읽히게 했다.
@@ -18,8 +22,12 @@ enum CodeColors {
     /// AttributedString에 넣는 색. 캐시한 글을 두 테마에서 함께 쓰도록 그리는 자리의 모양(appearance)에 맞춰 풀리는 색으로 만든다.
     static func dynamic(_ color: ThemeColor) -> Color {
         let light = color.light, dark = color.dark
+        #if os(macOS)
         return Color(nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(dark) : NSColor(light)
         })
+        #else
+        return Color(uiColor: UIColor { traits in traits.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light) })
+        #endif
     }
 }

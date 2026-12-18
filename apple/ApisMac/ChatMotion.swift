@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 /// 대화 줄에 줄이 나타나는 움직임. 기준: design `src/chat_kit`(채팅 모션 시안 `chat-motion.html`에서 옮긴 것)과 작업대의 새 턴 장면(`src/canvas.js`의 run).

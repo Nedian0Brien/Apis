@@ -103,3 +103,12 @@ func smooth(_ x: Double) -> Double {
     let t = clamp01(x)
     return t * t * (3 - 2 * t)
 }
+
+extension Tok {
+    /// 고른 줄·「새 티켓」의 바탕(밝음: 판 색)
+    static let glassOn = ThemeColor(light: Color(hex: 0xffffff), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.10))
+    /// 고른 단추의 칩(밝음: 칩 색)
+    static let glassChip = ThemeColor(light: Color(hex: 0xf5f6f7), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.07))
+    /// 고른 것의 테두리(밝음: 선 색)
+    static let glassLine = ThemeColor(light: Color(hex: 0xe2e4e7), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.08))
+}

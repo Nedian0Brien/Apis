@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 // 살아 있는 마크의 몸짓. 기준: design `works/2026-11-apis-logo/mark-alive.html`의 `.cr` 스타일과 creature·feel·fidget·idle.

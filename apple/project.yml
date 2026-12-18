@@ -68,6 +68,27 @@ targets:
       - path: ApisPhone
       - path: ApisMac/ChatData.swift
       - path: ApisMac/TimelineMapper.swift
+      - path: ApisMac/Tokens.swift
+      - path: ApisMac/Theme.swift
+      - path: ApisMac/ApisMark.swift
+      - path: ApisMac/MarkPath.swift
+      - path: ApisMac/Keyframes.swift
+      - path: ApisMac/SVGPath.swift
+      - path: ApisMac/ChatMarkdown.swift
+      - path: ApisMac/ChatMarkdownView.swift
+      - path: ApisMac/CodeHighlight.swift
+      - path: ApisMac/CodeColors.swift
+      - path: ApisMac/ToolCard.swift
+      - path: ApisMac/ChatIcons.swift
+      - path: ApisMac/ProviderLogo.swift
+      - path: ApisMac/ChatLayout.swift
+      - path: ApisMac/ChatMotion.swift
+      - path: ApisMac/Creature.swift
+      - path: ApisMac/ChatColumn.swift
+      - path: ApisMac/Ticket.swift
+      - path: ApisMac/Tickets.swift
+      - path: ApisMac/PaneViews.swift
+      - path: ApisMac/WinIcons.swift
     dependencies:
       - package: ApisKit
         product: ApisKit
