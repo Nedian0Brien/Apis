@@ -108,6 +108,19 @@ enum TimelineMapper {
                 step.running = !done
                 if case .tool(let prev)? = drafts.last, prev.key == "compaction", prev.running { drafts[drafts.count - 1] = .tool(step) }
                 else { drafts.append(.tool(step)) }
+            case .notification(let n):
+                // 데몬·프로바이더의 알림(정보·주의·오류)
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                let head = n.level == "error" ? "오류: " : n.level == "warning" ? "주의: " : ""
+                drafts.append(.say(head + n.message))
+            case .providerSwitch(let sw):
+                // 다른 프로바이더로 넘겨 이어 간 자리
+                if request == nil { request = ""; turnId = "t\(e.seqStart)" }
+                let from = sw.fromModel.map { "\(sw.fromProvider) \($0)" } ?? sw.fromProvider
+                let to = sw.toModel.map { "\(sw.toProvider) \($0)" } ?? sw.toProvider
+                var step = ToolStep(kind: .read, glyph: .canvas, name: "프로바이더 바꿈", target: from + " → " + to)
+                step.key = "provider-switch"
+                drafts.append(.tool(step))
             default:
                 break
             }
@@ -200,6 +213,27 @@ enum TimelineMapper {
         return path
     }
 
+    /// 긴 글을 카드의 줄로. 넘치면 끝에 몇 줄 더 있는지 적는다.
+    static func textLines(_ text: String, limit: Int) -> [CodeLine] {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        var out = lines.prefix(limit).map { CodeLine("", String($0)) }
+        if lines.count > limit { out.append(CodeLine("", "… \(lines.count - limit)줄 더")) }
+        return out
+    }
+
+    static func prettyJSON(_ v: JSONValue) -> String {
+        if case .string(let s) = v { return s }
+        let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return (try? e.encode(v)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    static func inlineJSON(_ v: JSONValue) -> String {
+        if case .string(let s) = v { return s }
+        if case .object(let o) = v, o.count == 1, let only = o.values.first, case .string(let s) = only { return s }
+        let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? e.encode(v)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
     static func toolStep(_ call: ToolCall, cwd: String) -> ToolStep? {
         let base: (name: String, detail: ToolDetail, status: String, error: JSONValue?)
         switch call {
@@ -239,6 +273,8 @@ enum TimelineMapper {
             step = ToolStep(kind: .read, name: "읽기", target: relative(d.filePath, cwd: cwd))
             if let off = d.offset, let lim = d.limit { step.summary = "\(Int(off))–\(Int(off + lim))줄" }
             else if let content = d.content { step.summary = "\(content.split(separator: "\n").count)줄" }
+            // 읽은 내용: 펼치면 보인다
+            if let content = d.content, !content.isEmpty { step.out = textLines(content, limit: 200) }
         case .edit(let d):
             step = ToolStep(kind: .edit, name: "수정", target: relative(d.filePath, cwd: cwd))
             var diff: [CodeLine] = []
@@ -275,18 +311,52 @@ enum TimelineMapper {
             }
         case .fetch(let d):
             step = ToolStep(kind: .web, name: "웹", target: d.url)
-            if let code = d.code { step.summary = "\(Int(code))" }
+            if let code = d.code { step.summary = "\(Int(code))" + (d.codeText.map { " " + $0 } ?? "") }
+            var out: [CodeLine] = []
+            if let prompt = d.prompt, !prompt.isEmpty { out.append(CodeLine("h", "물음: " + firstLine(prompt, limit: 200))) }
+            if let result = d.result, !result.isEmpty { out += textLines(result, limit: 200) }
+            if !out.isEmpty { step.out = out }
         case .subAgent(let d):
             step = ToolStep(kind: .search, glyph: .canvas, name: "하위 에이전트", target: firstLine(d.description ?? d.subAgentType ?? "", limit: 80))
+            if let type = d.subAgentType, d.description != nil { step.summary = type }
+            // 하위 에이전트가 한 일: 도구 하나씩, 그다음 기록
+            var out: [CodeLine] = (d.actions ?? []).map { CodeLine("", "▸ " + $0.toolName + ($0.summary.map { "  " + firstLine($0, limit: 120) } ?? "")) }
+            if let log = d.log, !log.isEmpty { if !out.isEmpty { out.append(CodeLine("", "")) }; out += textLines(log, limit: 120) }
+            if !out.isEmpty { step.out = out }
         case .plainText(let d):
             step = ToolStep(kind: .read, name: d.label ?? base.name, target: firstLine(d.text ?? "", limit: 80))
+            if let text = d.text, text.contains("\n") { step.out = textLines(text, limit: 200) }
         case .plan(let d):
             step = ToolStep(kind: .read, name: "계획", target: firstLine(d.text, limit: 80))
             step.out = d.text.split(separator: "\n").prefix(40).map { CodeLine("", String($0)) }
-        case .worktreeSetup:
-            step = ToolStep(kind: .git, name: "워크트리", target: "")
-        case .unknown, .unrecognized:
+        case .worktreeSetup(let d):
+            step = ToolStep(kind: .git, name: "워크트리", target: d.branchName)
+            step.summary = relative(d.worktreePath, cwd: cwd)
+            var out: [CodeLine] = []
+            for c in d.commands {
+                let mark = c.status == "failed" || (c.exitCode ?? 0) != 0 ? "✕" : c.status == "running" ? "▸" : "✓"
+                out.append(CodeLine("h", mark + " $ " + c.command))
+                if let log = c.log, !log.isEmpty { out += textLines(log, limit: 40) }
+            }
+            if out.isEmpty, !d.log.isEmpty { out = textLines(d.log, limit: 120) }
+            if d.truncated == true { out.append(CodeLine("", "… 앞부분 생략")) }
+            if !out.isEmpty { step.out = out }
+            if d.commands.contains(where: { $0.status == "failed" }) { step.ok = false }
+        case .unknown(let d):
+            // 이름만 아는 도구: 넘긴 값과 받은 값을 그대로 보인다
             step = ToolStep(kind: .read, name: base.name, target: "")
+            var out: [CodeLine] = []
+            if let input = d.input, input != .null {
+                step.target = firstLine(inlineJSON(input), limit: 100)
+                out.append(CodeLine("h", "넘긴 값")); out += textLines(prettyJSON(input), limit: 80)
+            }
+            if let output = d.output, output != .null {
+                out.append(CodeLine("h", "받은 값")); out += textLines(prettyJSON(output), limit: 120)
+            }
+            if !out.isEmpty { step.out = out }
+        case .unrecognized(let v):
+            step = ToolStep(kind: .read, name: base.name, target: "")
+            step.out = textLines(prettyJSON(v), limit: 120)
         }
         if base.status == "failed" {
             step.ok = false
