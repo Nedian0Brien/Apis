@@ -92,7 +92,7 @@ struct PaneBar<Content: View>: View {
                     }
                 }
                 .lineLimit(1).truncationMode(.tail)
-                .padding(.leading, 66).padding(.trailing, 10)
+                .padding(.leading, 72).padding(.trailing, 10)
                 .layoutPriority(-1)
             }
             content
