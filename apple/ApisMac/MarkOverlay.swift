@@ -77,12 +77,12 @@ struct MarkOverlay: View {
             Color.black.opacity(0.001).onTapGesture { close() }
 
             ZStack {
-                // 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다(800 원, 가운데 66%까지 짙고 가장자리는 풀린다)
+                // 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다(1040 원, 가장 먼 글(위쪽 모델 목록)까지 짙고 가장자리는 풀린다)
                 Circle().fill(.ultraThinMaterial)
                     // 둘레 글 뒤의 내용(대화, 칸반 줄)이 비쳐 글과 겹치지 않게 짙게 깐다(화면 전체가 아니라 마크 둘레만)
                     .overlay(Circle().fill(Tok.panel.color(scheme).opacity(scheme == .dark ? 0.85 : 0.8)))
-                    .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 400).scaleEffect(1))
-                    .frame(width: 800, height: 800)
+                    .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 520).scaleEffect(1))
+                    .frame(width: 1040, height: 1040)
                     .scaleEffect(open ? 1 : 0.25)
                     .opacity(open ? 1 : 0)
                     .animation(open ? .timingCurve(0.22, 1, 0.36, 1, duration: 0.46) : .timingCurve(0.4, 0, 0.6, 1, duration: 0.3), value: open)
