@@ -105,20 +105,25 @@ struct PhoneChatColumn: View {
     @State private var scroll = 0.0
     @State private var viewport = 600.0
 
+    /// 대화 칸과 받침이 함께 쓰는 폭. 양옆에 14pt를 남긴다.
+    static func width(_ available: Double) -> Double { min(ChatMetrics.column, available - 28) }
+
     var body: some View {
         GeometryReader { geo in
-            let width = min(ChatMetrics.column, geo.size.width - 12)
+            let width = Self.width(geo.size.width)
             let side = (geo.size.width - width) / 2
             TimelineView(.animation(paused: !state.moving)) { tl in
                 let layout = state.layout(turns: turns, width: width, at: tl.date)
+                // 높이가 줄어든 직후 ScrollView가 옛 위치를 잠깐 남기므로 내용 범위로 묶는다
+                let top = min(max(0, scroll), max(0, layout.height + bottomInset - viewport))
                 ScrollView {
                     ZStack(alignment: .topLeading) {
-                        ChatColumn(layout: layout, scroll: max(0, scroll), viewport: viewport, state: mark,
+                        ChatColumn(layout: layout, scroll: top, viewport: viewport, state: mark,
                                    expanded: { state.expanded($0) },
                                    toggle: { id in if let b = layout.turns.first(where: { $0.id == id }) { state.toggle(b) } },
                                    fades: false, endMark: false)
                             // 대화가 화면보다 짧으면 받침 쪽(아래)에 붙는다(Mac `.scroll{justify-content:flex-end}`)
-                            .offset(y: max(0, scroll) + max(0, viewport - layout.height - bottomInset))
+                            .offset(y: top + max(0, viewport - layout.height - bottomInset))
                     }
                     .frame(width: width, height: max(layout.height + bottomInset, viewport), alignment: .topLeading)
                     .contentShape(Rectangle())

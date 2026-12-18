@@ -183,7 +183,7 @@ struct ChatScreen: View {
     var body: some View {
         let turns = model.turns(id)
         GeometryReader { geo in
-            let width = min(ChatMetrics.column, geo.size.width - 12)
+            let width = PhoneChatColumn.width(geo.size.width)
             VStack(spacing: 0) {
                 PhoneChatColumn(turns: turns, mark: model.mark(id), state: chat)
                 PhoneDockView(dock: dock, width: width, mood: Mood.of(model.mark(id)))
