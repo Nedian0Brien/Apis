@@ -64,6 +64,12 @@ final class ZoomModel {
     var focusedGroup = UUID()
     /// 작업대 칸이 그려진 자리(창 좌표). 작업대가 보이지 않으면 nil
     var benchFrame: CGRect?
+    /// 끌고 있는 탭과 놓일 자리(intent_panes-drag)
+    var paneDrag: PaneDragState?
+    /// 칸 몸통·머리줄·탭의 자리(창 좌표). 끄는 동안 놓일 자리를 찾는 데만 쓴다
+    @ObservationIgnored var paneBodyRects: [UUID: CGRect] = [:]
+    @ObservationIgnored var paneBarRects: [UUID: CGRect] = [:]
+    @ObservationIgnored var paneTabRects: [String: CGRect] = [:]
     var groupByState = false
     /// 대화 줄을 접어 작업대를 넓게 쓴다
     var railMini = false

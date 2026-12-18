@@ -44,6 +44,7 @@ struct NewTicketLayer: View {
                     onAttach: { model.chooseAttachments() },
                     listening: Dictation.shared.listening,
                     topLine: false,
+                    picker: AnyView(ModelChip(model: model, compact: dockW < 520)),
                     bare: true
                 )
                 HStack(spacing: 14) {

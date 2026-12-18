@@ -113,6 +113,8 @@ struct DockView<MarkSlot: View, Field: View>: View {
     var listening = false
     /// 마크 위로 대화 줄의 선이 내려오는지(칸반의 판 아래 받침에는 없다: .kb-ask .ch-dock::before)
     var topLine = true
+    /// 아래 줄 왼쪽의 모델 칩(ModelChip). 있으면 위 꼬리표에서 모델 이름을 뺀다
+    var picker: AnyView? = nil
     /// 마크와 물음 없이 판만(새 티켓 화면: 마크와 물음은 화면 가운데에 크게 따로 선다). 판의 네 모서리가 모두 둥글다
     var bare = false
 
@@ -222,7 +224,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
                 .buttonStyle(.plain)
             } else if state.trayShown && state.asking == nil {
                 Button(action: onCaption) {
-                    (Text(state.model) + Text(state.captionRest))
+                    (picker == nil ? Text(state.model) + Text(state.captionRest) : Text(state.captionRest.hasPrefix(" · ") ? String(state.captionRest.dropFirst(3)) : state.captionRest))
                         .font(.system(size: 12.5)).foregroundStyle(Tok.muted)
                         .padding(.horizontal, 6).frame(height: 22)
                         .contentShape(Rectangle())
@@ -304,6 +306,7 @@ struct DockView<MarkSlot: View, Field: View>: View {
                 .frame(width: innerW, height: Self.fieldHeight(state, width: width), alignment: .topLeading)
             HStack(spacing: 4) {
                 if let c = state.context { ContextGauge(use: c).padding(.leading, 4) }
+                if let picker { picker }
                 Spacer(minLength: 6)
                 Button(action: onAttach) {
                     SVGIcon(d: ChatIcon.dockClip).frame(width: 17, height: 17).foregroundStyle(Tok.muted)

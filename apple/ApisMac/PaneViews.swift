@@ -160,13 +160,29 @@ struct RightPane: View {
     let model: ZoomModel
     let metrics: WindowMetrics
     let now: Date
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         PaneNodeView(model: model, metrics: metrics, node: model.panes, now: now, top: true, trailing: true, leading: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // 사이드바와 같은 유리. 내용을 담은 판(카드, diff 상자, 터미널)은 그 위에 불투명하게 놓인다
             .background { PaneGlass(shot: Tok.panel) }
+            // 탭을 끄는 동안 놓일 자리와 끄는 탭(intent_panes-drag)
+            // 터미널·브라우저(NSView)는 SwiftUI 위에 그려지므로, 표시는 그보다 뒤에 붙는 NSView(FloatingHost)에 그린다
+            .overlay {
+                if model.paneDrag != nil {
+                    GeometryReader { geo in
+                        FloatingHost(content: PaneDropOverlay(model: model, origin: geo.frame(in: .named("apisWin")).origin, width: geo.size.width).environment(\.colorScheme, scheme))
+                    }
+                }
+            }
             .clipped()
+            .task {
+                // 확인용(`-shotdrag 종류>칸번호:자리`): 끄는 중인 한 장면을 세워 둔다
+                guard let spec = UserDefaults.standard.string(forKey: "shotdrag") else { return }
+                try? await Task.sleep(for: .seconds(1.2))
+                model.shotDrag(spec)
+            }
     }
 }
 

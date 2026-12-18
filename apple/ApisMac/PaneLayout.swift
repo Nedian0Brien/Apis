@@ -10,6 +10,28 @@ enum PaneAxis: String, Codable, Sendable {
     case v
 }
 
+/// 탭을 놓는 칸의 가장자리: 그쪽으로 나누어 새 칸을 만든다
+enum PaneEdge: String, Sendable {
+    case left, right, top, bottom
+    var axis: PaneAxis { self == .left || self == .right ? .h : .v }
+    /// 새 칸이 앞(왼쪽·위)에 서는지
+    var before: Bool { self == .left || self == .top }
+}
+
+/// 끈 탭이 놓일 자리: 칸의 탭 줄 몇 번째(`into`), 칸의 가장자리(`edge`)
+enum PaneDrop: Equatable, Sendable {
+    case into(UUID, index: Int)
+    case edge(UUID, PaneEdge)
+}
+
+/// 끌고 있는 탭: 종류, 처음 칸, 지금 손끝(창 좌표), 놓일 자리
+struct PaneDragState: Equatable {
+    var kind: String
+    var from: UUID
+    var point: CGPoint
+    var drop: PaneDrop?
+}
+
 struct PaneGroup: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
     var tabs: [String] = []
@@ -43,14 +65,47 @@ indirect enum PaneNode: Codable, Equatable, Sendable {
         }
     }
 
-    /// 그 칸 옆에 새 칸을 둔다(오른쪽 또는 아래)
-    func splitting(_ id: UUID, axis: PaneAxis, with new: PaneGroup) -> PaneNode {
+    /// 그 칸 옆에 새 칸을 둔다(오른쪽·아래, `before`면 왼쪽·위)
+    func splitting(_ id: UUID, axis: PaneAxis, with new: PaneGroup, before: Bool = false) -> PaneNode {
         switch self {
         case .group(let g):
-            return g.id == id ? .split(id: UUID(), axis: axis, ratio: 0.5, a: .group(g), b: .group(new)) : self
+            guard g.id == id else { return self }
+            return .split(id: UUID(), axis: axis, ratio: 0.5, a: .group(before ? new : g), b: .group(before ? g : new))
         case .split(let sid, let ax, let r, let a, let b):
-            return .split(id: sid, axis: ax, ratio: r, a: a.splitting(id, axis: axis, with: new), b: b.splitting(id, axis: axis, with: new))
+            return .split(id: sid, axis: ax, ratio: r, a: a.splitting(id, axis: axis, with: new, before: before), b: b.splitting(id, axis: axis, with: new, before: before))
         }
+    }
+
+    /// 탭을 칸에서 뺀다(고른 탭이면 옆 탭을 고른다)
+    func removing(_ kind: String) -> PaneNode {
+        guard let g = group(holding: kind) else { return self }
+        return updating(g.id) { g in
+            let i = g.tabs.firstIndex(of: kind) ?? 0
+            g.tabs.removeAll { $0 == kind }
+            if g.current == kind { g.current = g.tabs.isEmpty ? nil : g.tabs[min(i, g.tabs.count - 1)] }
+        }
+    }
+
+    /// 탭을 그 칸의 index 자리에 넣는다(다른 칸에 있으면 옮기고, 비게 된 칸은 걷는다). index는 옮기기 전 탭 줄 기준이다
+    func inserting(_ kind: String, into gid: UUID, at index: Int) -> PaneNode {
+        guard group(gid) != nil else { return self }
+        let from = group(holding: kind)
+        var i = index
+        if let from, from.id == gid, let old = from.tabs.firstIndex(of: kind), old < i { i -= 1 }
+        var next = removing(kind).updating(gid) { g in
+            g.tabs.insert(kind, at: min(max(0, i), g.tabs.count))
+            g.current = kind
+        }
+        if let from, from.id != gid { next = next.pruned([from.id]) ?? next }
+        return next
+    }
+
+    /// 탭을 칸의 가장자리에 놓는다: 그쪽에 새 칸을 만들어 옮긴다. 칸의 하나뿐인 탭을 자기 칸에 놓으면 그대로다
+    func dropping(_ kind: String, at gid: UUID, edge: PaneEdge, new: PaneGroup = PaneGroup()) -> PaneNode {
+        guard let from = group(holding: kind), group(gid) != nil else { return self }
+        if from.id == gid && from.tabs.count == 1 { return self }
+        let split = splitting(gid, axis: edge.axis, with: new, before: edge.before)
+        return split.inserting(kind, into: new.id, at: 0)
     }
 
     func setting(ratio: Double, of id: UUID) -> PaneNode {
@@ -141,6 +196,73 @@ extension ZoomModel {
         panes = from.flatMap { $0.id == gid ? nil : next.pruned([$0.id]) } ?? next
         focusedGroup = gid
         savePanes()
+    }
+
+    /// 끈 탭을 놓는다
+    func dropPane(_ kind: String, _ drop: PaneDrop) {
+        rightShown = true
+        switch drop {
+        case .into(let gid, let index):
+            panes = panes.inserting(kind, into: gid, at: index)
+            focusedGroup = gid
+        case .edge(let gid, let edge):
+            let new = PaneGroup()
+            let next = panes.dropping(kind, at: gid, edge: edge, new: new)
+            guard next != panes else { return }
+            panes = next
+            focusedGroup = new.id
+        }
+        if panes.group(focusedGroup) == nil { focusedGroup = panes.groups[0].id }
+        savePanes()
+    }
+
+    /// 손끝 자리(창 좌표)에 놓으면 어디로 가는지: 칸의 탭 줄이면 그 자리, 칸 몸통의 가장자리 1/4이면 그쪽으로 나누기, 가운데면 그 칸으로.
+    /// 나눌 수 없을 만큼 좁은 칸의 가장자리는 그 칸으로 읽는다. 아무 일도 없는 자리면 nil
+    func paneDrop(at p: CGPoint, kind: String) -> PaneDrop? {
+        let from = panes.group(holding: kind)
+        for g in panes.groups {
+            guard let bar = paneBarRects[g.id], bar.contains(p) else { continue }
+            let index = g.tabs.filter { paneTabRects[$0].map { $0.midX < p.x } ?? false }.count
+            if from?.id == g.id, let old = g.tabs.firstIndex(of: kind), index == old || index == old + 1 { return nil }
+            return .into(g.id, index: index)
+        }
+        for g in panes.groups {
+            guard let body = paneBodyRects[g.id], body.contains(p), body.width > 0, body.height > 0 else { continue }
+            let alone = from?.id == g.id && g.tabs.count == 1
+            let bar: Double = paneBarRects[g.id].map { Double($0.height) } ?? PaneSize.bar
+            let canH = body.width >= PaneSize.minW * 2 + PaneSize.gap
+            let canV = body.height + bar >= PaneSize.minH * 2 + PaneSize.gap
+            let fx: Double = (p.x - body.minX) / body.width
+            let fy: Double = (p.y - body.minY) / body.height
+            let all: [(PaneEdge, Double)] = [(.left, fx), (.right, 1 - fx), (.top, fy), (.bottom, 1 - fy)]
+            let sides = all.filter { $0.0.axis == .h ? canH : canV }
+            if !alone, let near = sides.min(by: { $0.1 < $1.1 }), near.1 < 0.25 { return .edge(g.id, near.0) }
+            if from?.id == g.id { return nil }
+            return .into(g.id, index: g.tabs.count)
+        }
+        return nil
+    }
+
+    /// 확인용 끌기 장면: `term>1:left`는 터미널 탭을 둘째 칸 몸통의 왼쪽 끝으로 끄는 중, 자리는 left·right·top·bottom·center·bar(탭 줄 맨 앞)·end(탭 줄 끝)
+    func shotDrag(_ spec: String) {
+        let parts = spec.split(separator: ">")
+        guard parts.count == 2, let from = panes.group(holding: String(parts[0])) else { return }
+        let kind = String(parts[0])
+        let target = parts[1].split(separator: ":")
+        guard target.count == 2, let i = Int(target[0]), panes.groups.indices.contains(i) else { return }
+        let g = panes.groups[i]
+        guard let body = paneBodyRects[g.id], let bar = paneBarRects[g.id] else { return }
+        let p: CGPoint
+        switch target[1] {
+        case "left": p = CGPoint(x: body.minX + body.width * 0.1, y: body.midY)
+        case "right": p = CGPoint(x: body.maxX - body.width * 0.1, y: body.midY)
+        case "top": p = CGPoint(x: body.midX, y: body.minY + body.height * 0.1)
+        case "bottom": p = CGPoint(x: body.midX, y: body.maxY - body.height * 0.1)
+        case "bar": p = CGPoint(x: (g.tabs.first.flatMap { paneTabRects[$0]?.minX } ?? bar.minX) + 4, y: bar.midY + 3)
+        case "end": p = CGPoint(x: (g.tabs.last.flatMap { paneTabRects[$0]?.maxX } ?? bar.minX) + 6, y: bar.midY + 3)
+        default: p = CGPoint(x: body.midX, y: body.midY)
+        }
+        paneDrag = PaneDragState(kind: kind, from: from.id, point: p, drop: paneDrop(at: p, kind: kind))
     }
 
     func selectPane(_ kind: String, in gid: UUID) {

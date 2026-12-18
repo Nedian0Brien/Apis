@@ -277,7 +277,8 @@ struct KanbanDock: View {
             onUnattach: { model.unattach($0) },
             onAttach: { model.chooseAttachments() },
             listening: Dictation.shared.listening,
-            topLine: false
+            topLine: false,
+            picker: AnyView(ModelChip(model: model, compact: width < 520))
         )
     }
 }

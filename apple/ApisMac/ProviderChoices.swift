@@ -17,7 +17,7 @@ extension ZoomModel {
     static let modeNames = ["default": "매번 묻기", "acceptEdits": "고칠 때 묻지 않음", "plan": "계획만", "bypassPermissions": "묻지 않음",
                             "auto": "필요할 때 묻기", "auto-review": "자동 검토", "full-access": "묻지 않음", "build": "만들기"]
     /// 생각 깊이의 우리말 이름
-    static let effortNames = ["none": "끔", "minimal": "최소", "low": "낮음", "medium": "보통", "high": "높음", "xhigh": "아주 높음", "max": "최대", "ultra": "울트라"]
+    static let effortNames = ["none": "끔", "off": "끔", "minimal": "최소", "low": "낮음", "medium": "보통", "high": "높음", "xhigh": "아주 높음", "max": "최대", "ultra": "울트라"]
     /// 데몬이 아직 답하지 않았을 때 Codex의 권한(데몬의 CODEX_MODES와 같다)
     static let codexModes = [Option(label: "필요할 때 묻기", id: "auto"), Option(label: "자동 검토", id: "auto-review"), Option(label: "묻지 않음", id: "full-access")]
 

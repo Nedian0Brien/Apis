@@ -107,6 +107,7 @@ struct PaneGroupView: View {
                     .clipped()
                     // 칸을 누르면 그 칸이 고른 칸이 된다(+ 없이 여는 것과 세션 정보의 「열기」가 이 칸에 열린다)
                     .simultaneousGesture(TapGesture().onEnded { if model.focusedGroup != group.id { model.focusedGroup = group.id } })
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.paneBodyRects[group.id] = $0 }
             }
         }
     }
@@ -150,7 +151,7 @@ struct PaneHeader: View {
         // 탭이 다 들어가지 않으면 고르지 않은 탭은 그림만 남긴다: 탭마다 그림·이름·닫기의 폭과 뒤의 단추들(+, 나누기, 숨기기)을 더해 잰다
         let need = group.tabs.reduce(0.0) { sum, k in
             let t = PaneTab.label(model, k)
-            return sum + min(140, TextMeasure.width(t.name, size: t.mono ? 12.5 : 13, mono: t.mono)) + 15 + 7 + 9 + 25 + 2
+            return sum + min(140, TextMeasure.width(t.name, size: t.mono ? 12.5 : 13, mono: t.mono)) + 15 + 7 + 10 + 25 + 2
         } + 32 + 36 + (top && trailing ? 44 : 0) + 24
         let compact = size.width < need
         let active = model.panes.groups.count < 2 || model.focusedGroup == group.id
@@ -164,7 +165,7 @@ struct PaneHeader: View {
             }
             HStack(spacing: 2) {
                 ForEach(group.tabs, id: \.self) { kind in
-                    PaneTab(model: model, kind: kind, on: group.current == kind, compact: compact && group.current != kind,
+                    PaneTab(model: model, kind: kind, group: group.id, on: group.current == kind, compact: compact && group.current != kind,
                             active: active, closable: !lone, canH: canH, canV: canV,
                             select: { model.selectPane(kind, in: group.id) },
                             close: { model.closePane(kind) },
@@ -225,16 +226,18 @@ struct PaneHeader: View {
         .padding(.top, top ? PaperShape.inset : 0)
         .frame(height: top ? WindowMetrics.top : PaneSize.bar)
         .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.paneBarRects[group.id] = $0 }
     }
 }
 
-/// 칸 머리줄의 탭: 그림과 이름, 고른 탭은 닫기(×)와 아래의 포인트 색 점. 오른쪽 클릭으로 나누기·닫기.
+/// 칸 머리줄의 탭: 그림과 이름, 고른 탭은 알약 바탕과 닫기(×). 끌어 다른 칸이나 칸 가장자리에 놓는다. 오른쪽 클릭으로 나누기·닫기.
 struct PaneTab: View {
     let model: ZoomModel
     let kind: String
+    let group: UUID
     let on: Bool
     let compact: Bool
-    /// 고른 칸인지(칸이 둘 이상일 때 고르지 않은 칸의 탭은 한 단 옅다)
+    /// 고른 칸인지(칸이 둘 이상일 때 고르지 않은 칸의 고른 탭은 테두리 알약)
     let active: Bool
     /// 오른쪽 칸 전체에 탭이 하나뿐이면 닫을 수 없다(빈 오른쪽 칸은 없다)
     let closable: Bool
@@ -244,9 +247,12 @@ struct PaneTab: View {
     let close: () -> Void
     let split: (PaneAxis) -> Void
     @State private var hover = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let t = PaneTab.label(model, kind)
+        let dragging = model.paneDrag?.kind == kind
+        let pill = Capsule(style: .continuous)
         HStack(spacing: 0) {
             Button(action: select) {
                 HStack(spacing: 7) {
@@ -259,7 +265,7 @@ struct PaneTab: View {
                             .lineLimit(1).truncationMode(.tail).frame(width: min(140, natural), alignment: .leading)
                     }
                 }
-                .padding(.leading, 9).padding(.trailing, closable && (on || hover) ? 2 : 9)
+                .padding(.leading, 10).padding(.trailing, closable && (on || hover) ? 2 : 10)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
@@ -274,17 +280,36 @@ struct PaneTab: View {
                 .help("닫기")
             }
         }
-        .foregroundStyle(on ? (active ? Tok.fg : Tok.muted) : Tok.muted)
-        .frame(maxHeight: .infinity)
-        .overlay(alignment: .bottom) {
-            // 아래 칸의 유리(NSView)가 SwiftUI 위에 그려져 선 아래로 내려간 부분이 가려지므로 점은 선 바로 위에 둔다
-            // 고른 칸은 찬 점, 고르지 않은 칸은 속 빈 고리
-            if on {
-                if active { Circle().fill(Tok.accent).frame(width: 8, height: 8).offset(y: -3) }
-                else { Circle().strokeBorder(Tok.dim, lineWidth: 1.5).frame(width: 7, height: 7).offset(y: -3.5) }
+        .frame(height: 28)
+        .foregroundStyle(on ? (active ? Tok.fg : Tok.sub) : Tok.muted)
+        // 고른 탭: 고른 칸은 찬 알약(유리 위의 밝은 면과 옅은 테두리), 고르지 않은 칸은 테두리만. 고르지 않은 탭은 가리킬 때 옅은 알약
+        .background {
+            if on && active {
+                pill.fill(Tok.glassOn).overlay(pill.strokeBorder(Tok.glassLine.color(scheme), lineWidth: 1))
+                    .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.06), radius: 1.5, y: 1)
+            } else if on {
+                pill.strokeBorder(Tok.glassLine.color(scheme), lineWidth: 1)
+            } else if hover {
+                pill.fill(Tok.glassChip)
             }
         }
+        .opacity(dragging ? 0.35 : 1)
+        .frame(maxHeight: .infinity)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.paneTabRects[kind] = $0 }
         .onHover { hover = $0 }
+        // 끌어 옮기기: 5pt 넘게 움직이면 끌기가 된다(누르기만 하면 탭을 고른다)
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 5, coordinateSpace: .named("apisWin"))
+                .onChanged { v in
+                    let drop = model.paneDrop(at: v.location, kind: kind)
+                    model.paneDrag = PaneDragState(kind: kind, from: group, point: v.location, drop: drop)
+                }
+                .onEnded { v in
+                    let drop = model.paneDrop(at: v.location, kind: kind)
+                    model.paneDrag = nil
+                    if let drop { withAnimation(.snappy(duration: 0.22)) { model.dropPane(kind, drop) } }
+                }
+        )
         .contextMenu {
             Button("오른쪽으로 나누기") { split(.h) }.disabled(!canH)
             Button("아래로 나누기") { split(.v) }.disabled(!canV)
@@ -378,4 +403,100 @@ struct PaneOpenRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
     }
+}
+
+/// 탭을 끄는 동안의 표시: 놓일 자리(칸 가장자리면 그쪽 반, 칸 가운데면 칸 전체, 탭 줄이면 넣을 자리의 세로 선)와 손끝을 따라오는 탭
+struct PaneDropOverlay: View {
+    let model: ZoomModel
+    /// 오른쪽 칸의 창 좌표 원점(창 좌표로 기록한 칸 자리를 이 표시의 좌표로 옮긴다)
+    let origin: CGPoint
+    /// 오른쪽 칸의 폭(끄는 탭이 오른쪽 끝에서 잘리지 않게)
+    let width: Double
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let local = { (r: CGRect) in r.offsetBy(dx: -origin.x, dy: -origin.y) }
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            if let drag = model.paneDrag {
+                if let drop = drag.drop { zone(drop, drag: drag, local: local) }
+                // 끄는 탭은 손끝 오른쪽 아래. 칸 오른쪽 끝에 닿으면 손끝 왼쪽으로 넘겨 잘리지 않게 한다
+                let t = PaneTab.label(model, drag.kind)
+                let w = TextMeasure.width(t.name, size: 13, mono: false) + 15 + 7 + 24
+                let x = drag.point.x - origin.x
+                ghost(drag.kind)
+                    .offset(x: x + 12 + w > width - 4 ? x - 12 - w : x + 12, y: drag.point.y - origin.y + 10)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private func zone(_ drop: PaneDrop, drag: PaneDragState, local: (CGRect) -> CGRect) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        switch drop {
+        case .edge(let gid, let edge):
+            if let body = model.paneBodyRects[gid] {
+                let r = local(Self.half(body.insetBy(dx: 6, dy: 6), edge))
+                shape.fill(Tok.accent.color(scheme).opacity(scheme == .dark ? 0.22 : 0.16))
+                    .overlay(shape.strokeBorder(Tok.accent.color(scheme).opacity(0.95), lineWidth: 1.5))
+                    .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+            }
+        case .into(let gid, let index):
+            if let bar = model.paneBarRects[gid], bar.contains(drag.point), let g = model.panes.group(gid) {
+                // 탭 줄: 넣을 자리의 세로 선
+                let x = index < g.tabs.count ? (model.paneTabRects[g.tabs[index]]?.minX ?? bar.minX) - 1
+                    : (g.tabs.last.flatMap { model.paneTabRects[$0]?.maxX } ?? bar.minX + 8) + 1
+                let r = local(CGRect(x: x - 1, y: bar.midY - 11 + (bar.height - PaneSize.bar) / 2, width: 2.5, height: 22))
+                Capsule().fill(Tok.accent).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+            } else if let body = model.paneBodyRects[gid] {
+                let r = local(body.insetBy(dx: 6, dy: 6))
+                shape.fill(Tok.accent.color(scheme).opacity(scheme == .dark ? 0.16 : 0.11))
+                    .overlay(shape.strokeBorder(Tok.accent.color(scheme).opacity(0.85), lineWidth: 1.5))
+                    .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+            }
+        }
+    }
+
+    private func ghost(_ kind: String) -> some View {
+        let t = PaneTab.label(model, kind)
+        let pill = Capsule(style: .continuous)
+        return HStack(spacing: 7) {
+            SVGIcon(d: WinIcon.d(t.icon)).frame(width: 15, height: 15)
+            Text(t.name).font(.system(size: 13)).lineLimit(1).frame(maxWidth: 140)
+        }
+        .foregroundStyle(Tok.fg)
+        .padding(.horizontal, 12).frame(height: 28)
+        .background(pill.fill(Tok.card))
+        .overlay(pill.strokeBorder(Tok.chipLine.color(scheme), lineWidth: 1))
+        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.16), radius: 10, y: 4)
+        .fixedSize()
+    }
+
+    /// 칸 몸통에서 그 가장자리 쪽 반
+    static func half(_ r: CGRect, _ e: PaneEdge) -> CGRect {
+        switch e {
+        case .left: CGRect(x: r.minX, y: r.minY, width: r.width / 2, height: r.height)
+        case .right: CGRect(x: r.midX, y: r.minY, width: r.width / 2, height: r.height)
+        case .top: CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height / 2)
+        case .bottom: CGRect(x: r.minX, y: r.midY, width: r.width, height: r.height / 2)
+        }
+    }
+}
+
+/// SwiftUI 내용을 별도의 NSView로 띄운다: 앞서 붙은 NSView(터미널, 웹뷰, 유리)보다 위에 그려진다. 누르기는 아래로 흘려보낸다
+struct FloatingHost<Content: View>: NSViewRepresentable {
+    let content: Content
+    func makeNSView(context: Context) -> PassThroughHost<Content> {
+        let v = PassThroughHost(rootView: content)
+        v.sizingOptions = []
+        // 창 제목 줄의 안전 영역만큼 내용이 내려가지 않게 한다(칸 자리는 창 좌표 그대로다)
+        v.safeAreaRegions = []
+        return v
+    }
+    func updateNSView(_ v: PassThroughHost<Content>, context: Context) { v.rootView = content }
+}
+
+final class PassThroughHost<Content: View>: NSHostingView<Content> {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
