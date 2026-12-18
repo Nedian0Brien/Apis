@@ -113,14 +113,9 @@ struct PaneGroupView: View {
     }
 
     @ViewBuilder private func content(width: Double) -> some View {
-        let narrow = width < 560
         switch group.current {
-        case "info": SessionInfoPane(model: model)
-        case "term": LiveTermPane(data: model.live.terminal, onPick: { model.pick($0, content: $1) })
-        case "chat": LiveSideChatPane(data: model.live.side)
-        case "browser": LiveBrowserPane(data: model.live.browser, onPick: { model.pick($0, content: $1) })
-        case "files": LiveFilesPane(data: model.live.panes, narrow: narrow, stacked: width < 480, onPick: { model.pick($0, content: $1) })
-        case "changes": LiveChangesPane(data: model.live.panes, narrow: narrow, stacked: width < 480, branch: model.branchName, onPick: { model.pick($0, content: $1) })
+        case "info", "term", "chat", "browser", "files", "changes":
+            PaneBody(model: model, kind: group.current ?? "", width: width)
         case "bench":
             // 작업대가 움직이지 않을 때는 시각을 주지 않는다: 대화 칸만 움직이는 동안 작업대를 다시 그리지 않는다
             BenchPane(model: model, metrics: metrics, now: model.benchBusy ? now : .distantFuture)
@@ -302,18 +297,30 @@ struct PaneTab: View {
         .highPriorityGesture(
             DragGesture(minimumDistance: 5, coordinateSpace: .named("apisWin"))
                 .onChanged { v in
-                    let drop = model.paneDrop(at: v.location, kind: kind)
-                    model.paneDrag = PaneDragState(kind: kind, from: group, point: v.location, drop: drop)
+                    // 창 밖으로 나가면 놓을 때 새 창이 된다: 손끝을 따라 화면 위에 「새 창」 알약을 띄운다
+                    let out = !CGRect(origin: .zero, size: model.winSize).contains(v.location) && PaneWindows.canDetach(model, kind)
+                    if out { PaneWindows.shared.showGhost(model, kind, at: NSEvent.mouseLocation) } else { PaneWindows.shared.hideGhost() }
+                    let drop = out ? nil : model.paneDrop(at: v.location, kind: kind)
+                    model.paneDrag = PaneDragState(kind: kind, from: group, point: v.location, drop: drop, out: out)
                 }
                 .onEnded { v in
-                    let drop = model.paneDrop(at: v.location, kind: kind)
+                    let out = !CGRect(origin: .zero, size: model.winSize).contains(v.location) && PaneWindows.canDetach(model, kind)
+                    PaneWindows.shared.hideGhost()
+                    let drop = out ? nil : model.paneDrop(at: v.location, kind: kind)
                     model.paneDrag = nil
+                    if out { model.detachPane(kind, at: NSEvent.mouseLocation); return }
                     if let drop { withAnimation(.snappy(duration: 0.22)) { model.dropPane(kind, drop) } }
                 }
         )
         .contextMenu {
             Button("오른쪽으로 나누기") { split(.h) }.disabled(!canH)
             Button("아래로 나누기") { split(.v) }.disabled(!canV)
+            if PaneWindows.canDetach(model, kind) {
+                Button("새 창으로 열기") {
+                    let f = PaneWindows.shared.mainWindow?.frame ?? .zero
+                    model.detachPane(kind, at: NSPoint(x: f.maxX - 200, y: f.maxY - 60))
+                }
+            }
             if closable {
                 Divider()
                 Button("닫기", action: close)
@@ -353,12 +360,13 @@ struct PaneOpenList: View {
             }
             ForEach(ZoomModel.paneItems, id: \.kind) { item in
                 let here = group.tabs.contains(item.kind)
-                let elsewhere = !here && model.panes.group(holding: item.kind) != nil
+                let windowed = model.detachedPanes.contains(item.kind)
+                let elsewhere = !here && (windowed || model.panes.group(holding: item.kind) != nil)
                 Button {
                     if here { model.selectPane(item.kind, in: group.id) } else { model.openPane(item.kind, in: group.id) }
                     done()
                 } label: {
-                    PaneOpenRow(icon: item.icon, name: item.name, note: item.note, tag: here ? "열림" : elsewhere ? "옮겨 오기" : nil)
+                    PaneOpenRow(icon: item.icon, name: item.name, note: item.note, tag: here ? "열림" : windowed ? "창에서 가져오기" : elsewhere ? "옮겨 오기" : nil)
                 }
                 .buttonStyle(.plain)
             }
@@ -425,8 +433,11 @@ struct PaneDropOverlay: View {
                 let t = PaneTab.label(model, drag.kind)
                 let w = TextMeasure.width(t.name, size: 13, mono: false) + 15 + 7 + 24
                 let x = drag.point.x - origin.x
-                ghost(drag.kind)
-                    .offset(x: x + 12 + w > width - 4 ? x - 12 - w : x + 12, y: drag.point.y - origin.y + 10)
+                // 창 밖이면 화면 위의 알약(PaneWindows)이 손끝을 따라간다
+                if !drag.out {
+                    PaneGhost(model: model, kind: drag.kind)
+                        .offset(x: x + 12 + w > width - 4 ? x - 12 - w : x + 12, y: drag.point.y - origin.y + 10)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -460,21 +471,6 @@ struct PaneDropOverlay: View {
         }
     }
 
-    private func ghost(_ kind: String) -> some View {
-        let t = PaneTab.label(model, kind)
-        let pill = Capsule(style: .continuous)
-        return HStack(spacing: 7) {
-            SVGIcon(d: WinIcon.d(t.icon)).frame(width: 15, height: 15)
-            Text(t.name).font(.system(size: 13)).lineLimit(1).frame(maxWidth: 140)
-        }
-        .foregroundStyle(Tok.fg)
-        .padding(.horizontal, 12).frame(height: 28)
-        .background(pill.fill(Tok.card))
-        .overlay(pill.strokeBorder(scheme == .dark ? Color.white.opacity(0.14) : Tok.chipLine.color(scheme), lineWidth: 1))
-        .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.16), radius: 9, y: 3)
-        .fixedSize()
-    }
-
     /// 칸 몸통에서 그 가장자리 쪽 반
     static func half(_ r: CGRect, _ e: PaneEdge) -> CGRect {
         switch e {
@@ -501,4 +497,24 @@ struct FloatingHost<Content: View>: NSViewRepresentable {
 
 final class PassThroughHost<Content: View>: NSHostingView<Content> {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+/// 칸 하나의 내용(작업대와 빈 칸 목록 밖의 것): 오른쪽 칸과 떼어 낸 창이 함께 쓴다
+struct PaneBody: View {
+    let model: ZoomModel
+    let kind: String
+    let width: Double
+
+    var body: some View {
+        let narrow = width < 560
+        switch kind {
+        case "info": SessionInfoPane(model: model)
+        case "term": LiveTermPane(data: model.live.terminal, onPick: { model.pick($0, content: $1) })
+        case "chat": LiveSideChatPane(data: model.live.side)
+        case "browser": LiveBrowserPane(data: model.live.browser, onPick: { model.pick($0, content: $1) })
+        case "files": LiveFilesPane(data: model.live.panes, narrow: narrow, stacked: width < 480, onPick: { model.pick($0, content: $1) })
+        case "changes": LiveChangesPane(data: model.live.panes, narrow: narrow, stacked: width < 480, branch: model.branchName, onPick: { model.pick($0, content: $1) })
+        default: EmptyView()
+        }
+    }
 }

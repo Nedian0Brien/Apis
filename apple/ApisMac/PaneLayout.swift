@@ -30,6 +30,8 @@ struct PaneDragState: Equatable {
     var from: UUID
     var point: CGPoint
     var drop: PaneDrop?
+    /// 손끝이 대화 창 밖이고 뗄 수 있는 탭이다: 놓으면 새 창이 된다
+    var out = false
 }
 
 struct PaneGroup: Codable, Equatable, Identifiable, Sendable {
@@ -167,13 +169,35 @@ extension ZoomModel {
 
     /// 그 종류가 지금 보이는지(어느 칸에서든 고른 탭)
     func paneVisible(_ kind: String) -> Bool {
-        rightShown && panes.groups.contains { $0.current == kind }
+        detachedPanes.contains(kind) || rightShown && panes.groups.contains { $0.current == kind }
+    }
+
+    /// 탭을 칸에서 떼어 따로 띄운 창으로 옮긴다(화면 자리에). 칸이 비면 정리하고, 오른쪽 칸 전체가 비면 세션 정보로 돌아간다
+    func detachPane(_ kind: String, at point: NSPoint) {
+        guard PaneWindows.canDetach(self, kind) else { return }
+        if let g = panes.group(holding: kind) {
+            panes = panes.updating(g.id) { g in
+                let i = g.tabs.firstIndex(of: kind) ?? 0
+                g.tabs.removeAll { $0 == kind }
+                if g.current == kind { g.current = g.tabs.isEmpty ? nil : g.tabs[min(i, g.tabs.count - 1)] }
+            }
+            panes = panes.pruned([g.id]) ?? .initial
+            if panes.group(focusedGroup) == nil { focusedGroup = panes.groups[0].id }
+            savePanes()
+        }
+        if !detachedPanes.contains(kind) { detachedPanes.append(kind) }
+        PaneWindows.shared.open(self, kind, at: point)
     }
 
     /// 연다: 다른 칸에 열려 있으면 그 탭을 이 칸으로 옮긴다. 칸을 주지 않으면 이미 열린 곳에서 고르고, 없으면 고른 칸에 연다.
     func openPane(_ kind: String, in target: UUID? = nil) {
         guard PaneNode.known.contains(kind) else { return }
         rightShown = true
+        // 따로 띄운 창에 있으면 창을 닫고 칸으로 가져온다
+        if detachedPanes.contains(kind) {
+            detachedPanes.removeAll { $0 == kind }
+            PaneWindows.shared.close(kind)
+        }
         if target == nil, let g = panes.group(holding: kind) {
             panes = panes.updating(g.id) { $0.current = kind }
             focusedGroup = g.id
@@ -248,6 +272,15 @@ extension ZoomModel {
         let parts = spec.split(separator: ">")
         guard parts.count == 2, let from = panes.group(holding: String(parts[0])) else { return }
         let kind = String(parts[0])
+        // `term>out`: 창 오른쪽 밖으로 끄는 중, `term>window`: 창 밖에 놓았다(새 창)
+        if parts[1] == "out" || parts[1] == "window" {
+            let p = CGPoint(x: winSize.width + 90, y: winSize.height * 0.4)
+            guard let screen = PaneWindows.shared.screenPoint(p) else { return }
+            if parts[1] == "window" { detachPane(kind, at: screen); return }
+            paneDrag = PaneDragState(kind: kind, from: from.id, point: p, drop: nil, out: true)
+            PaneWindows.shared.showGhost(self, kind, at: screen)
+            return
+        }
         let target = parts[1].split(separator: ":")
         guard target.count == 2, let i = Int(target[0]), panes.groups.indices.contains(i) else { return }
         let g = panes.groups[i]

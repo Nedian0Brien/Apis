@@ -113,13 +113,14 @@ struct MarkOverlay: View {
             DispatchQueue.main.async { shown = true; if let key = model.overlayKey { hot = MarkRole.all.first { $0.key == key }?.face } }
         }
         .onExitCommand { close() }
+        .onChange(of: model.overlayCloseTick) { close() }
     }
 
     private func close() {
         hot = nil
         shown = false
         model.overlayKey = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { model.overlayOpen = false; model.overlayFrom = nil }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { model.overlayOpen = false; model.overlayFrom = nil; model.overlayChip = nil }
     }
 
     // MARK: 큰 마크와 면

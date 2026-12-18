@@ -35,6 +35,13 @@ struct ZoomScreen: View {
                         minX: WindowView.sideWidth(model, size, board: model.zoom < 0.5),
                         maxX: model.zoom < 0.5 ? nil : m.sideW + m.talkW,
                         lift: model.overlayFrom.map { $0.width > 80 ? 104 : 0 } ?? 0)
+                    // 연 칩은 흐림 위에 눌린 모양으로 남는다: 무엇을 눌러 열렸는지 보이고, 다시 누르면 닫힌다
+                    if let chip = model.overlayChip {
+                        ModelChip(model: model, mark: chip.mark, compact: chip.compact, pressed: true)
+                            .fixedSize()
+                            .position(x: chip.rect.midX, y: chip.rect.midY)
+                            .transition(.opacity)
+                    }
                 }
 
                 // 첫 실행 안내: 날아다니는 마크, 빛의 선, 마크 옆의 말
@@ -78,6 +85,8 @@ struct ZoomScreen: View {
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .onAppear { model.winSize = size }
+            .onChange(of: size) { _, s in model.winSize = s }
             .coordinateSpace(.named("apisWin"))
             .guideSpot("screen", model)
             .clipped()

@@ -68,6 +68,14 @@ final class ZoomModel {
     var paneDrag: PaneDragState?
     /// 커진 마크가 나오는 자리(창 좌표의 마크 상자). nil이면 대화 받침의 레일 마크에서 나온다
     var overlayFrom: CGRect?
+    /// 커진 마크를 연 모델 칩(열린 동안 눌린 칩을 그 자리 흐림 위에 얹는다)
+    var overlayChip: ChipSpot?
+    /// 커진 마크를 닫아 달라는 요청(눌린 칩을 다시 눌렀다). 커진 마크가 닫는 움직임을 맡는다
+    var overlayCloseTick = 0
+    /// 오른쪽 칸에서 떼어 내 따로 띄운 창의 종류
+    var detachedPanes: [String] = []
+    /// 대화 창 내용의 크기(탭을 창 밖으로 끌었는지 가린다)
+    @ObservationIgnored var winSize: CGSize = .zero
     /// 칸반 받침과 새 티켓 화면의 마크 자리(모델 칩을 누르면 그 마크가 커진다)
     @ObservationIgnored var markRects: [String: CGRect] = [:]
     /// 칸 몸통·머리줄·탭의 자리(창 좌표). 끄는 동안 놓일 자리를 찾는 데만 쓴다
