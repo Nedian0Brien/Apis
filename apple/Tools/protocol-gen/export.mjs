@@ -11,6 +11,7 @@ const { z } = require("zod");
 const M = { ...(await import(pathToFileURL(distPath).href)) };
 // 예약 작업 스키마는 messages.js가 다시 내보내지 않는다
 Object.assign(M, await import(pathToFileURL(path.join(path.dirname(distPath), "schedule/rpc-schemas.js")).href));
+Object.assign(M, await import(pathToFileURL(path.join(path.dirname(distPath), "speech/rpc-schemas.js")).href));
 const names = readFileSync(new URL("./messages.txt", import.meta.url), "utf8")
   .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
