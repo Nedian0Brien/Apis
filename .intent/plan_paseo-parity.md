@@ -26,5 +26,10 @@ date: 2026-12-18
 
 ## 진행 상태
 
-- 0: 원본 병합(`01965166e`) 완료 — server typecheck·build, Apis 데몬 테스트 57개, ApisKit 실데몬 테스트 통과. 프로토콜 전부 생성 완료 — ApisKit·Mac·iPhone 빌드, 기존 타입 이름 유지. 대조표: 세 영역 작성, 원본 최신 보강 중.
+- 0: 원본 병합(`01965166e`) 완료 — server typecheck·build, Apis 데몬 테스트 57개, ApisKit 실데몬 테스트 통과. 프로토콜 전부 생성 완료 — ApisKit·Mac·iPhone 빌드, 기존 타입 이름 유지. 대조표 `docs/paseo-parity/` 완료(697줄).
 - 화면 확인에 쓸 작업 계정(`agentworkspace`)이 로그인돼 있지 않다. Dennis의 로그인이 필요하다.
+
+## 단계 중에 확인할 것
+
+- 원본은 로컬 데몬 접속을 private IPC로 바꿨고, localhost TCP 연결은 네트워크 인증을 거친다. Apis는 `ws://127.0.0.1:포트`로 붙으므로 데몬 비밀번호를 걸면 막힐 수 있다. 3단계(호스트·연결)에서 확인한다.
+- 취소선: 원본은 `~~`만 인정한다. Apis는 `~` 하나도 취소선으로 그린다. 1단계 렌더링에서 맞춘다.
