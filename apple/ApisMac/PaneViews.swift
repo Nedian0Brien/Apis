@@ -155,30 +155,18 @@ struct CodeText: View {
 
 // MARK: 오른쪽 칸
 
-/// 오른쪽 칸: 고른 탭의 내용. 작업대(bench)는 6단계의 캔버스다.
+/// 오른쪽 칸: 칸 나무(`RightPanes.swift`). 창 맨 위부터 그리며, 맨 위 칸의 머리줄이 제목 줄 높이다.
 struct RightPane: View {
     let model: ZoomModel
     let metrics: WindowMetrics
     let now: Date
 
     var body: some View {
-        Group {
-            switch model.rightTab {
-            case "term": LiveTermPane(data: model.live.terminal, onPick: { model.pick($0, content: $1) })
-            case "chat": LiveSideChatPane(data: model.live.side)
-            case "browser": LiveBrowserPane(data: model.live.browser, onPick: { model.pick($0, content: $1) })
-            case "files": LiveFilesPane(data: model.live.panes, narrow: metrics.narrow, onPick: { model.pick($0, content: $1) })
-            case "changes": LiveChangesPane(data: model.live.panes, narrow: metrics.narrow, branch: model.branchName, onPick: { model.pick($0, content: $1) })
-            // 새 탭: 이 칸에서 열 수 있는 것을 고른다
-            case "pick": PaneLauncher(model: model)
-            // 작업대가 움직이지 않을 때는 시각을 주지 않는다: 대화 칸만 움직이는 동안 작업대를 다시 그리지 않는다
-            default: BenchPane(model: model, metrics: metrics, now: model.benchBusy ? now : .distantFuture)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // 사이드바와 같은 유리. 내용을 담은 판(카드, diff 상자, 터미널)은 그 위에 불투명하게 놓인다
-        .background { PaneGlass(shot: Tok.panel) }
-        .clipped()
+        PaneNodeView(model: model, metrics: metrics, node: model.panes, now: now, top: true, trailing: true, leading: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // 사이드바와 같은 유리. 내용을 담은 판(카드, diff 상자, 터미널)은 그 위에 불투명하게 놓인다
+            .background { PaneGlass(shot: Tok.panel) }
+            .clipped()
     }
 }
 

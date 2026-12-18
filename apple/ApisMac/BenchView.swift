@@ -5,13 +5,12 @@ import SwiftUI
 extension ZoomModel {
     /// 작업대 칸의 자리(창 좌표)
     func benchRect(_ size: CGSize) -> CGRect? {
-        let m = metrics(size)
-        guard m.right, rightTab == "bench", zoom > 0.98 else { return nil }
-        let x = m.sideW + m.talkW
-        return CGRect(x: x, y: WindowMetrics.top, width: size.width - x, height: size.height - WindowMetrics.top)
+        // 작업대 칸이 실제로 그려진 자리: 나눈 다른 칸 위의 휠·핀치·클릭이 작업대로 새지 않는다
+        guard metrics(size).right, paneVisible("bench"), zoom > 0.98, let r = benchFrame, r.width > 1 else { return nil }
+        return r
     }
     func benchState(_ size: CGSize, at now: Date) -> BenchState {
-        let r = benchRect(size) ?? CGRect(x: 0, y: 0, width: max(1, size.width - metrics(size).sideW - metrics(size).talkW), height: size.height - WindowMetrics.top)
+        let r = benchRect(size) ?? benchFrame ?? CGRect(x: 0, y: 0, width: max(1, size.width - metrics(size).sideW - metrics(size).talkW), height: size.height - WindowMetrics.top)
         return bench.state(now: now.timeIntervalSinceReferenceDate, size: r.size)
     }
     /// 작업대에서 짚은 것(다음 요청에 함께 전해질 줄)

@@ -37,7 +37,7 @@ final class WheelInput {
                 guard let model = WheelInput.shared.model, model.zoom > 0.98 else { return nil }
                 let m = model.metrics(size)
                 guard m.right, point.x >= m.sideW + m.talkW else { return nil }
-                if model.rightTab == "bench" {
+                if let r = model.benchRect(size), r.contains(point) {
                     let d = precise ? 1.0 : 40.0
                     model.benchWheel(dx: -rawX * d, dy: -rawY * d, command: command, at: point, in: size)
                     return true

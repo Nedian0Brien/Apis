@@ -189,6 +189,8 @@ final class PaneData {
 struct LiveChangesPane: View {
     @Bindable var data: PaneData
     let narrow: Bool
+    /// 아주 좁은 칸(나눈 칸 등): 파일 목록을 diff 위로 올린다
+    var stacked = false
     let branch: String?
     /// 짚기: 다음 요청에 함께 간다
     var onPick: (CtxLine, String) -> Void = { _, _ in }
@@ -222,7 +224,7 @@ struct LiveChangesPane: View {
                 Button { Task { await data.loadDiff() } } label: { SVGIcon(d: WinIcon.d("reload")).frame(width: 13, height: 13).foregroundStyle(Tok.muted) }
                     .buttonStyle(.plain).padding(.leading, 6)
             }
-            HStack(spacing: 0) {
+            (stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(data.files) { f in
@@ -271,8 +273,9 @@ struct LiveChangesPane: View {
                     }
                     .padding(.vertical, 10).padding(.horizontal, 8)
                 }
-                .frame(width: narrow ? 200 : 250)
-                .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
+                .frame(width: stacked ? nil : narrow ? 200 : 250)
+                .frame(maxWidth: stacked ? .infinity : nil, maxHeight: stacked ? min(150, Double(data.files.count) * 42 + 20) : nil)
+                .overlay(alignment: stacked ? .bottom : .trailing) { Rectangle().fill(Tok.line).frame(width: stacked ? nil : 1, height: stacked ? 1 : nil) }
 
                 // 카드는 칸 폭에 맞고(오른쪽 여백 14), 긴 줄은 카드 안에서 옆으로 민다
                 GeometryReader { g in
@@ -354,6 +357,8 @@ var pickLabel: some View {
 struct LiveFilesPane: View {
     @Bindable var data: PaneData
     let narrow: Bool
+    /// 아주 좁은 칸: 파일 나무를 파일 내용 위로 올린다
+    var stacked = false
     var onPick: (CtxLine, String) -> Void = { _, _ in }
 
     var body: some View {
@@ -372,7 +377,7 @@ struct LiveFilesPane: View {
                         .buttonStyle(.plain)
                 }
             }
-            HStack(spacing: 0) {
+            (stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(data.rows, id: \.entry.path) { row in
@@ -392,8 +397,9 @@ struct LiveFilesPane: View {
                     }
                     .padding(.vertical, 10).padding(.horizontal, 8)
                 }
-                .frame(width: narrow ? 190 : 220)
-                .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
+                .frame(width: stacked ? nil : narrow ? 190 : 220)
+                .frame(maxWidth: stacked ? .infinity : nil, maxHeight: stacked ? 200 : nil)
+                .overlay(alignment: stacked ? .bottom : .trailing) { Rectangle().fill(Tok.line).frame(width: stacked ? nil : 1, height: stacked ? 1 : nil) }
 
                 ScrollView([.vertical, .horizontal]) {
                     if let text = data.fileText {

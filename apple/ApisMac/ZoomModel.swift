@@ -59,7 +59,11 @@ final class ZoomModel {
     /// 창 틀: 사이드바와 오른쪽 칸을 열었는지, 오른쪽 칸에서 고른 탭, 사이드바를 상태별로 묶는지.
     var sidebarShown = true
     var rightShown = true
-    var rightTab = "bench"
+    /// 오른쪽 칸의 배치(`PaneLayout.swift`). 처음에는 세션 정보 하나
+    var panes: PaneNode = ZoomModel.loadPanes()
+    var focusedGroup = UUID()
+    /// 작업대 칸이 그려진 자리(창 좌표). 작업대가 보이지 않으면 nil
+    var benchFrame: CGRect?
     var groupByState = false
     /// 대화 줄을 접어 작업대를 넓게 쓴다
     var railMini = false
@@ -153,7 +157,11 @@ final class ZoomModel {
         boardDock.captionRest = ""
         goal = zoom
         level = zoom.rounded()
-        if let right = defaults.string(forKey: "right") { if right == "none" { rightShown = false } else { rightTab = right } }
+        // 예전 저장값(`right`)은 숨김 여부만 이어받는다. 고른 탭은 이제 칸 배치(`rightLayout`)가 맡는다
+        if defaults.string(forKey: "right") == "none" { rightShown = false }
+        // `-shotlayout <배치>`: 확인용 배치(저장하지 않는다)
+        if let spec = defaults.string(forKey: "shotlayout") { Self.panesPinned = true; panes = Self.panes(spec: spec) }
+        focusedGroup = panes.groups[0].id
         Task { @MainActor [weak self] in self.map { live.attach($0) } }
     }
 
@@ -280,7 +288,7 @@ final class ZoomModel {
     func pendingLines(_ size: CGSize, at now: Date) -> [CtxLine] {
         // 탭에서 짚은 것과(어느 탭이든) 작업대에서 짚은 것(작업대 탭일 때)
         // 붙인 그림은 받침 안의 꼬리표로 서므로 여기에는 짚은 글만
-        picks.filter { $0.image == nil }.map(\.line) + (rightShown && rightTab == "bench" ? benchPending(size, at: now) : [])
+        picks.filter { $0.image == nil }.map(\.line) + (paneVisible("bench") ? benchPending(size, at: now) : [])
     }
 
     /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
@@ -474,7 +482,7 @@ final class ZoomModel {
                     // 그림은 받침 안의 꼬리표라 여기 줄에는 짚은 글만 있다
                     let texts = picks.filter { $0.image == nil }
                     let tabCount = texts.count
-                    if i < tabCount { unattach("img:" + texts[i].id.uuidString) } else if rightTab == "bench" { benchPendingTap(i - tabCount, onIcon: lp.x < ChatMetrics.rail + 22, size: size) }
+                    if i < tabCount { unattach("img:" + texts[i].id.uuidString) } else if paneVisible("bench") { benchPendingTap(i - tabCount, onIcon: lp.x < ChatMetrics.rail + 22, size: size) }
                     return
                 }
             }

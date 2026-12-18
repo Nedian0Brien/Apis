@@ -181,10 +181,10 @@ extension ParityCheck {
         if wants("launcher") {
             if let id = main { m.select(ticket: id) }
             m.snap(to: 1)
-            m.rightTab = "pick"
+            m.splitPane(m.focusedPaneGroup.id, axis: .h, moving: nil)
             await pause(1)
             shot("launcher")
-            m.rightTab = "bench"
+            m.closeGroup(m.focusedGroup)
         }
 
         // 정리: 시험 레포(/tmp/apis-parity, /tmp/apis-dogfood)에서 만든 티켓만. cleanup-list는 보기만 한다

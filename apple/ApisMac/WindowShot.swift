@@ -36,7 +36,7 @@ enum WindowShot {
                 try? await Task.sleep(for: .seconds(2))
             }
             // `-shotpick YES`: 브라우저 탭이면 그 페이지를 짚는다(다음 요청에 함께 전해질 줄에 오른다)
-            if d.bool(forKey: "shotpick"), model.rightTab == "browser" {
+            if d.bool(forKey: "shotpick"), model.paneVisible("browser") {
                 let b = model.live.browser
                 try? await Task.sleep(for: .seconds(1.5))
                 let s = await b.snapshot()

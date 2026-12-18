@@ -97,18 +97,18 @@ struct WindowView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12 * (1 - e)))
                         .offset(x: box.minX, y: box.minY)
                     }
-                    VStack(spacing: 0) {
-                        TitleBar(model: model, metrics: m)
-                            .frame(height: WindowMetrics.top)
-                        HStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            TitleBar(model: model, metrics: m)
+                                .frame(height: WindowMetrics.top)
                             Group {
                                 if m.mini { MiniRail(model: model, now: now) } else { Talk(model: model, metrics: m, now: now) }
                             }
-                            .frame(width: m.talkW)
-                            if m.right {
-                                // 오른쪽 칸: 고른 탭의 내용(새 탭, 작업대, 브라우저, 파일, 변경, 터미널, 사이드 채팅)
-                                RightPane(model: model, metrics: m, now: now)
-                            }
+                        }
+                        .frame(width: m.talkW)
+                        if m.right {
+                            // 오른쪽 칸: 창 맨 위부터. 칸마다 머리줄(탭, +, 나누기)과 고른 탭의 내용(세션 정보, 작업대, 변경 …)
+                            RightPane(model: model, metrics: m, now: now)
                         }
                     }
                     .frame(width: mainW, height: size.height, alignment: .topLeading)
@@ -641,74 +641,24 @@ struct TitleBar: View {
     let metrics: WindowMetrics
     @Environment(\.colorScheme) private var scheme
 
-    /// 오른쪽 칸에 열어 둔 탭: 종류, 이름, 그림, 이름의 모양(주소·파일은 고정폭)
-    /// 실제 데몬일 때의 탭 이름: 파일 탭은 연 파일의 이름, 아직 붙지 않은 탭은 종류의 이름.
-    @MainActor static func liveTabs(_ model: ZoomModel) -> [(String, String, String, Bool)] {
-        let file = model.live.panes.filePath.map { ($0 as NSString).lastPathComponent } ?? "파일"
-        return [("bench", "작업대", "bench", false), ("browser", model.live.browser.title.isEmpty == false ? model.live.browser.title : "브라우저", "web", false), ("files", file, "code", model.live.panes.filePath != nil),
-                ("changes", "변경", "diff", false), ("term", model.live.terminal.terminals.first { $0.id == model.live.terminal.current }?.name ?? "터미널", "term", true), ("chat", "사이드 채팅", "chat", false)]
-    }
     static let levels = ["칸반", "대화", "사이에 한 말", "과정 전부"]
 
     var body: some View {
-        HStack(spacing: 0) {
-            HStack(spacing: 10) {
-                if metrics.sideW == 0 { Lights().padding(.trailing, 6) }
-                BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
-                Text(model.currentName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
-                // 브랜치: 티켓 폴더의 지금 브랜치
-                if !metrics.mini && (!metrics.narrow || !metrics.right), let branch = model.branchName {
-                    HStack(spacing: 6) {
-                        SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
-                        Text(branch).font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
-                    }
-                    .padding(.horizontal, 9).frame(height: 26)
-                    .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))
-                }
-                if !metrics.mini {
-                    Spacer(minLength: 0)
-                    zoomControl
-                }
-                if !metrics.right { BarButton(icon: "panel", on: false) { model.rightShown = true } }
-            }
-            .padding(.leading, 14).padding(.trailing, 14)
-            .fixedSize(horizontal: metrics.mini, vertical: false)
-            .frame(width: metrics.right && !metrics.mini ? metrics.talkW : nil)
-            .frame(maxWidth: metrics.right ? nil : .infinity, maxHeight: .infinity)
-            // 제목 줄 아래 선: 둥근 판 안에서만 긋는다
-            .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1).padding(.horizontal, PaperShape.inset) }
-
-            if metrics.right {
-                HStack(spacing: 0) {
-                    // 탭이 칸보다 넓으면 탭 줄이 오른쪽에서 잘리고, 칸 단추는 늘 보인다
-                    HStack(spacing: 2) {
-                        ForEach(Self.liveTabs(model), id: \.0) { tab in
-                            let off = false
-                            TabItem(tab: tab, on: model.rightTab == tab.0, narrow: metrics.narrow) { model.rightTab = tab.0 }
-                                .opacity(off ? 0.4 : 1)
-                                .allowsHitTesting(!off)
-                        }
-                        // 새 탭: 고르는 동안에는 그림 없는 「새 탭」이 고른 탭으로 붙는다
-                        if model.rightTab == "pick" {
-                            TabItem(tab: ("pick", "새 탭", "", false), on: true, narrow: false) {}
-                        }
-                        BarButton(icon: "plus", on: model.rightTab == "pick", size: 15, glass: true) { model.rightTab = "pick" }
-                            .padding(.leading, 2)
-                            .help("새 탭")
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    .clipped()
-                    BarButton(icon: "panel", on: true, glass: true) { model.rightShown = false }
-                        .padding(.leading, 2)
-                }
-                .padding(.leading, 14).padding(.trailing, 10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // 오른쪽 칸의 탭 줄: 아래 칸과 같은 유리
-                .background { PaneGlass(shot: Tok.panelTop) }
-                .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
+        // 대화 칸의 제목 줄. 오른쪽 칸의 탭 줄은 칸마다 따로 있다(`PaneHeader`).
+        // 작업대 넓게(대화 줄 접음)에서는 84pt 레일에 신호등 자리만 남고, 사이드바 단추와 이름은 오른쪽 맨 위 칸의 머리줄 앞에 선다
+        HStack(spacing: 10) {
+            if metrics.sideW == 0 { Lights().padding(.trailing, 6) }
+            if !metrics.mini {
+                TitleLead(model: model, metrics: metrics)
+                Spacer(minLength: 0)
+                zoomControl
+                if !metrics.right { BarButton(icon: "panel", on: false) { model.rightShown = true }.help("오른쪽 칸 열기") }
             }
         }
+        .padding(.leading, 14).padding(.trailing, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        // 제목 줄 아래 선: 둥근 판 안에서만 긋는다
+        .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1).padding(.horizontal, PaperShape.inset) }
         .padding(.top, PaperShape.inset)
         .frame(height: WindowMetrics.top)
         .zIndex(3)
@@ -772,41 +722,25 @@ struct BarButton: View {
 }
 
 /// 오른쪽 칸의 탭: 그림과 이름(주소·파일은 고정폭 12.5, 최대 150), 고른 탭은 글자가 진하고 아래에 포인트 색 점(8)과 닫기.
-struct TabItem: View {
-    let tab: (String, String, String, Bool)
-    let on: Bool
-    let narrow: Bool
-    let action: () -> Void
+/// 제목 줄 앞의 묶음: 사이드바 단추, 티켓 이름, 브랜치
+struct TitleLead: View {
+    let model: ZoomModel
+    let metrics: WindowMetrics
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                if !tab.2.isEmpty { SVGIcon(d: WinIcon.d(tab.2)).frame(width: 15, height: 15) }
-                if !narrow || on {
-                    // 글 길이만큼, 150을 넘으면 말줄임
-                    let natural = TextMeasure.width(tab.1, size: tab.3 ? 12.5 : 13, mono: tab.3) + 0.5
-                    Text(tab.1)
-                        .font(tab.3 ? .system(size: 12.5, design: .monospaced) : .system(size: 13))
-                        .tracking(tab.3 ? TextMeasure.monoTracking(12.5) : 0)
-                        .lineLimit(1).truncationMode(.tail).frame(width: min(150, natural), alignment: .leading)
+        HStack(spacing: 10) {
+            BarButton(icon: "sidebar", on: metrics.sideW > 0) { model.sidebarShown.toggle() }
+            Text(model.currentName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
+            // 브랜치: 티켓 폴더의 지금 브랜치
+            if !metrics.mini && (!metrics.narrow || !metrics.right), let branch = model.branchName {
+                HStack(spacing: 6) {
+                    SVGIcon(d: WinIcon.d("branch")).frame(width: 13, height: 13).foregroundStyle(Tok.muted)
+                    Text(branch).font(.system(size: 12, design: .monospaced)).foregroundStyle(Tok.sub)
                 }
-                if on {
-                    SVGIcon(d: WinIcon.d("x")).frame(width: 10, height: 10).foregroundStyle(Tok.dim)
-                        .frame(width: 16, height: 16).padding(.leading, -1).padding(.trailing, -3)
-                }
+                .padding(.horizontal, 9).frame(height: 26)
+                .background(Tok.chip, in: RoundedRectangle(cornerRadius: 8))
             }
-            .foregroundStyle(on ? Tok.fg : Tok.muted)
-            .padding(.horizontal, 9).frame(height: 44)
-            .overlay(alignment: .bottom) {
-                if on {
-                    // 아래 칸의 유리(NSView)가 SwiftUI 위에 그려져 선 아래로 내려간 부분이 가려지므로 점은 선 바로 위에 둔다
-                    Circle().fill(Tok.accent).frame(width: 8, height: 8)
-                        .offset(y: -3)
-                }
-            }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 }
 
