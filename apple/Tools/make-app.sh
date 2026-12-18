@@ -150,5 +150,12 @@ if [[ $INSTALL == 1 ]]; then
   pkill -f "$DEST/Contents/Resources/runtime/node" 2>/dev/null || true
   rm -rf "$DEST"
   ditto "$APP" "$DEST"
+  # Dock은 번들 ID로 LaunchServices가 가리키는 앱에서 아이콘을 읽는다. 워크트리 빌드가 등록된 채 지워지면
+  # 빈 기본 아이콘이 뜨므로, 설치본 밖의 Apis 등록을 걷고 설치본을 다시 등록한다(intent_panes-drag)
+  LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  "$LSR" -dump 2>/dev/null | sed -nE 's/^path: +(.*\/Apis[^/]*\.app) \(0x[0-9a-f]+\)$/\1/p' | sort -u | while read -r p; do
+    [[ "$p" != "$DEST" ]] && "$LSR" -u "$p" 2>/dev/null || true
+  done
+  "$LSR" -f "$DEST"
   echo "설치: $DEST"
 fi
