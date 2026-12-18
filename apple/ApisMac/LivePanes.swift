@@ -274,7 +274,10 @@ struct LiveChangesPane: View {
                 .frame(width: narrow ? 200 : 250)
                 .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
 
-                ScrollView([.vertical, .horizontal]) {
+                // 카드는 칸 폭에 맞고(오른쪽 여백 14), 긴 줄은 카드 안에서 옆으로 민다
+                GeometryReader { g in
+                let cardW = max(120, g.size.width - 28)
+                ScrollView(.vertical) {
                     if let f = data.files.first(where: { $0.path == data.selected }) {
                         VStack(spacing: 0) {
                             HStack(spacing: 6) {
@@ -291,8 +294,13 @@ struct LiveChangesPane: View {
                             .padding(.horizontal, 12).frame(height: 36)
                             .background(Tok.panelTop)
                             .overlay(alignment: .bottom) { Rectangle().fill(Tok.chipLine).frame(height: 1) }
-                            DiffBox(lines: f.lines.prefix(1500).map { ($0.mark, $0.old, $0.new, $0.text, "") })
+                            ScrollView(.horizontal) {
+                                DiffBox(lines: f.lines.prefix(1500).map { ($0.mark, $0.old, $0.new, $0.text, "") })
+                                    .frame(minWidth: cardW, alignment: .leading)
+                            }
+                            .scrollIndicators(.automatic)
                         }
+                        .frame(width: cardW)
                         .background(Tok.panel)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tok.chipLine, lineWidth: 1))
@@ -300,6 +308,7 @@ struct LiveChangesPane: View {
                     } else if let err = data.diffError {
                         Text(err).font(.system(size: 13)).foregroundStyle(Tok.muted).padding(20)
                     }
+                }
                 }
             }
             if let note = data.note {
