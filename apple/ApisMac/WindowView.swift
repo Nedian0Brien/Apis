@@ -76,6 +76,7 @@ struct WindowView: View {
                             NewTicketLayer(model: model, size: CGSize(width: mainW, height: size.height), now: now)
                         }
                     }
+                        .paper(model.guide == nil)
                         .scaleEffect(1 - 0.02 * e, anchor: UnitPoint(x: from.midX / mainW, y: from.midY / size.height))
                         .opacity(1 - e)
                         .allowsHitTesting(e < 0.02)
@@ -110,7 +111,8 @@ struct WindowView: View {
                         }
                     }
                     .frame(width: mainW, height: size.height, alignment: .topLeading)
-                    .background(Tok.panel)
+                    // 대화 칸(제목 줄의 왼쪽 + 대화)만 둥근 판이다. 둘레와 오른쪽 칸 사이로 창 뒤의 유리가 보인다
+                    .background(alignment: .topLeading) { PaperCard(height: size.height).frame(width: m.talkW, height: size.height) }
                     .environment(\.paneGlassOff, e < 1)
                     // 판의 폭에 맞춰 줄인 대화 화면: 판 밖으로 나가는 아래쪽은 판의 모양으로 잘린다
                     .scaleEffect(e >= 1 ? 1 : k, anchor: .topLeading)
@@ -129,19 +131,23 @@ struct WindowView: View {
                 if model.settingsOpen {
                     SettingsView(model: model)
                         .frame(width: mainW, height: size.height)
+                        .paper()
                         .transition(.opacity)
                 }
                 if model.schedulesOpen {
                     ScheduleView(model: model, data: model.live.schedules)
                         .frame(width: mainW, height: size.height)
+                        .paper()
                         .transition(.opacity)
                 }
             }
             .frame(width: mainW, height: size.height, alignment: .topLeading)
         }
         .frame(width: size.width, height: size.height)
-        // 첫 실행 안내 중에는 사이드바가 숨어 창 전체가 판의 바탕이다
-        .background(model.guide != nil ? Tok.bg : Tok.panel)
+        // 창 뒤 전체가 유리이고 가운데 판들이 그 위에 놓인다. 첫 실행 안내 중에는 사이드바가 숨어 창 전체가 판의 바탕이다
+        .background {
+            if model.guide != nil { Rectangle().fill(Tok.bg) } else { PaneGlass(shot: Tok.bg) }
+        }
         // 작은 마크: 레일 마크에서 갈라져 나와 작업대로 갔다가 돌아온다(재생 중)
     }
 }
@@ -169,8 +175,8 @@ struct Talk: View {
         let shown = model.benchState(size, at: now).shown
         let selectedTurn = layout.turns.indices.contains(shown) ? layout.turns[shown].id : nil
         ZStack(alignment: .topLeading) {
-            LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0), .init(color: Tok.panel.color(scheme), location: 1)],
-                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 200 / max(200, size.height - WindowMetrics.top)))
+            // 바탕(위쪽 200pt가 옅게 밝은 판)은 WindowView의 `PaperCard`가 깐다
+            Color.clear
             // 새로 놓인 줄이 움직이는 동안에는 대화 줄만 프레임마다 다시 그린다(창 전체는 그대로)
             // 창이 보이지 않으면(가려짐, 숨김, 다른 Space) 멈춘다. 보이면 그 시각의 모습으로 다시 그린다
             TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !model.chatMoving || !AppActivity.shared.visible)) { context in
@@ -319,6 +325,8 @@ struct Sidebar: View {
                 .font(.system(size: 12)).foregroundStyle(Tok.muted)
                 .padding(.horizontal, 10).padding(.top, 10)
             }
+            // 티켓이 많으면 목록만 스크롤된다(위의 단추와 아래의 프로젝트 추가·설정은 제자리에 있다)
+            ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) {
                 if model.groupByState {
                     ForEach(Tickets.columns, id: \.0) { st, name in
@@ -354,8 +362,10 @@ struct Sidebar: View {
                     }
                 }
             }
-            .padding(.top, 6)
-            Spacer(minLength: 0)
+            .padding(.top, 6).padding(.bottom, 8)
+            }
+            .scrollIndicators(.automatic)
+            .frame(maxHeight: .infinity)
             VStack(spacing: 2) {
                 SideButton(icon: "plus", text: "프로젝트 추가", action: { model.addProject() })
                 SideButton(icon: "host", text: AppTools.remoteHost ?? "이 Mac", small: model.connectionLabel)
@@ -366,7 +376,6 @@ struct Sidebar: View {
         .padding(.horizontal, 10).padding(.bottom, 10)
         .frame(maxHeight: .infinity, alignment: .top)
         .background { PaneGlass() }
-        .overlay(alignment: .trailing) { Rectangle().fill(Tok.line).frame(width: 1) }
     }
 }
 
@@ -396,6 +405,39 @@ struct PaneGlass: View {
             return v
         }
         func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+    }
+}
+
+/// 가운데 판의 모양: 놓인 자리에서 `inset`만큼 안으로 들어간 둥근 사각형. 둘레로 창 뒤의 유리가 보여 판이 유리 위에 떠 있다.
+struct PaperShape: Shape {
+    static let inset = 6.0
+    static let radius = 12.0
+    func path(in rect: CGRect) -> Path {
+        Path(roundedRect: rect.insetBy(dx: Self.inset, dy: Self.inset), cornerRadius: Self.radius, style: .continuous)
+    }
+}
+
+/// 대화 칸의 바탕: 둥근 판. 위쪽(제목 줄 + 200pt)이 옅게 밝다(.talk).
+struct PaperCard: View {
+    let height: Double
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        PaperShape()
+            .fill(LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0),
+                                         .init(color: Tok.panel.color(scheme), location: min(1, (WindowMetrics.top + 200) / max(1, height)))],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay { PaperShape().stroke(Tok.line, lineWidth: 1) }
+    }
+}
+
+extension View {
+    /// 가운데 판(칸반, 새 티켓, 설정, 예약 작업)을 둥근 판 모양으로 자르고 테두리를 긋는다.
+    @ViewBuilder func paper(_ on: Bool = true) -> some View {
+        if on {
+            self.clipShape(PaperShape()).overlay { PaperShape().stroke(Tok.line, lineWidth: 1).allowsHitTesting(false) }
+        } else {
+            self
+        }
     }
 }
 
@@ -593,7 +635,9 @@ struct TitleBar: View {
             .padding(.leading, 14).padding(.trailing, 12)
             .fixedSize(horizontal: metrics.mini, vertical: false)
             .frame(width: metrics.right && !metrics.mini ? metrics.talkW : nil)
-            .frame(maxWidth: metrics.right ? nil : .infinity)
+            .frame(maxWidth: metrics.right ? nil : .infinity, maxHeight: .infinity)
+            // 제목 줄 아래 선: 둥근 판 안에서만 긋는다
+            .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1).padding(.horizontal, PaperShape.inset) }
 
             if metrics.right {
                 HStack(spacing: 0) {
@@ -623,12 +667,10 @@ struct TitleBar: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // 오른쪽 칸의 탭 줄: 아래 칸과 같은 유리
                 .background { PaneGlass(shot: Tok.panelTop) }
-                .overlay(alignment: .leading) { Rectangle().fill(Tok.line).frame(width: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
             }
         }
         .frame(height: WindowMetrics.top)
-        .background(Tok.panelTop)
-        .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
         .zIndex(3)
     }
 
@@ -761,7 +803,6 @@ struct MiniRail: View {
                     .offset(x: 15, y: lineH + 8)
             }
         }
-        .background(LinearGradient(stops: [.init(color: Tok.panelTop.color(scheme), location: 0), .init(color: Tok.panel.color(scheme), location: 1)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.25)))
     }
 
     /// 노드의 자리(%): 예시 대화에서 센다. 턴 사이 2, 도구마다 1, 답 1.4.
