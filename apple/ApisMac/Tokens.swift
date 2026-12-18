@@ -1,13 +1,13 @@
 // 처음에는 apple/parity/tokens.py가 시안에서 만들었다(생성기는 지금 레포에 없다).
 // 다크 모드의 바탕 계열(bg, panel, panelTop, line, railLine, bubble·chip·node·card·inset·grid·term과 그 선, edgeLo)은
-// 양옆 칸이 유리가 된 뒤 가운데가 순검정으로 튀어 시안 값에서 0x16씩 올렸다(intent_glass-panels).
+// 양옆 칸이 유리가 된 뒤 가운데가 순검정으로 튀어 시안 값에서 0x16씩 올렸다. bg는 칸반이 대화 칸과 어긋나지 않게 1a1a1c로 더 올렸다(intent_glass-panels).
 // 출처: design 레포 works/2026-11-apis-logo의 chat-input.html, src/chat_kit.css, src/canvas.css, src/canvas_hand.css
 import SwiftUI
 
 /// 시안의 색 토큰. 이름은 CSS 변수 이름을 낙타 꼴로 바꾼 것이다(--accent-text → accentText).
 enum Tok {
     /// --bg (chat-input.html)
-    static let bg = ThemeColor(light: Color(hex: 0xf3f4f5), dark: Color(hex: 0x161616))
+    static let bg = ThemeColor(light: Color(hex: 0xf3f4f5), dark: Color(hex: 0x1a1a1c))
     /// --panel (chat-input.html)
     static let panel = ThemeColor(light: Color(hex: 0xffffff), dark: Color(hex: 0x202022))
     /// --panel-top (chat-input.html)

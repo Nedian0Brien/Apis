@@ -73,7 +73,7 @@ struct BenchPane: View {
             let s = model.bench.state(now: t, size: size)
             let cam = Bench.camera(s, at: t)
             ZStack(alignment: .topLeading) {
-                DotGrid(cam: cam).fill(Tok.grid)
+                DotGrid(cam: cam).fill(ThemeColor(light: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 0.14), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.12)))
                 World(state: s, cam: cam, now: t, bench: model.bench, editing: model.bench.editing)
                 // 고정한 것: 캔버스에서 떠올라 도구 줄 위 오른쪽에 붙는다(화면 구성 시안의 benchFit)
                 ForEach(Array(s.order.filter { s.items[$0]?.pinned == true }.enumerated()), id: \.element) { i, id in

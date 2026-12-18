@@ -84,6 +84,8 @@ struct LiveTermPane: View {
                 TerminalHost(hub: data.hub, terminalId: id, fg: Tok.fg.color(scheme), bg: Tok.panel.color(scheme))
                     .id(id)
                     .padding(.leading, 12).padding(.top, 8)
+                    // 유리 위에 칸 폭 전체로 옅은 판을 깐다(Terminal.app의 반투명 바탕처럼). 바탕화면 색에 글자가 묻히지 않는다
+                    .background(Tok.panel.color(scheme).opacity(0.6))
             } else if let note = data.note {
                 Text(note).font(.system(size: 13)).foregroundStyle(Tok.muted).padding(20)
                 Spacer(minLength: 0)

@@ -313,15 +313,15 @@ struct LiveChangesPane: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5)).foregroundStyle(Tok.fg)
                     .padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
-                    .background(Tok.card, in: RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: 1))
+                    .background(Tok.glassChip, in: RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.glassLine, lineWidth: 1))
                     .onSubmit { Task { await data.commitPicked() } }
                 Button { Task { await data.createPR() } } label: { ChipButton(text: data.busy == "PR 만들기" ? "PR 만드는 중" : "PR 만들기") }
                     .buttonStyle(.plain).disabled(data.busy != nil)
                 Button { Task { await data.push() } } label: { ChipButton(text: data.busy == "푸시" ? "푸시하는 중" : "푸시") }
                     .buttonStyle(.plain).disabled(data.busy != nil)
                 Button { Task { await data.commitPicked() } } label: {
-                    ChipButton(text: data.busy == "커밋" ? "커밋하는 중" : data.excluded.isEmpty ? "커밋" : "\(data.files.count - data.excluded.intersection(data.files.map(\.path)).count)개 커밋", pri: true)
+                    ChipButton(text: data.busy == "커밋" ? "커밋하는 중" : data.excluded.isEmpty ? "커밋" : "\(data.files.count - data.excluded.intersection(data.files.map(\.path)).count)개 커밋", pri: !data.files.isEmpty)
                 }
                     .buttonStyle(.plain).disabled(data.busy != nil || data.files.isEmpty)
             }

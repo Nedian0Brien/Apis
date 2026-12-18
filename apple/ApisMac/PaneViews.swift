@@ -121,7 +121,7 @@ struct ChipButton: View {
         }
         .padding(.horizontal, 10).frame(height: 28)
         .background(pri ? Tok.go : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.chipLine, lineWidth: pri ? 0 : 1))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.glassLine, lineWidth: pri ? 0 : 1))
         .fixedSize()
     }
 }
