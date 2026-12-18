@@ -264,6 +264,7 @@ struct KanbanDock: View {
             mark: {
                 CreatureView(mood: model.boardDock.text.isEmpty ? .awake : .listen, seed: 11, hops: model.boardAppHops, keys: model.keystrokes)
                     .frame(width: 54, height: 54)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.markRects["board"] = $0 }
                     .guideSpot("dockMark", model)
                     // 첫 실행 안내에서 마크가 날아다니는 동안 받침의 마크 자리는 비어 있다
                     .opacity(model.guide?.flyShown == true ? 0 : 1)
@@ -278,7 +279,7 @@ struct KanbanDock: View {
             onAttach: { model.chooseAttachments() },
             listening: Dictation.shared.listening,
             topLine: false,
-            picker: AnyView(ModelChip(model: model, compact: width < 520))
+            picker: AnyView(ModelChip(model: model, mark: "board", compact: width < 520))
         )
     }
 }

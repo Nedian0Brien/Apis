@@ -66,6 +66,10 @@ final class ZoomModel {
     var benchFrame: CGRect?
     /// 끌고 있는 탭과 놓일 자리(intent_panes-drag)
     var paneDrag: PaneDragState?
+    /// 커진 마크가 나오는 자리(창 좌표의 마크 상자). nil이면 대화 받침의 레일 마크에서 나온다
+    var overlayFrom: CGRect?
+    /// 칸반 받침과 새 티켓 화면의 마크 자리(모델 칩을 누르면 그 마크가 커진다)
+    @ObservationIgnored var markRects: [String: CGRect] = [:]
     /// 칸 몸통·머리줄·탭의 자리(창 좌표). 끄는 동안 놓일 자리를 찾는 데만 쓴다
     @ObservationIgnored var paneBodyRects: [UUID: CGRect] = [:]
     @ObservationIgnored var paneBarRects: [UUID: CGRect] = [:]

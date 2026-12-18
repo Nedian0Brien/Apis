@@ -288,7 +288,8 @@ struct PaneTab: View {
                 pill.fill(Tok.glassOn).overlay(pill.strokeBorder(Tok.glassLine.color(scheme), lineWidth: 1))
                     .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.06), radius: 1.5, y: 1)
             } else if on {
-                pill.strokeBorder(Tok.glassLine.color(scheme), lineWidth: 1)
+                // 고르지 않은 칸: 테두리만(유리 위에서 보이도록 글자색 계열로 한 단 진하게)
+                pill.strokeBorder(Tok.dim.color(scheme).opacity(scheme == .dark ? 0.55 : 0.6), lineWidth: 1)
             } else if hover {
                 pill.fill(Tok.glassChip)
             }
@@ -439,7 +440,7 @@ struct PaneDropOverlay: View {
             if let body = model.paneBodyRects[gid] {
                 let r = local(Self.half(body.insetBy(dx: 6, dy: 6), edge))
                 shape.fill(Tok.accent.color(scheme).opacity(scheme == .dark ? 0.22 : 0.16))
-                    .overlay(shape.strokeBorder(Tok.accent.color(scheme).opacity(0.95), lineWidth: 1.5))
+                    .overlay(shape.strokeBorder(Tok.accent.color(scheme).opacity(0.95), lineWidth: 2))
                     .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
             }
         case .into(let gid, let index):
@@ -447,12 +448,13 @@ struct PaneDropOverlay: View {
                 // 탭 줄: 넣을 자리의 세로 선
                 let x = index < g.tabs.count ? (model.paneTabRects[g.tabs[index]]?.minX ?? bar.minX) - 1
                     : (g.tabs.last.flatMap { model.paneTabRects[$0]?.maxX } ?? bar.minX + 8) + 1
-                let r = local(CGRect(x: x - 1, y: bar.midY - 11 + (bar.height - PaneSize.bar) / 2, width: 2.5, height: 22))
-                Capsule().fill(Tok.accent).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+                // 탭 알약과 같은 높이(28), 탭 줄 가운데(맨 위 칸은 위 여백만큼 내려간다)
+                let r = local(CGRect(x: x - 1, y: bar.midY - 14 + (bar.height - PaneSize.bar) / 2, width: 2, height: 28))
+                Capsule().fill(scheme == .dark ? Tok.accent.color(scheme) : Color(hex: 0x5a7396)).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
             } else if let body = model.paneBodyRects[gid] {
                 let r = local(body.insetBy(dx: 6, dy: 6))
-                shape.fill(Tok.accent.color(scheme).opacity(scheme == .dark ? 0.16 : 0.11))
-                    .overlay(shape.strokeBorder(Tok.accent.color(scheme).opacity(0.85), lineWidth: 1.5))
+                shape.fill(Tok.accent.color(scheme).opacity(scheme == .dark ? 0.16 : 0.14))
+                    .overlay(shape.strokeBorder(Tok.accent.color(scheme).opacity(0.9), lineWidth: 2))
                     .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
             }
         }
@@ -468,8 +470,8 @@ struct PaneDropOverlay: View {
         .foregroundStyle(Tok.fg)
         .padding(.horizontal, 12).frame(height: 28)
         .background(pill.fill(Tok.card))
-        .overlay(pill.strokeBorder(Tok.chipLine.color(scheme), lineWidth: 1))
-        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.16), radius: 10, y: 4)
+        .overlay(pill.strokeBorder(scheme == .dark ? Color.white.opacity(0.14) : Tok.chipLine.color(scheme), lineWidth: 1))
+        .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.16), radius: 9, y: 3)
         .fixedSize()
     }
 

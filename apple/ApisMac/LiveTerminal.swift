@@ -47,24 +47,34 @@ struct LiveTermPane: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneBar {
-                ForEach(data.terminals) { t in
-                    let on = t.id == data.current
-                    Button { data.current = t.id } label: {
-                        HStack(spacing: 6) {
-                            SVGIcon(d: WinIcon.d("term")).frame(width: 12, height: 12)
-                            Text(t.name).font(.mono(12.5)).monoTrack(12.5).lineLimit(1)
+                // 셸이 하나면 이름은 칸의 탭이 이미 보이므로 셸 줄에는 두지 않는다. 여럿일 때만 칸 탭보다 한 단 약한 글자와 밑줄로 고른다(intent_panes-drag)
+                if data.terminals.count > 1 {
+                    ForEach(data.terminals) { t in
+                        let on = t.id == data.current
+                        Button { data.current = t.id } label: {
+                            HStack(spacing: 6) {
+                                SVGIcon(d: WinIcon.d("term")).frame(width: 12, height: 12)
+                                Text(t.name).font(.mono(12.5)).monoTrack(12.5).lineLimit(1)
+                            }
+                            .foregroundStyle(on ? Tok.fg : Tok.muted)
+                            .padding(.horizontal, 8).frame(height: 28)
+                            .overlay(alignment: .bottom) {
+                                if on { Capsule().fill(Tok.accent).frame(height: 2).padding(.horizontal, 8) }
+                            }
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(on ? Tok.fg : Tok.sub)
-                        .padding(.horizontal, 10).frame(height: 28)
-                        .background(on ? Tok.glassChip : ThemeColor(light: .clear, dark: .clear), in: RoundedRectangle(cornerRadius: 7))
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 Button { Task { try? await data.add() } } label: {
-                    SVGIcon(d: WinIcon.d("plus")).frame(width: 13, height: 13).foregroundStyle(Tok.muted).frame(width: 28, height: 28).contentShape(Rectangle())
+                    HStack(spacing: 5) {
+                        SVGIcon(d: WinIcon.d("plus")).frame(width: 13, height: 13)
+                        if data.terminals.count <= 1 { Text("셸").font(.system(size: 12.5)) }
+                    }
+                    .foregroundStyle(Tok.muted).padding(.horizontal, 7).frame(height: 28).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help("셸 하나 더")
                 Spacer(minLength: 0)
                 if let id = data.current {
                     Button {

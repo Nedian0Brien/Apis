@@ -237,7 +237,7 @@ struct Talk: View {
                 onAttach: { model.chooseAttachments() },
                 listening: Dictation.shared.listening,
                 topLine: !model.markAway,
-                picker: AnyView(ModelChip(model: model, compact: metrics.columnWidth < 520))
+                picker: AnyView(ModelChip(model: model, mark: nil, compact: metrics.columnWidth < 520))
             )
             .offset(x: x, y: 18 + viewport)
 

@@ -49,8 +49,11 @@ struct MarkOverlay: View {
     @State private var hot: Int?
     @State private var shown = false
 
-    init(model: ZoomModel, size: CGSize, origin: CGPoint) {
-        self.model = model; self.size = size; self.origin = origin
+    /// 출발하는 마크의 크기(대화 받침의 레일 마크, 새 티켓 화면의 큰 마크)
+    let startSize: Double
+
+    init(model: ZoomModel, size: CGSize, origin: CGPoint, startSize: Double = ChatMetrics.mark) {
+        self.model = model; self.size = size; self.origin = origin; self.startSize = startSize
     }
     @Environment(\.colorScheme) private var scheme
 
@@ -83,7 +86,7 @@ struct MarkOverlay: View {
                 // 큰 마크: 레일 마크의 자리와 크기에서 출발한다
                 bigMark
                     .frame(width: d, height: d)
-                    .scaleEffect(open ? 1 : ChatMetrics.mark / d)
+                    .scaleEffect(open ? 1 : startSize / d / k)
                     .offset(x: open ? 0 : (origin.x - cx) / k, y: open ? 0 : (origin.y - cy) / k)
                     .animation(open ? .timingCurve(0.22, 1, 0.36, 1, duration: 0.46) : .timingCurve(0.4, 0, 0.6, 1, duration: 0.3), value: open)
 
@@ -108,7 +111,7 @@ struct MarkOverlay: View {
         hot = nil
         shown = false
         model.overlayKey = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { model.overlayOpen = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { model.overlayOpen = false; model.overlayFrom = nil }
     }
 
     // MARK: 큰 마크와 면

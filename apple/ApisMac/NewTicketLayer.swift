@@ -44,7 +44,7 @@ struct NewTicketLayer: View {
                     onAttach: { model.chooseAttachments() },
                     listening: Dictation.shared.listening,
                     topLine: false,
-                    picker: AnyView(ModelChip(model: model, compact: dockW < 520)),
+                    picker: AnyView(ModelChip(model: model, mark: "new", compact: dockW < 520)),
                     bare: true
                 )
                 HStack(spacing: 14) {
@@ -61,6 +61,7 @@ struct NewTicketLayer: View {
             CreatureView(mood: sending ? .prep : state.text.isEmpty ? .awake : .listen, seed: 11, gulps: model.boardAppHops, keys: model.keystrokes,
                          backCorner: Tok.card, listenBelow: true, calm: true)
                 .frame(width: Self.markSize, height: Self.markSize)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.markRects["new"] = $0 }
                 .position(mark)
                 .opacity(model.homeFlight ? 0 : 1)
         }

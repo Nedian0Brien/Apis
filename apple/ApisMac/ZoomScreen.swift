@@ -26,9 +26,12 @@ struct ZoomScreen: View {
                 // 마크를 누르면 커지는 마크(여섯 면). 레일 마크의 가운데에서 나온다
                 if model.overlayOpen {
                     let m = model.metrics(size)
-                    MarkOverlay(model: model, size: size, origin: CGPoint(
-                        x: m.columnX + ChatMetrics.rail / 2,
-                        y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2))
+                    // 모델 칩으로 열면 그 컴포저의 마크(칸반 받침, 새 티켓 화면)에서 그 크기로 나온다
+                    MarkOverlay(model: model, size: size,
+                        origin: model.overlayFrom.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(
+                            x: m.columnX + ChatMetrics.rail / 2,
+                            y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2),
+                        startSize: model.overlayFrom.map { min($0.width, $0.height) } ?? ChatMetrics.mark)
                 }
 
                 // 첫 실행 안내: 날아다니는 마크, 빛의 선, 마크 옆의 말
