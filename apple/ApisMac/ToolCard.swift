@@ -71,7 +71,8 @@ struct ToolCard: View {
         .frame(height: 13 * 1.62 + 4)
         .background(step.kind.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
         .overlay { if running { Shimmer(now: now).clipShape(RoundedRectangle(cornerRadius: 6)) } }
-        .fixedSize()
+        // 가로는 레이아웃이 카드 안쪽으로 묶은 폭(`cardBox`)을 따르고, 넘치면 줄임표로 끝난다
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 결과(`.ts`): 고친 줄 수와 다섯 칸, 아니면 결과 글(실패하면 벽돌색).

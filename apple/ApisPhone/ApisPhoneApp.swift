@@ -12,6 +12,9 @@ struct ApisPhoneApp: App {
     var body: some Scene {
         WindowGroup {
             PhoneRoot(model: model)
+                #if DEBUG
+                .task { if UserDefaults.standard.bool(forKey: "measurecheck") { MeasureCheck.run() } }
+                #endif
         }
     }
 }

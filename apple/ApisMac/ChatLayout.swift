@@ -55,13 +55,39 @@ enum TextMeasure {
         // 마크다운은 그리는 글과 같은 모양(기호를 걷고, 코드는 고정폭)으로 잰다.
         let base = attributes(size, mono: mono, weight: .regular)
         let string = !mono && ChatMarkdown.hasMarkup(text) ? ChatMarkdown.measured(text, size: size, attributes: base) : NSAttributedString(string: text, attributes: base)
+        #if os(iOS)
+        // iOS의 `Text`는 한글을 낱말 단위로 꺾고 마지막 줄에 낱말 하나만 남기지 않는다(`lineBreakStrategy.standard`).
+        // CoreText는 한글 글자 사이에서도 꺾어 줄 수를 적게 세므로, 같은 규칙을 따르는 TextKit으로 센다.
+        let count = Self.textKitLines(string, width: width)
+        lineCounts[key] = count
+        return count
+        #else
         let setter = CTFramesetterCreateWithAttributedString(string)
         let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 100_000), transform: nil)
         let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), path, nil)
         let count = max(1, CFArrayGetCount(CTFrameGetLines(frame)))
         lineCounts[key] = count
         return count
+        #endif
     }
+
+    #if os(iOS)
+    private static func textKitLines(_ string: NSAttributedString, width: Double) -> Int {
+        let styled = NSMutableAttributedString(attributedString: string)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakStrategy = .standard
+        styled.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: styled.length))
+        let storage = NSTextStorage(attributedString: styled)
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: 100_000))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        var count = 0
+        layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, _, _, _, _ in count += 1 }
+        return max(1, count)
+    }
+    #endif
 }
 
 /// 대화 줄의 치수. 시안의 채팅 부품(design `src/chat_kit`, 원본 `chat-levels.html`·`chat-tools.html`)의 CSS 값이다.
