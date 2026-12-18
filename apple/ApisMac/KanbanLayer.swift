@@ -175,7 +175,7 @@ struct KanbanTop: View {
             .background(Tok.panel, in: RoundedRectangle(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tok.line, lineWidth: 1))
         }
-        .padding(.leading, 14).padding(.trailing, 12)
+        .padding(.leading, 14).padding(.trailing, 14)
         .padding(.top, PaperShape.inset)
         .frame(height: WindowMetrics.top)
         .background(Tok.panelTop)

@@ -104,7 +104,7 @@ struct NewTicketTop: View {
             Text("새 티켓").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tok.fg)
             Spacer(minLength: 0)
         }
-        .padding(.leading, 14).padding(.trailing, 12)
+        .padding(.leading, 14).padding(.trailing, 14)
         .padding(.top, PaperShape.inset)
         .frame(height: WindowMetrics.top)
     }

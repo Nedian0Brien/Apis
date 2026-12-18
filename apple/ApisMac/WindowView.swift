@@ -671,7 +671,7 @@ struct TitleBar: View {
                 }
                 if !metrics.right { BarButton(icon: "panel", on: false) { model.rightShown = true } }
             }
-            .padding(.leading, 14).padding(.trailing, 12)
+            .padding(.leading, 14).padding(.trailing, 14)
             .fixedSize(horizontal: metrics.mini, vertical: false)
             .frame(width: metrics.right && !metrics.mini ? metrics.talkW : nil)
             .frame(maxWidth: metrics.right ? nil : .infinity, maxHeight: .infinity)
