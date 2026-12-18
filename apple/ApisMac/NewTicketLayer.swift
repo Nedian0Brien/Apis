@@ -55,6 +55,8 @@ struct NewTicketLayer: View {
                 .padding(.leading, 4)
             }
             .frame(width: dockW)
+            // 커진 마크가 열린 동안 받침은 뒤로 물러난다(흐림이 받침의 반만 덮어 경계가 어색하지 않게). 연 칩은 흐림 위에 따로 얹는다
+            .opacity(model.overlayOpen ? 0.25 : 1).animation(.easeOut(duration: 0.2), value: model.overlayOpen)
             .offset(x: (size.width - dockW) / 2, y: top)
             // 캐릭터가 가운데: 마크가 판 위 경계에 걸터앉아 말을 기다린다.
             // 쓰기 시작하면 귀를 기울이고(listen) 글자마다 끄덕이며, 시키면 삼키고 일할 채비를 한다(prep). 대화로 들어갈 때는 날아가는 마크가 대신 선다

@@ -80,12 +80,37 @@ struct HandHex: View {
 /// 오른쪽 칸의 도구 줄(.pbar): 높이 44, 안쪽 12, 사이 6, 아래 선.
 struct PaneBar<Content: View>: View {
     @ViewBuilder let content: Content
+    /// 떼어 낸 창에서는 도구 줄이 창의 제목 줄을 겸한다: 신호등 자리를 비우고 칸 이름과 티켓 이름을 앞에 둔다
+    @Environment(\.paneWindowTitle) private var title
     var body: some View {
-        HStack(spacing: 6) { content }
+        HStack(spacing: 6) {
+            if let title {
+                HStack(spacing: 6) {
+                    Text(title.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tok.fg)
+                    if !title.ticket.isEmpty {
+                        Text(title.ticket).font(.system(size: 12.5)).foregroundStyle(Tok.muted)
+                    }
+                }
+                .lineLimit(1).truncationMode(.tail)
+                .padding(.leading, 66).padding(.trailing, 10)
+                .layoutPriority(-1)
+            }
+            content
+        }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 44)
             .overlay(alignment: .bottom) { Rectangle().fill(Tok.line).frame(height: 1) }
+    }
+}
+
+/// 떼어 낸 창의 제목(칸 이름, 티켓 이름): 칸의 도구 줄이 받아 제목 줄을 겸한다
+struct PaneWindowTitle: Equatable { var name: String; var ticket: String }
+private struct PaneWindowTitleKey: EnvironmentKey { static let defaultValue: PaneWindowTitle? = nil }
+extension EnvironmentValues {
+    var paneWindowTitle: PaneWindowTitle? {
+        get { self[PaneWindowTitleKey.self] }
+        set { self[PaneWindowTitleKey.self] = newValue }
     }
 }
 

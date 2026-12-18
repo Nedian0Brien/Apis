@@ -74,6 +74,8 @@ final class ZoomModel {
     var overlayCloseTick = 0
     /// 오른쪽 칸에서 떼어 내 따로 띄운 창의 종류
     var detachedPanes: [String] = []
+    /// 끌어서 정한 오른쪽 칸의 폭(nil이면 담긴 것에 맞춘다)
+    var rightWidthPref: Double? = UserDefaults.standard.object(forKey: "rightWidth") as? Double
     /// 대화 창 내용의 크기(탭을 창 밖으로 끌었는지 가린다)
     @ObservationIgnored var winSize: CGSize = .zero
     /// 칸반 받침과 새 티켓 화면의 마크 자리(모델 칩을 누르면 그 마크가 커진다)
@@ -310,7 +312,21 @@ final class ZoomModel {
     }
 
     /// 창의 자리(사이드바, 대화 칸, 오른쪽 칸).
-    func metrics(_ size: CGSize) -> WindowMetrics { WindowMetrics(size: size, sidebar: sidebarShown, right: rightShown, mini: railMini) }
+    func metrics(_ size: CGSize) -> WindowMetrics { WindowMetrics(size: size, sidebar: sidebarShown, right: rightShown, mini: railMini, rightW: rightWidthWant) }
+
+    /// 오른쪽 칸의 폭: 끌어서 정한 폭이 있으면 그 폭, 없으면 담긴 것에 맞춘다.
+    /// 세션 정보·사이드 채팅처럼 좁은 것만 있으면 400, 작업대·브라우저·변경·파일·터미널이 있거나 좌우로 나눴으면 대화 칸 뒤의 남는 자리 전부(nil)
+    var rightWidthWant: Double? {
+        if let rightWidthPref { return rightWidthPref }
+        let wide: Set<String> = ["bench", "browser", "changes", "files", "term"]
+        if panes.kinds.contains(where: wide.contains) { return nil }
+        if case .split(_, .h, _, _, _) = panes { return nil }
+        return 400
+    }
+
+    func saveRightWidth() {
+        if let rightWidthPref { UserDefaults.standard.set(rightWidthPref, forKey: "rightWidth") } else { UserDefaults.standard.removeObject(forKey: "rightWidth") }
+    }
 
     /// 사이드바의 티켓: 지금 보는 티켓은 받침의 상태(묻는 중, 일하는 중, 쉬는 중)와 그 장면의 한 줄을 따른다.
     var ticketRows: [TicketRow] {

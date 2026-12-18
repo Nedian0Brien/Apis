@@ -281,6 +281,8 @@ struct KanbanDock: View {
             topLine: false,
             picker: AnyView(ModelChip(model: model, mark: "board", compact: width < 520))
         )
+        // 커진 마크가 열린 동안 받침은 뒤로 물러난다(흐림이 받침의 반만 덮어 경계가 어색하지 않게). 연 칩은 흐림 위에 따로 얹는다
+        .opacity(model.overlayOpen ? 0.25 : 1).animation(.easeOut(duration: 0.2), value: model.overlayOpen)
     }
 }
 

@@ -37,22 +37,33 @@ final class PaneWindows: NSObject, NSWindowDelegate {
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.titlebarAppearsTransparent = true
+        // 제목은 칸의 도구 줄이 그린다(제목 줄과 도구 줄을 한 줄로). 시스템 제목은 윈도 메뉴·미션 컨트롤에만 쓰인다
+        w.titleVisibility = .hidden
+        w.titlebarSeparatorStyle = .none
         w.isReleasedWhenClosed = false
-        w.title = PaneTab.label(model, kind).name
+        w.title = "\(PaneTab.label(model, kind).name) — \(model.currentName)"
         w.minSize = NSSize(width: PaneSize.minW, height: PaneSize.minH + 40)
         w.contentView = NSHostingView(rootView: DetachedPane(model: model, kind: kind))
         w.delegate = self
         w.identifier = NSUserInterfaceItemIdentifier("pane-\(kind)")
-        var frame = NSRect(x: point.x - 80, y: point.y + 14 - size.height, width: size.width, height: size.height)
-        if let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? NSScreen.main {
-            frame = w.constrainFrameRect(frame, to: screen)
-            let v = screen.visibleFrame
+        // 손끝이 새 창 제목 줄의 가운데에 오게 놓고, 화면의 쓸 수 있는 자리 안쪽 20에 들어오게 민다
+        var frame = NSRect(x: point.x - size.width / 2, y: point.y + 22 - size.height, width: size.width, height: size.height)
+        let screen = NSScreen.screens.first { $0.frame.contains(point) } ?? PaneWindows.shared.mainWindow?.screen ?? NSScreen.main
+        if let v = screen?.visibleFrame.insetBy(dx: 20, dy: 20) {
+            frame.size.width = min(frame.width, v.width); frame.size.height = min(frame.height, v.height)
             frame.origin.x = min(max(frame.origin.x, v.minX), v.maxX - frame.width)
             frame.origin.y = min(max(frame.origin.y, v.minY), v.maxY - frame.height)
         }
         w.setFrame(frame, display: false)
         windows[kind] = w
+        for name in [NSWindow.didResizeNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: w, queue: .main) { [weak w] _ in
+                MainActor.assumeIsolated { if let w { PaneWindows.placeLights(w) } }
+            }
+        }
         w.makeKeyAndOrderFront(nil)
+        PaneWindows.placeLights(w)
+        DispatchQueue.main.async { PaneWindows.placeLights(w) }
     }
 
     /// 창을 닫는다(칸으로 가져올 때). 닫히며 떼어 낸 목록에서 빠진다
@@ -60,8 +71,23 @@ final class PaneWindows: NSObject, NSWindowDelegate {
         windows[kind]?.close()
     }
 
+    /// 신호등을 도구 줄(44)의 가운데 높이로 내린다
+    static func placeLights(_ w: NSWindow) {
+        guard !w.styleMask.contains(.fullScreen) else { return }
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.standardWindowButton($0) }
+        guard buttons.count == 3, let bar = buttons[0].superview else { return }
+        let gap = 8.0
+        var x = 14.0
+        for b in buttons {
+            let y = bar.bounds.height - 22 - b.frame.height / 2
+            if b.frame.origin != NSPoint(x: x, y: y) { b.setFrameOrigin(NSPoint(x: x, y: y)) }
+            x += b.frame.width + gap
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let w = notification.object as? NSWindow, let kind = windows.first(where: { $0.value === w })?.key else { return }
+        NotificationCenter.default.removeObserver(self, name: nil, object: w)
         windows[kind] = nil
         model?.detachedPanes.removeAll { $0 == kind }
     }
@@ -83,7 +109,7 @@ final class PaneWindows: NSObject, NSWindowDelegate {
             p.level = .floating
             p.ignoresMouseEvents = true
             p.collectionBehavior = [.canJoinAllSpaces, .transient]
-            let host = NSHostingView(rootView: PaneGhost(model: model, kind: kind, caption: "새 창").padding(14))
+            let host = NSHostingView(rootView: PaneGhostWindow(model: model, kind: kind).padding(18))
             host.sizingOptions = [.intrinsicContentSize]
             p.contentView = host
             p.setContentSize(host.fittingSize)
@@ -91,8 +117,8 @@ final class PaneWindows: NSObject, NSWindowDelegate {
             ghostKind = kind
         }
         guard let p = ghostPanel else { return }
-        // 손끝 오른쪽 아래(그림자 여백 14를 뺀다)
-        p.setFrameTopLeftPoint(NSPoint(x: point.x + 12 - 14, y: point.y - 10 + 14))
+        // 작은 창의 제목 줄 가운데가 손끝에 오게(그림자 여백 18을 뺀다)
+        p.setFrameTopLeftPoint(NSPoint(x: point.x - PaneGhostWindow.size.width / 2 - 18, y: point.y + 14 + 18))
         if !p.isVisible { p.orderFrontRegardless() }
     }
 
@@ -116,15 +142,20 @@ struct DetachedPane: View {
     let kind: String
 
     var body: some View {
+        let name = PaneTab.label(model, kind).name
         GeometryReader { geo in
-            PaneBody(model: model, kind: kind, width: geo.size.width)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.top, 30)
-                .clipped()
+            VStack(spacing: 0) {
+                // 세션 정보에는 도구 줄이 없어 제목만 든 줄을 둔다
+                if kind == "info" { PaneBar { Spacer(minLength: 0) } }
+                PaneBody(model: model, kind: kind, width: geo.size.width)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .clipped()
+            }
+            .environment(\.paneWindowTitle, PaneWindowTitle(name: name, ticket: model.currentName))
         }
         .background(PaneGlass())
         .ignoresSafeArea()
-        .onChange(of: PaneTab.label(model, kind).name, initial: true) { _, name in PaneWindows.shared.retitle(kind, name) }
+        .onChange(of: "\(name) — \(model.currentName)", initial: true) { _, title in PaneWindows.shared.retitle(kind, title) }
     }
 }
 
@@ -152,5 +183,45 @@ struct PaneGhost: View {
         .overlay(pill.strokeBorder(scheme == .dark ? Color.white.opacity(0.14) : Tok.chipLine.color(scheme), lineWidth: 1))
         .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.16), radius: 9, y: 3)
         .fixedSize()
+    }
+}
+
+/// 창 밖으로 끄는 동안 손끝에 붙는 작은 창: 놓으면 이 모양의 창이 선다
+struct PaneGhostWindow: View {
+    static let size = CGSize(width: 200, height: 128)
+    let model: ZoomModel
+    let kind: String
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let t = PaneTab.label(model, kind)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { _ in Circle().fill(Tok.dim.color(scheme).opacity(0.45)).frame(width: 7, height: 7) }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).frame(height: 24)
+            HStack(spacing: 7) {
+                SVGIcon(d: WinIcon.d(t.icon)).frame(width: 15, height: 15).foregroundStyle(Tok.accent)
+                Text(t.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Tok.fg).lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            Text(model.currentName).font(.system(size: 11.5)).foregroundStyle(Tok.muted).lineLimit(1)
+                .padding(.horizontal, 12).padding(.top, 3)
+            Spacer(minLength: 0)
+            // 내용 자리: 옅은 줄 몇 개
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach([0.82, 0.6, 0.7], id: \.self) { f in
+                    Capsule().fill(Tok.dim.color(scheme).opacity(0.18)).frame(width: (Self.size.width - 24) * f, height: 4)
+                }
+            }
+            .padding(.horizontal, 12).padding(.bottom, 12)
+        }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(shape.fill(Tok.card))
+        .overlay(shape.strokeBorder(scheme == .dark ? Color.white.opacity(0.14) : Tok.chipLine.color(scheme), lineWidth: 1))
+        .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.2), radius: 14, y: 6)
+        .opacity(0.94)
     }
 }

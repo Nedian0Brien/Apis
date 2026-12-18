@@ -14,19 +14,28 @@ struct WindowMetrics {
     /// 작업대 넓게(대화 줄 접음): 사이드바가 들어가고 대화 줄은 선과 노드만 남은 84pt 레일이 된다
     let mini: Bool
 
-    init(size: CGSize, sidebar: Bool, right: Bool, mini: Bool = false) {
+    /// 오른쪽 칸의 폭. nil이면 대화 칸을 420·500·580으로 두고 남는 자리를 모두 준다(작업대·브라우저처럼 넓은 것)
+    init(size: CGSize, sidebar: Bool, right: Bool, mini: Bool = false, rightW: Double? = nil) {
         self.size = size
         self.right = right
         self.mini = mini && right
         let w = size.width
         narrow = w < 1300
         sideW = sidebar && !self.mini ? (narrow ? 232 : w >= 1700 ? 280 : 260) : 0
-        talkW = self.mini ? 84 : right ? (narrow ? 420 : w >= 1700 ? 580 : 500) : w - sideW
+        let rest = w - sideW
+        if self.mini { talkW = 84 }
+        else if !right { talkW = rest }
+        else if let rightW { talkW = rest - min(max(rightW, WindowMetrics.rightMin), max(WindowMetrics.rightMin, rest - WindowMetrics.talkMin)) }
+        else { talkW = narrow ? 420 : w >= 1700 ? 580 : 500 }
     }
 
-    /// 대화 기둥의 너비와 왼쪽 끝(창 좌표). 오른쪽 칸이 없으면 738로 가운데.
-    var columnWidth: Double { right ? talkW - 36 : min(738, talkW - 36) }
-    var columnX: Double { right ? sideW + 14 : sideW + 14 + (talkW - 36 - columnWidth) / 2 }
+    /// 오른쪽 칸과 대화 칸의 가장 작은 폭(끌어서 줄일 때)
+    static let rightMin = 320.0
+    static let talkMin = 420.0
+
+    /// 대화 기둥의 너비와 왼쪽 끝(창 좌표). 기둥은 738을 넘지 않고, 대화 칸이 그보다 넓으면 가운데에 선다.
+    var columnWidth: Double { min(738, talkW - 36) }
+    var columnX: Double { sideW + 14 + (talkW - 36 - columnWidth) / 2 }
     /// 기둥의 위쪽 끝(제목 줄 + 위 여백 18)
     var columnTop: Double { Self.top + 18 }
     /// 받침 아래의 여백: 둥근 판의 아랫변에서 18
@@ -109,6 +118,7 @@ struct WindowView: View {
                         if m.right {
                             // 오른쪽 칸: 창 맨 위부터. 칸마다 머리줄(탭, +, 나누기)과 고른 탭의 내용(세션 정보, 작업대, 변경 …)
                             RightPane(model: model, metrics: m, now: now)
+                                .overlay(alignment: .leading) { RightEdge(model: model, size: size).offset(x: -5) }
                         }
                     }
                     .frame(width: mainW, height: size.height, alignment: .topLeading)
@@ -239,6 +249,8 @@ struct Talk: View {
                 topLine: !model.markAway,
                 picker: AnyView(ModelChip(model: model, mark: nil, compact: metrics.columnWidth < 520))
             )
+            // 커진 마크가 열린 동안 받침은 뒤로 물러난다(흐림이 받침의 반만 덮어 경계가 어색하지 않게). 연 칩은 흐림 위에 따로 얹는다
+            .opacity(model.overlayOpen ? 0.25 : 1).animation(.easeOut(duration: 0.2), value: model.overlayOpen)
             .offset(x: x, y: 18 + viewport)
 
             // `@파일` 목록: 받침 바로 위, 글 쓰는 자리의 왼쪽 끝에 맞춘다
@@ -817,5 +829,34 @@ struct TicketMenu: View {
         Button("보관") { model.archiveTicket(named: name) }
         Divider()
         Button("지우기…", role: .destructive) { model.deleteTicket(named: name) }
+    }
+}
+
+/// 대화 칸과 오른쪽 칸 사이의 끄는 자리: 끌면 오른쪽 칸의 폭이 바뀌고 기억된다. 두 번 누르면 담긴 것에 맞는 폭으로 돌아간다
+struct RightEdge: View {
+    let model: ZoomModel
+    let size: CGSize
+    @State private var hover = false
+    @State private var dragging = false
+
+    var body: some View {
+        Capsule().fill(Tok.accent).frame(width: 2)
+            .padding(.vertical, 12)
+            .opacity(hover || dragging ? 1 : 0)
+            .frame(width: 10)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onHover { hover = $0 }
+            .pointerStyle(.columnResize)
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .named("apisWin"))
+                    .onChanged { v in
+                        dragging = true
+                        model.rightWidthPref = max(WindowMetrics.rightMin, size.width - v.location.x)
+                    }
+                    .onEnded { _ in dragging = false; model.saveRightWidth() }
+            )
+            .simultaneousGesture(TapGesture(count: 2).onEnded { model.rightWidthPref = nil; model.saveRightWidth() })
+            .help("끌어서 오른쪽 칸 폭 바꾸기 · 두 번 누르면 맞는 폭으로")
     }
 }
