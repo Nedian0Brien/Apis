@@ -33,6 +33,7 @@ struct ZoomScreen: View {
                             y: m.columnTop + model.viewport(size) + 8 + ChatMetrics.mark / 2),
                         startSize: model.overlayFrom.map { min($0.width, $0.height) } ?? ChatMetrics.mark,
                         minX: WindowView.sideWidth(model, size, board: model.zoom < 0.5),
+                        maxX: model.zoom < 0.5 ? nil : m.sideW + m.talkW,
                         lift: model.overlayFrom.map { $0.width > 80 ? 104 : 0 } ?? 0)
                 }
 

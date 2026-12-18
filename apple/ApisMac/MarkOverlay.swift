@@ -55,9 +55,11 @@ struct MarkOverlay: View {
     let minX: Double
     /// 큰 마크를 출발 자리보다 위로 올리는 거리(새 티켓 화면: 아래 면이 컴포저에 얹히지 않게)
     let lift: Double
+    /// 흐림이 닿는 오른쪽 끝(가운데 판의 오른쪽). 흐림은 가운데 판 안에만 깔리고 사이드바와 오른쪽 칸은 그대로 둔다
+    let maxX: Double
 
-    init(model: ZoomModel, size: CGSize, origin: CGPoint, startSize: Double = ChatMetrics.mark, minX: Double = 0, lift: Double = 0) {
-        self.model = model; self.size = size; self.origin = origin; self.startSize = startSize; self.minX = minX; self.lift = lift
+    init(model: ZoomModel, size: CGSize, origin: CGPoint, startSize: Double = ChatMetrics.mark, minX: Double = 0, maxX: Double? = nil, lift: Double = 0) {
+        self.model = model; self.size = size; self.origin = origin; self.startSize = startSize; self.minX = minX; self.maxX = maxX ?? size.width; self.lift = lift
     }
     @Environment(\.colorScheme) private var scheme
 
@@ -83,6 +85,7 @@ struct MarkOverlay: View {
                     .overlay(Circle().fill(Tok.panel.color(scheme).opacity(scheme == .dark ? 0.85 : 0.8)))
                     .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 520).scaleEffect(1))
                     .frame(width: 1040, height: 1040)
+                    .mask(Rectangle().frame(width: max(0, maxX - minX) / k, height: 4000).offset(x: ((minX + maxX) / 2 - cx) / k))
                     .scaleEffect(open ? 1 : 0.25)
                     .opacity(open ? 1 : 0)
                     .animation(open ? .timingCurve(0.22, 1, 0.36, 1, duration: 0.46) : .timingCurve(0.4, 0, 0.6, 1, duration: 0.3), value: open)
