@@ -4,7 +4,6 @@ import SwiftUI
 // 고를 수 있는 값과 적용은 커진 마크와 같은 길(`options`, `shown`, `choose`)을 쓴다: 대화 화면이면 연 티켓에 다음 턴부터, 칸반·새 티켓이면 새 티켓의 값.
 
 struct ModelChip: View {
-    static let restFill = ThemeColor(light: Color.black.opacity(0.04), dark: Color.white.opacity(0.06))
     static let hoverFill = ThemeColor(light: Color.black.opacity(0.08), dark: Color.white.opacity(0.11))
     let model: ZoomModel
     /// 커진 마크가 나올 마크: "board"(칸반 받침), "new"(새 티켓 화면), nil(대화 받침의 레일 마크)
@@ -29,7 +28,7 @@ struct ModelChip: View {
             .font(.system(size: 12.5))
             .lineLimit(1)
             .padding(.horizontal, 8).frame(height: 28)
-            // 쉴 때도 옅은 바탕으로 누를 수 있는 것임을 보인다. 가리키면 한 단 진하게, 눌린 동안은 accent로 칠한다
+            // 쉴 때는 바탕 없이 글자와 화살표만 둔다(Dennis 지적: 칩 뒤 바탕이 컴포저 안에서 튄다). 가리키면 옅은 바탕, 눌린 동안은 accent로 칠한다
             .background(fill(shape))
             .contentShape(Rectangle())
         }
@@ -55,7 +54,7 @@ struct ModelChip: View {
                 .overlay(shape.fill(accent.opacity(0.12)))
                 .overlay(shape.strokeBorder(accent.opacity(0.85), lineWidth: 1))
         } else {
-            shape.fill(hover ? ModelChip.hoverFill : ModelChip.restFill)
+            shape.fill(hover ? ModelChip.hoverFill.color(scheme) : .clear)
         }
     }
 
