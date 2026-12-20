@@ -48,6 +48,8 @@ struct MarkOverlay: View {
     let origin: CGPoint
     @State private var hot: Int?
     @State private var shown = false
+    /// 각 역할(제목 + 펼쳐진 조작)의 실제 화면 영역(markOverlay 좌표). 펼쳐진 목록·슬라이더 위에서 흔들리지 않게 우선 판정한다
+    @State private var roleFrames: [Int: CGRect] = [:]
 
     /// 출발하는 마크의 크기(대화 받침의 레일 마크, 새 티켓 화면의 큰 마크)
     let startSize: Double
@@ -108,6 +110,11 @@ struct MarkOverlay: View {
             .position(x: cx, y: cy)
         }
         .frame(width: size.width, height: size.height)
+        .coordinateSpace(name: "markOverlay")
+        .onContinuousHover(coordinateSpace: .named("markOverlay")) { phase in
+            guard open, case .active(let p) = phase else { return }
+            updateHover(at: p, center: CGPoint(x: cx, y: cy), k: k, reach: reach)
+        }
         .onAppear {
             shown = false
             DispatchQueue.main.async { shown = true; if let key = model.overlayKey { hot = MarkRole.all.first { $0.key == key }?.face } }
@@ -116,9 +123,28 @@ struct MarkOverlay: View {
         .onChange(of: model.overlayCloseTick) { close() }
     }
 
+    /// 포인터 위치로 활성 면을 고른다. 펼쳐진 조작 위를 지나갈 때는 그 면을 유지해 흔들림을 막는다.
+    private func updateHover(at p: CGPoint, center: CGPoint, k: Double, reach: Double) {
+        if let h = hot, let r = roleFrames[h], r.insetBy(dx: -12, dy: -10).contains(p) { return }
+        if let hit = MarkRole.all.first(where: { roleFrames[$0.face]?.insetBy(dx: -6, dy: -6).contains(p) == true }) {
+            if hot != hit.face { hot = hit.face }
+            return
+        }
+        let dx = p.x - center.x, dy = p.y - center.y
+        let dist = hypot(dx, dy)
+        // 가운데 육각형(닫기)은 비워 두고, 면과 둘레 글 영역에서 각도로 면(0~5)을 고른다
+        guard dist > 36 * k, dist < (reach + 200) * k else { return }
+        let deg = atan2(dy, dx) * 180 / .pi
+        let shifted = (deg + 90).truncatingRemainder(dividingBy: 360)
+        let norm = shifted < 0 ? shifted + 360 : shifted
+        let face = Int(norm / 60) % 6
+        if hot != face { hot = face }
+    }
+
     private func close() {
         hot = nil
         shown = false
+        roleFrames = [:]
         model.overlayKey = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { model.overlayOpen = false; model.overlayFrom = nil; model.overlayChip = nil }
     }
@@ -134,7 +160,6 @@ struct MarkOverlay: View {
             ForEach(MarkRole.all) { role in
                 FaceShape(face: role.face)
                     .fill(Color.black.opacity(0.001))
-                    .onHover { if $0 { hot = role.face } }
                     .onTapGesture { hot = role.face }
                     .accessibilityLabel(role.name).accessibilityAddTraits(.isButton)
             }
@@ -156,7 +181,9 @@ struct MarkOverlay: View {
             else { title(role, hot: isHot, right: right); body(role, hot: isHot, right: right) }
         }
         .fixedSize()
-        .onHover { if $0 { hot = role.face } }
+        .contentShape(Rectangle())
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("markOverlay")) } action: { roleFrames[role.face] = $0 }
+        .onTapGesture { if hot != role.face { hot = role.face } }
         .frame(width: 0, height: 0, alignment: anchor.opposite)
         .opacity(open ? (hot != nil && !isHot ? 0.36 : 1) : 0)
         .animation(open ? .easeOut(duration: 0.28).delay(0.2 + Double(order) * 0.034) : .easeOut(duration: 0.16), value: open)

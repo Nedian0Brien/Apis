@@ -262,6 +262,8 @@ final class ZoomModel {
     var schedulesOpen = false { didSet { if schedulesOpen { settingsOpen = false } } }
     /// 고른 프로젝트 폴더의 이름(앱 설정의 `projects`). 바꾼 곳이 `reloadProjects()`로 알린다
     var savedProjects = KanbanLayout.saved
+    /// 새 티켓이 일할 폴더 경로(`LiveLink.targetProject`를 화면 갱신용으로 비춘다)
+    var targetProject: String?
     func reloadProjects() { savedProjects = KanbanLayout.saved }
     /// 첫 실행 안내(처음 여는 사람에게만). 마치면 nil
     var guide: Guide?

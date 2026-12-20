@@ -120,7 +120,7 @@ enum AppTools {
         return buttons.indices.contains(r) ? buttons[r] : ""
     }
 
-    /// 폴더를 고른다(프로젝트 추가, 홈 레포)
+    /// 폴더를 고른다(프로젝트 추가)
     static func chooseFolder(_ prompt: String, _ message: String) -> String? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true

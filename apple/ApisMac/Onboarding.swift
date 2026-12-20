@@ -73,12 +73,12 @@ final class Guide {
 
     // MARK: 시작과 끝
 
-    /// 처음 여는 사람인지: 안내를 마친 적이 없고, 고른 프로젝트·홈 레포가 없고, 이 Mac의 데몬에 붙는다. `-onboarding YES`면 늘 띄운다.
+    /// 처음 여는 사람인지: 안내를 마친 적이 없고, 고른 프로젝트가 없고, 이 Mac의 데몬에 붙는다. `-onboarding YES`면 늘 띄운다.
     static func shouldStart() -> Bool {
         let d = UserDefaults.standard
         if d.bool(forKey: "onboarding") { return true }
         guard AppTools.remoteHost == nil, !d.bool(forKey: "onboarded") else { return false }
-        return (d.stringArray(forKey: "projects") ?? []).isEmpty && d.string(forKey: "homeRepo") == nil
+        return (d.stringArray(forKey: "projects") ?? []).isEmpty
     }
 
     func begin() {

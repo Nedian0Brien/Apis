@@ -156,16 +156,18 @@ extension ZoomModel {
     }
 
     /// 프로젝트 추가: 폴더를 고르면 판 아래에서 시키는 새 티켓이 그 폴더에서 일한다.
-    func addProject() {
+    @discardableResult
+    func addProject(openNewTicket: Bool = true) -> Bool {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "이 폴더에서 일하기"
         panel.message = "새 티켓이 일할 프로젝트 폴더를 고르세요"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
         live.addProject(url.path)
-        newTicket()
+        if openNewTicket { newTicket() }
+        return true
     }
 
     /// 사이드바의 「이 Mac」 옆: 데몬과의 연결

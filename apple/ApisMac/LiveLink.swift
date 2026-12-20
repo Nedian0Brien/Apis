@@ -23,16 +23,7 @@ final class LiveLink {
     private var collected: [String: String] = [:]
     private var askingRequest: (agent: String, request: PermissionRequest, questions: [Question])?
     /// 판 아래에서 새 티켓을 만들 때 쓸 폴더
-    var targetProject: String?
-    /// 사람이 「프로젝트 추가」로 고른 폴더인지(고르지 않았으면 홈 레포의 포인터로 찾는다)
-    var targetChosen = false
-
-    /// 홈 레포: 지침(AGENTS.md)과 분야 포인터(areas/)가 있는 레포
-    static var homeRepo: String? {
-        let path = UserDefaults.standard.string(forKey: "homeRepo") ?? NSHomeDirectory() + "/home"
-        let fm = FileManager.default
-        return fm.fileExists(atPath: path + "/AGENTS.md") && fm.fileExists(atPath: path + "/areas") ? path : nil
-    }
+    var targetProject: String? { didSet { model?.targetProject = targetProject } }
 
     struct Question { let header: String; let spec: AskSpec }
     /// 티켓마다 처음 읽은 작업대 저장본
@@ -76,6 +67,8 @@ final class LiveLink {
 
     func attach(_ model: ZoomModel) {
         self.model = model
+        if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first }
+        model.targetProject = targetProject
         observe()
         store.start()
         // 처음 여는 사람: 빈 창에서 마크가 안내하며 창을 차례로 연다(에이전트 찾기도 안내가 한다)
@@ -191,8 +184,6 @@ final class LiveLink {
         if targetProject == nil { targetProject = UserDefaults.standard.stringArray(forKey: "projects")?.first ?? agents.first?.snapshot.cwd }
         if let f = model.pendingFork, let a = store.agents[f] {
             model.boardDock.captionRest = " · 「" + TimelineMapper.title(of: a, timeline: store.timelines[f]) + "」 이어받기"
-        } else if !targetChosen, Self.homeRepo != nil {
-            model.boardDock.captionRest = " · 홈 레포에서"
         } else {
             model.boardDock.captionRest = targetProject.map { " · " + URL(fileURLWithPath: $0).lastPathComponent + "에서" } ?? ""
         }
@@ -459,7 +450,7 @@ final class LiveLink {
         let fork = model?.pendingFork
         model?.pendingFork = nil
         var prompt = text
-        var cwd = targetProject ?? NSHomeDirectory()
+        var cwd = targetProject
         if prompt.hasPrefix("@"), let space = prompt.firstIndex(of: " ") {
             let name = String(prompt[prompt.index(after: prompt.startIndex)..<space])
             if let match = knownProjects.first(where: { URL(fileURLWithPath: $0).lastPathComponent == name }) {
@@ -467,16 +458,15 @@ final class LiveLink {
                 prompt = String(prompt[space...]).trimmingCharacters(in: .whitespaces)
             }
         }
-        // 폴더를 정하지 않았으면 홈 레포에서 바로 시작한다. 에이전트가 홈 레포의 지침과 포인터를 따라 대상 레포로 간다(기획서 「홈」)
-        if fork == nil, !text.hasPrefix("@"), !targetChosen, let home = Self.homeRepo {
-            launch(prompt, cwd: home, images: images, files: files, worktree: false)
+        guard let resolved = fork.flatMap({ store.agents[$0]?.snapshot.cwd }) ?? cwd else {
+            model?.liveCreateFailed()
+            model?.liveError("일할 폴더를 먼저 골라 주세요")
             return
         }
-        launch(prompt, cwd: fork.flatMap { store.agents[$0]?.snapshot.cwd } ?? cwd, images: images, files: files, fork: fork)
+        launch(prompt, cwd: resolved, images: images, files: files, fork: fork)
     }
 
-    /// `worktree`: 홈 레포에서 시작한 티켓은 홈 레포의 워크트리를 만들지 않는다(에이전트가 대상 레포에 워크트리를 만든다)
-    private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = [], files: [String] = [], fork: String? = nil, worktree: Bool = true) {
+    private func launch(_ prompt: String, cwd: String, images: [AgentStore.Image] = [], files: [String] = [], fork: String? = nil) {
         let settings = model?.settings ?? [:]
         let provider = ZoomModel.providerIds[settings["provider"] ?? ""] ?? "claude"
         // 고른 값을 그 프로바이더의 데몬 id로(Codex·OpenCode도 모델·권한·생각 깊이를 그대로 넘긴다)
@@ -487,7 +477,7 @@ final class LiveLink {
             do {
                 let claude = provider == "claude"
                 let key = UUID().uuidString.lowercased()
-                let branch = worktree ? worktreeBranch(for: cwd, prompt: prompt, key: key) : nil
+                let branch = worktreeBranch(for: cwd, prompt: prompt, key: key)
                 let up = try await LiveFiles.upload(files, store: store)
                 var list = up.compactMap { try? JSONValue.from(WorkspaceCreateRequestAgentAttachment.uploadedFile($0)) }
                 // 이어받는 대화: 그 티켓의 대화를 글 첨부로(agent.fork_context)
@@ -541,13 +531,12 @@ final class LiveLink {
         UserDefaults.standard.set(list, forKey: "projects")
         model?.reloadProjects()
         targetProject = path
-        targetChosen = true
         sync()
     }
 
-    /// 새 티켓이 일할 곳을 고른다. nil이면 홈 레포의 포인터로 레포를 찾는다
+    /// 새 티켓이 일할 곳을 고른다
     func choose(project path: String?) {
-        if let path { targetProject = path; targetChosen = true } else { targetChosen = false }
+        targetProject = path
         sync()
     }
 

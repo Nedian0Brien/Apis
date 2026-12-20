@@ -104,7 +104,7 @@ struct KanbanLayer: View {
                         .allowsHitTesting(false)
                     ForEach(Array(layout.lanes.enumerated()), id: \.offset) { _, lane in
                         Rectangle().fill(Tok.line).frame(width: size.width - 36, height: 1).offset(x: 18, y: lane.top)
-                        Text(lane.name ?? "레포 찾는 중").font(lane.name == nil ? .system(size: 12) : .mono(12))
+                        Text(lane.name ?? "기타").font(lane.name == nil ? .system(size: 12) : .mono(12))
                             .foregroundStyle(lane.name == nil ? Tok.sub : Tok.muted).lineLimit(1)
                             .frame(width: layout.laneW - 8, alignment: .leading)
                             .offset(x: 22, y: lane.top + 13)
@@ -128,7 +128,7 @@ struct KanbanLayer: View {
                     }
                     // 마지막 줄: 프로젝트 추가
                     Rectangle().fill(Tok.line).frame(width: size.width - 36, height: 1).offset(x: 18, y: layout.addTop)
-                    Button { model.addProject() } label: {
+                    Button { model.addProject(openNewTicket: false) } label: {
                         HStack(spacing: 6) {
                             SVGIcon(d: WinIcon.d("plus")).frame(width: 13, height: 13)
                             Text("프로젝트 추가").font(.system(size: 12))

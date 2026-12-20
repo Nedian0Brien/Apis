@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 새 티켓 화면(앱의 첫 화면, ⌘N): 코딩 도구의 새 대화처럼 본문 가운데에서 마크가 받침을 내밀어 묻는다.
-/// 받침 아래의 메뉴에서 일할 곳(홈 레포에서 시작해 에이전트가 포인터로 찾아가기, 아는 프로젝트, 다른 폴더)을 고른다. 시키면 만들어진 티켓의 대화로 들어간다.
+/// 받침 아래의 메뉴에서 일할 곳(아는 프로젝트, 다른 폴더)을 고른다. 시키면 만들어진 티켓의 대화로 들어간다.
 /// 칸반은 사이드바의 「칸반으로 보기」(⌘0)와 대화에서의 축소로 들어가는 뷰 하나다(사용자 결정 2026-12-06).
 struct NewTicketLayer: View {
     let model: ZoomModel
@@ -50,9 +50,11 @@ struct NewTicketLayer: View {
                 HStack(spacing: 14) {
                     ProjectMenu(model: model, live: model.live)
                         .opacity(sending ? 0 : 1)
+                        .animation(.easeOut(duration: 0.18), value: sending)
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 4)
+                // DockView(bare: true)의 ModelChip 왼쪽 가장자리(innerPad + 8)와 맞춘다
+                .padding(.leading, DockMetrics.innerPad + 8)
             }
             .frame(width: dockW)
             // 커진 마크가 열린 동안 받침은 뒤로 물러난다(흐림이 받침의 반만 덮어 경계가 어색하지 않게). 연 칩은 흐림 위에 따로 얹는다
@@ -60,12 +62,25 @@ struct NewTicketLayer: View {
             .offset(x: (size.width - dockW) / 2, y: top)
             // 캐릭터가 가운데: 마크가 판 위 경계에 걸터앉아 말을 기다린다.
             // 쓰기 시작하면 귀를 기울이고(listen) 글자마다 끄덕이며, 시키면 삼키고 일할 채비를 한다(prep). 대화로 들어갈 때는 날아가는 마크가 대신 선다
-            CreatureView(mood: sending ? .prep : state.text.isEmpty ? .awake : .listen, seed: 11, gulps: model.boardAppHops, keys: model.keystrokes,
-                         backCorner: Tok.card, listenBelow: true, calm: true)
-                .frame(width: Self.markSize, height: Self.markSize)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.markRects["new"] = $0 }
-                .position(mark)
-                .opacity(model.homeFlight ? 0 : 1)
+            Button {
+                guard !model.overlayOpen, !sending else { return }
+                model.overlayFrom = model.markRects["new"]
+                model.overlayChip = nil
+                model.overlayKey = nil
+                model.overlayOpen = true
+            } label: {
+                CreatureView(mood: sending ? .prep : state.text.isEmpty ? .awake : .listen, seed: 11, gulps: model.boardAppHops, keys: model.keystrokes,
+                             backCorner: Tok.card, listenBelow: true, calm: true)
+                    .frame(width: Self.markSize, height: Self.markSize)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle())
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.markRects["new"] = $0 }
+            .position(mark)
+            .opacity(model.homeFlight ? 0 : 1)
+            .help("모델과 설정")
+            .accessibilityLabel("Apis: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한, 명령")
+            .accessibilityAddTraits(.isButton)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .background(Tok.panel)
@@ -114,41 +129,54 @@ struct NewTicketTop: View {
     }
 }
 
-/// 일할 곳 메뉴: 지금 고른 곳(폴더 그림과 이름)을 보이고, 누르면 레포 자동으로 찾기·아는 프로젝트·다른 폴더를 고른다.
+/// 일할 곳 메뉴: 지금 고른 곳(폴더 그림과 이름)을 보이고, 누르면 아는 프로젝트·다른 폴더를 고른다.
 struct ProjectMenu: View {
     let model: ZoomModel
     let live: LiveLink
     @State private var over = false
     @Environment(\.colorScheme) private var scheme
 
+    private func label(for path: String, in all: [String]) -> String {
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        let duplicates = all.filter { URL(fileURLWithPath: $0).lastPathComponent == name }.count > 1
+        guard duplicates else { return name }
+        let parent = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent
+        return parent.isEmpty ? name : "\(parent)/\(name)"
+    }
+
     var body: some View {
-        let auto = LiveLink.homeRepo != nil
-        let chosen = live.targetChosen || !auto ? live.targetProject : nil
-        Menu {
-            if auto {
-                Toggle("레포 자동으로 찾기", isOn: Binding(get: { chosen == nil }, set: { _ in live.choose(project: nil) }))
-                Divider()
+        let chosen = model.targetProject
+        let projects = Array(live.knownProjects.prefix(12))
+        let pill = HStack(spacing: 6) {
+            SVGIcon(d: WinIcon.d("folder")).frame(width: 13, height: 13)
+            Text(chosen.map { label(for: $0, in: projects) } ?? "폴더 고르기")
+                .font(chosen == nil ? .system(size: 12.5) : .mono(12)).lineLimit(1)
+            if !projects.isEmpty {
+                SVGIcon(d: "M7 10l5 5 5-5").frame(width: 11, height: 11).opacity(0.85)
             }
-            ForEach(Array(live.knownProjects.prefix(12)), id: \.self) { p in
-                Toggle(URL(fileURLWithPath: p).lastPathComponent, isOn: Binding(get: { chosen == p }, set: { _ in live.choose(project: p) }))
-            }
-            Divider()
-            Button("다른 폴더…") { model.addProject() }
-        } label: {
-            HStack(spacing: 6) {
-                SVGIcon(d: WinIcon.d(chosen == nil ? "find" : "folder")).frame(width: 13, height: 13)
-                Text(chosen.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "레포 자동으로 찾기")
-                    .font(chosen == nil ? .system(size: 12.5) : .mono(12)).lineLimit(1)
-                SVGIcon(d: "M7 10l5 5 5-5").frame(width: 11, height: 11).opacity(0.7)
-            }
-            .foregroundStyle(over ? Tok.fg : Tok.sub)
-            .padding(.horizontal, 8).frame(height: 26)
-            .background(over ? Tok.fg.color(scheme).opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 7))
-            .contentShape(Rectangle())
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
+        .foregroundStyle(over ? Tok.fg : Tok.sub)
+        .padding(.horizontal, 8).frame(height: 26)
+        .background(over ? Tok.fg.color(scheme).opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+
+        Group {
+            if projects.isEmpty {
+                Button { model.addProject(openNewTicket: false) } label: { pill }
+                    .buttonStyle(.plain)
+            } else {
+                Menu {
+                    ForEach(projects, id: \.self) { p in
+                        Toggle(label(for: p, in: projects), isOn: Binding(get: { chosen == p }, set: { _ in live.choose(project: p) }))
+                    }
+                    Divider()
+                    Button("다른 폴더…") { model.addProject(openNewTicket: false) }
+                } label: { pill }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+            }
+        }
         .fixedSize()
         .onHover { over = $0 }
         .help("새 티켓이 일할 곳")

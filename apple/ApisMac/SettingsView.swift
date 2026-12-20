@@ -106,24 +106,27 @@ struct SettingsView: View {
 
     private var projectGroup: some View {
         let list = UserDefaults.standard.stringArray(forKey: "projects") ?? []
-        let home = LiveLink.homeRepo
-        let all = list + (home.map { h in list.contains(h) ? [] : [h] } ?? [])
         return VStack(alignment: .leading, spacing: 0) {
             SettingsGroup(head: "프로젝트") {
-                ForEach(all, id: \.self) { path in
-                    SettingsRow(name: URL(fileURLWithPath: path).lastPathComponent, tag: path == home ? "홈 레포" : nil,
+                if list.isEmpty {
+                    SettingsRow(name: "등록된 프로젝트 없음", note: "새 티켓이 일할 폴더를 추가하세요") { EmptyView() }
+                }
+                ForEach(list, id: \.self) { path in
+                    SettingsRow(name: URL(fileURLWithPath: path).lastPathComponent,
                                 note: (path as NSString).abbreviatingWithTildeInPath, mono: true) {
-                        if list.contains(path) {
-                            LinkButton(text: "빼기") {
-                                UserDefaults.standard.set(list.filter { $0 != path }, forKey: "projects"); model.reloadProjects(); tick += 1
+                        LinkButton(text: "빼기") {
+                            let next = list.filter { $0 != path }
+                            UserDefaults.standard.set(next, forKey: "projects"); model.reloadProjects()
+                            if model.live.targetProject == path {
+                                model.live.choose(project: next.first ?? model.live.knownProjects.first)
                             }
+                            tick += 1
                         }
                     }
                 }
             }
             HStack(spacing: 18) {
                 LinkButton(text: "프로젝트 추가…") { if let p = AppTools.chooseFolder("이 폴더에서 일하기", "새 티켓이 일할 프로젝트 폴더를 고르세요") { model.live.addProject(p); tick += 1 } }
-                LinkButton(text: "홈 레포 바꾸기…") { if let p = AppTools.chooseFolder("홈 레포로", "프로젝트를 고르지 않은 새 티켓이 일할 곳을 찾는 레포") { UserDefaults.standard.set(p, forKey: "homeRepo"); tick += 1 } }
             }
             .padding(.top, 12)
         }

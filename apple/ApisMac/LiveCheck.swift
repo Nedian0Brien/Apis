@@ -240,46 +240,6 @@ enum SideChatCheck {
     }
 }
 
-/// 홈 레포 흐름 확인: 새 티켓 화면에서 시키면 레포를 찾는 단계 없이 홈 레포의 티켓이 생기고 곧바로 그 대화로 들어간다. `-daemon … -seekcheck <폴더>`
-@MainActor
-enum SeekCheck {
-    static func run(_ m: ZoomModel) {
-        let d = UserDefaults.standard
-        guard let dir = d.string(forKey: "seekcheck") else { return }
-        let live = m.live
-        Task { @MainActor in
-            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-            var log: [String] = []
-            func note(_ s: String) { print(s); log.append(s); try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8) }
-            let end0 = Date().addingTimeInterval(15)
-            while Date() < end0 { if case .connected = live.store.connection { break }; try? await Task.sleep(for: .milliseconds(200)) }
-            m.settings["model"] = "Haiku 5.5"; m.settings["perm"] = "매번 묻기"
-            m.newTicket()
-            // 기존 티켓 목록이 다 들어올 때까지 기다린다(늦게 들어온 옛 티켓을 새 티켓으로 잘못 보지 않게)
-            try? await Task.sleep(for: .seconds(3))
-            let before = Set(live.store.tickets.map(\.id))
-            m.boardDock.text = d.string(forKey: "seektext") ?? "Apis 레포의 apple/README.md 첫 줄을 그대로 답해 줘. 파일은 고치지 않는다."
-            let sent = Date()
-            m.boardGive()
-            let end = Date().addingTimeInterval(20)
-            while Date() < end, !live.store.tickets.contains(where: { !before.contains($0.id) }) { try? await Task.sleep(for: .milliseconds(50)) }
-            guard let t = live.store.tickets.first(where: { !before.contains($0.id) }) else { note("FAIL 티켓이 생기지 않음"); exit(0) }
-            note(String(format: "티켓 생김 %.2f초, 폴더: %@", Date().timeIntervalSince(sent), t.snapshot.cwd))
-            let end1 = Date().addingTimeInterval(5)
-            while Date() < end1, m.zoom < 0.999 { try? await Task.sleep(for: .milliseconds(50)) }
-            note(String(format: "대화 진입 %.2f초, 확대 %.2f, 보는 티켓이 새 티켓: %@", Date().timeIntervalSince(sent), m.zoom, m.ticketID == t.id ? "예" : "아니오"))
-            WindowShot.write(dir + "/1-entered.png")
-            let end2 = Date().addingTimeInterval(90)
-            while Date() < end2, live.store.agents[t.id]?.snapshot.status != "idle" { try? await Task.sleep(for: .milliseconds(500)) }
-            try? await Task.sleep(for: .seconds(1.5))
-            WindowShot.write(dir + "/2-answered.png")
-            try? await Task.sleep(for: .seconds(4))
-            WindowShot.write(dir + "/3-settled.png")
-            exit(0)
-        }
-    }
-}
-
 /// 실사용 시나리오: 기능·테스트·커밋을 시키고, 이어서 고친 것을 변경 탭에서 커밋한다. `-daemon … -dogfood <폴더> -livecwd <git 폴더>`
 @MainActor
 enum DogfoodCheck {

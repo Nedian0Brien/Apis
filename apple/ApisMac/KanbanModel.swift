@@ -1,7 +1,7 @@
 import SwiftUI
 
 // 칸반의 동작(design `src/board.js`): 에이전트가 상태를 바꾸면 카드가 새 열로 미끄러지고(.5초) 그 마크가 한 번 몸짓한다.
-// 사람은 들어가기와 끝내기를 한다. 판 아래의 마크에게 시키면 빛이 새 카드로 가고, 레포를 찾은 뒤 그 프로젝트의 줄로 옮겨 간다.
+// 사람은 들어가기와 끝내기를 한다. 판 아래의 마크에게 시키면 빛이 새 카드로 간다.
 
 extension ZoomModel {
     var boardBusy: Bool { boardBusyUntil > 0 }
@@ -50,7 +50,7 @@ extension ZoomModel {
         boardTickets[i].state = .done; boardTickets[i].when = "방금"
     }
 
-    /// 레포를 찾는 동안 놓는 카드의 이름: 시키는 말의 끝(…넣어 줘, …해 줘)을 걷어 명사구로 줄인다.
+    /// 새 카드의 임시 이름: 시키는 말의 끝(…넣어 줘, …해 줘)을 걷어 명사구로 줄인다.
     static func titleOf(_ text: String) -> String {
         var t = text.replacingOccurrences(of: #"[.!?。]+$"#, with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: #"\s*(을|를)?\s*(넣어|맞춰|만들어|고쳐|바꿔|달아|붙여)\s?줘$"#, with: "", options: .regularExpression)
@@ -62,9 +62,14 @@ extension ZoomModel {
     func boardGive() {
         let text = boardDock.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, boardDock.reelAt == nil else { return }
-        // 일할 폴더를 아직 고르지 않았으면 먼저 고른다
-        if live.targetProject == nil, !text.hasPrefix("@"), LiveLink.homeRepo == nil {
-            addProject()
+        // 일할 폴더를 아직 고르지 않았으면 먼저 고른다(`@이름`이 아는 프로젝트와 맞으면 그대로 간다)
+        let matchedAt: Bool = {
+            guard text.hasPrefix("@"), let space = text.firstIndex(of: " ") else { return false }
+            let name = String(text[text.index(after: text.startIndex)..<space])
+            return live.knownProjects.contains { URL(fileURLWithPath: $0).lastPathComponent == name }
+        }()
+        if live.targetProject == nil, !matchedAt {
+            addProject(openNewTicket: false)
             guard live.targetProject != nil else { return }
         }
         boardAppHops += 1
