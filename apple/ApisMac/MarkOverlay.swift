@@ -50,6 +50,17 @@ struct MarkOverlay: View {
     @State private var shown = false
     /// 각 역할(제목 + 펼쳐진 조작)의 실제 화면 영역(markOverlay 좌표). 펼쳐진 목록·슬라이더 위에서 흔들리지 않게 우선 판정한다
     @State private var roleFrames: [Int: CGRect] = [:]
+    /// 포인터 이동 감시자(AppKit 로컬 모니터: 0×0 프레임이나 자식 버튼에 가리지 않고 모든 mouseMoved를 받는다)
+    @State private var moveMonitor: Any?
+    /// 로컬 모니터가 항상 최신 기하 값과 호스트 창을 읽도록 참조 상자에 둔다
+    @State private var hoverBox = HoverBox()
+
+    private final class HoverBox {
+        var center: CGPoint = .zero
+        var k: Double = 1
+        var reach: Double = 0
+        weak var window: NSWindow?
+    }
 
     /// 출발하는 마크의 크기(대화 받침의 레일 마크, 새 티켓 화면의 큰 마크)
     let startSize: Double
@@ -84,7 +95,7 @@ struct MarkOverlay: View {
                 // 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다(1040 원, 가장 먼 글(위쪽 모델 목록)까지 짙고 가장자리는 풀린다)
                 Circle().fill(.ultraThinMaterial)
                     // 둘레 글 뒤의 내용(대화, 칸반 줄)이 비쳐 글과 겹치지 않게 짙게 깐다(화면 전체가 아니라 마크 둘레만)
-                    .overlay(Circle().fill(Tok.panel.color(scheme).opacity(scheme == .dark ? 0.85 : 0.8)))
+                    .overlay(Circle().fill(Tok.panel.color(scheme).opacity(scheme == .dark ? 0.85 : 0.88)))
                     .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 520).scaleEffect(1))
                     .frame(width: 1040, height: 1040)
                     .mask(Rectangle().frame(width: max(0, maxX - minX) / k, height: 4000).offset(x: ((minX + maxX) / 2 - cx) / k))
@@ -111,16 +122,41 @@ struct MarkOverlay: View {
         }
         .frame(width: size.width, height: size.height)
         .coordinateSpace(name: "markOverlay")
-        .onContinuousHover(coordinateSpace: .named("markOverlay")) { phase in
-            guard open, case .active(let p) = phase else { return }
-            updateHover(at: p, center: CGPoint(x: cx, y: cy), k: k, reach: reach)
-        }
         .onAppear {
             shown = false
+            hoverBox.center = CGPoint(x: cx, y: cy)
+            hoverBox.k = k
+            hoverBox.reach = reach
+            hoverBox.window = PaneWindows.shared.mainWindow
+            installMonitor()
             DispatchQueue.main.async { shown = true; if let key = model.overlayKey { hot = MarkRole.all.first { $0.key == key }?.face } }
         }
+        .onChange(of: CGPoint(x: cx, y: cy)) { _, pt in hoverBox.center = pt }
+        .onChange(of: k) { _, v in hoverBox.k = v }
+        .onChange(of: reach) { _, v in hoverBox.reach = v }
+        .onDisappear { removeMonitor() }
         .onExitCommand { close() }
         .onChange(of: model.overlayCloseTick) { close() }
+    }
+
+    private func installMonitor() {
+        removeMonitor()
+        let box = hoverBox
+        moveMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { event in
+            MainActor.assumeIsolated {
+                guard shown, model.overlayOpen, let win = event.window, let content = win.contentView else { return }
+                if let host = box.window ?? PaneWindows.shared.mainWindow, win !== host { return }
+                let h = content.bounds.height
+                let p = CGPoint(x: event.locationInWindow.x, y: h - event.locationInWindow.y)
+                updateHover(at: p, center: box.center, k: box.k, reach: box.reach)
+            }
+            return event
+        }
+    }
+
+    private func removeMonitor() {
+        if let moveMonitor { NSEvent.removeMonitor(moveMonitor) }
+        moveMonitor = nil
     }
 
     /// 포인터 위치로 활성 면을 고른다. 펼쳐진 조작 위를 지나갈 때는 그 면을 유지해 흔들림을 막는다.
@@ -142,6 +178,8 @@ struct MarkOverlay: View {
     }
 
     private func close() {
+        guard shown else { return }
+        removeMonitor()
         hot = nil
         shown = false
         roleFrames = [:]
@@ -185,7 +223,7 @@ struct MarkOverlay: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("markOverlay")) } action: { roleFrames[role.face] = $0 }
         .onTapGesture { if hot != role.face { hot = role.face } }
         .frame(width: 0, height: 0, alignment: anchor.opposite)
-        .opacity(open ? (hot != nil && !isHot ? 0.36 : 1) : 0)
+        .opacity(open ? (hot != nil && !isHot ? (scheme == .dark ? 0.48 : 0.36) : 1) : 0)
         .animation(open ? .easeOut(duration: 0.28).delay(0.2 + Double(order) * 0.034) : .easeOut(duration: 0.16), value: open)
         .animation(.easeOut(duration: 0.18), value: hot)
     }
@@ -312,7 +350,13 @@ struct OptionList: View {
             }
         }
         Group {
-            if role.kind == .scroll {
+            if items.isEmpty {
+                Text(role.key == "cmd" ? "명령 없음" : "없음")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Tok.muted)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+            } else if role.kind == .scroll {
                 // 길어질 수 있는 목록은 정해진 높이 안에서 스크롤된다(가운데 높이의 면은 128, 아래쪽 끝이 풀린다)
                 ScrollView(.vertical) { list.padding(.bottom, 14) }
                     .frame(height: abs(role.out.height) < 0.5 ? 128 : 176)
