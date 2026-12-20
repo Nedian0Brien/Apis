@@ -122,4 +122,126 @@ extension ZoomModel {
         }
         if provider != "claude" { settings["speed"] = "표준" }
     }
+
+    // MARK: 프리셋 (커진 마크 6번째 면 단일 슬라이더)
+
+    static let presets: [(id: String, name: String)] = [
+        ("fast", "빠름"),
+        ("balanced", "균형"),
+        ("deep", "깊음"),
+        ("auto", "자율"),
+    ]
+
+    /// 프리셋 이름에 맞춰 현재 프로바이더에서 고를 (모델, 생각 깊이, 권한) 조합을 계산한다.
+    func presetTarget(_ name: String) -> (model: String?, effort: String?, perm: String?) {
+        let p = pickProvider
+        let models = options("model", provider: p)
+        let model: Option? = {
+            guard !models.isEmpty else { return nil }
+            switch name {
+            case "빠름":
+                return models.first { $0.label.localizedCaseInsensitiveContains("haiku") } ?? models.last
+            case "균형":
+                return models.first { $0.label.localizedCaseInsensitiveContains("sonnet") }
+                    ?? live.store.models[p]?.first { $0.isDefault }.flatMap { d in models.first { $0.id == d.id } }
+                    ?? models[models.count / 2]
+            default:
+                return models.first { $0.label.localizedCaseInsensitiveContains("opus") }
+                    ?? models.first { !$0.label.localizedCaseInsensitiveContains("fable") }
+                    ?? models.first
+            }
+        }()
+        let modelId = model.flatMap { $0.id.isEmpty ? optionId("model", $0.label, provider: p) : $0.id }
+        let efforts = options("effort", provider: p, model: modelId)
+        let effort: String? = {
+            guard !efforts.isEmpty else { return nil }
+            switch name {
+            case "빠름":
+                return efforts.first { $0.label == "낮음" }?.label ?? efforts.first?.label
+            case "균형":
+                return efforts.first { $0.label == "보통" }?.label ?? efforts[efforts.count / 2].label
+            case "깊음":
+                return efforts.first { $0.label == "높음" }?.label ?? efforts[max(0, efforts.count - 2)].label
+            default:
+                return efforts.first { $0.label == "최대" }?.label
+                    ?? efforts.first { $0.label == "아주 높음" }?.label
+                    ?? efforts.last?.label
+            }
+        }()
+        let perms = options("perm", provider: p)
+        let perm: String? = {
+            guard !perms.isEmpty else { return nil }
+            if name == "자율" {
+                return perms.first { $0.label == "묻지 않음" }?.label ?? perms.last?.label
+            }
+            return perms.first { $0.label == "고칠 때 묻지 않음" }?.label
+                ?? perms.first { $0.label == "자동 검토" }?.label
+                ?? perms.first { $0.label == "필요할 때 묻기" }?.label
+                ?? perms.first?.label
+        }()
+        return (model?.label, effort, perm)
+    }
+
+    /// 현재 값과 정확히 맞는 프리셋 이름. 수동으로 따로 바꾼 상태면 "직접".
+    var activePreset: String {
+        for preset in Self.presets {
+            let t = presetTarget(preset.name)
+            if let m = t.model, shown("model") != m { continue }
+            if let e = t.effort, shown("effort") != e { continue }
+            if let pm = t.perm, shown("perm") != pm { continue }
+            return preset.name
+        }
+        return "직접"
+    }
+
+    /// 현재 프로바이더에서 서로 다른 조합을 만드는 프리셋만 돌려준다(선택지가 적은 프로바이더에서 앞 단계로 튀는 현상을 막는다).
+    var availablePresets: [(id: String, name: String)] {
+        var seen: Set<String> = []
+        var out: [(id: String, name: String)] = []
+        for preset in Self.presets {
+            let t = presetTarget(preset.name)
+            let sig = "\(t.model ?? "")|\(t.effort ?? "")|\(t.perm ?? "")"
+            if seen.insert(sig).inserted { out.append(preset) }
+        }
+        return out.isEmpty ? Self.presets : out
+    }
+
+    /// 프리셋 한 줄 요약(슬라이더 아래 설명). "직접"이면 현재 조합을 그대로 보여 준다.
+    func presetSummary(_ name: String) -> String {
+        if name == "직접" {
+            let parts = [shown("model"), shown("effort"), shown("perm")].filter { !$0.isEmpty }
+            return parts.isEmpty ? "개별 설정 사용 중" : parts.joined(separator: " · ")
+        }
+        let t = presetTarget(name)
+        return [t.model, t.effort, t.perm].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// 프리셋을 적용한다(드래그 중에는 PresetSlider 로컬 상태로 미리 보여 주고, 확정 시에만 한 번 호출한다).
+    func applyPreset(_ name: String) {
+        let t = presetTarget(name)
+        if let agent = pickTicket {
+            if let m = t.model {
+                ticketPicks[agent.id, default: [:]]["model"] = m
+                if let id = optionId("model", m, provider: agent.snapshot.provider) {
+                    live.apply("model", id: id, to: agent.id)
+                }
+            }
+            if let e = t.effort {
+                ticketPicks[agent.id, default: [:]]["effort"] = e
+                if let id = optionId("effort", e, provider: agent.snapshot.provider) {
+                    live.apply("effort", id: id, to: agent.id)
+                }
+            }
+            if let pm = t.perm {
+                ticketPicks[agent.id, default: [:]]["perm"] = pm
+                if let id = optionId("perm", pm, provider: agent.snapshot.provider) {
+                    live.apply("perm", id: id, to: agent.id)
+                }
+            }
+            return
+        }
+        if let m = t.model { choose("model", m) }
+        if let e = t.effort { choose("effort", e) }
+        if let pm = t.perm { choose("perm", pm) }
+    }
 }

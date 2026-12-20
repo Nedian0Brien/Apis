@@ -79,7 +79,7 @@ struct NewTicketLayer: View {
             .position(mark)
             .opacity(model.homeFlight || (model.overlayOpen && model.overlayFrom != nil && model.overlayFrom == model.markRects["new"]) ? 0 : 1)
             .help("모델과 설정")
-            .accessibilityLabel("Apis: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한, 명령")
+            .accessibilityLabel("Apis: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한, 프리셋")
             .accessibilityAddTraits(.isButton)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)

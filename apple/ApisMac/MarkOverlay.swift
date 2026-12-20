@@ -21,7 +21,7 @@ struct MarkRole: Identifiable {
         MarkRole(face: 0, key: "effort", name: "생각 깊이", icon: "gauge", pick: true, kind: .slider, items: [("낮음", ""), ("보통", ""), ("높음", ""), ("아주 높음", ""), ("최대", "")]),
         MarkRole(face: 1, key: "speed", name: "속도", icon: "bolt", pick: true, kind: .toggle, items: [("표준", ""), ("빠름", "")]),
         MarkRole(face: 2, key: "perm", name: "권한", icon: "shield", pick: true, items: [("매번 묻기", ""), ("고칠 때 묻지 않음", ""), ("계획만", ""), ("묻지 않음", "")]),
-        MarkRole(face: 3, key: "cmd", name: "명령", icon: "slash", pick: false, kind: .scroll, hint: "고르기", items: [("/review", "바뀐 코드를 검토"), ("/test", "테스트 실행"), ("/commit", "커밋 만들기"), ("/compact", "대화 줄이기"), ("/plan", "계획부터 세우기"), ("/explain", "코드 설명"), ("/fix", "실패한 검사 고치기"), ("/docs", "문서 맞추기"), ("/clear", "대화 비우기")]),
+        MarkRole(face: 3, key: "preset", name: "프리셋", icon: "sliders", pick: true, kind: .slider, items: [("빠름", ""), ("균형", ""), ("깊음", ""), ("자율", "")]),
         MarkRole(face: 4, key: "provider", name: "모델 프로바이더", icon: "terminal", pick: true, items: [("Claude Code", ""), ("Codex", ""), ("OpenCode", "")]),
     ]
     /// 데몬의 모델 목록을 아직 받지 못했을 때 보이는 모델
@@ -32,7 +32,7 @@ struct MarkRole: Identifiable {
         "gauge": "M4.5 17.5a8.5 8.5 0 1 1 15 0M12 14l3.8-5",
         "bolt": "M13 3L5.5 13.5H11L10 21l8.5-10.5H13z",
         "shield": "M12 3.5l7 2.5v5.5c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V6zM9 11.8l2.2 2.2 3.8-4",
-        "slash": "M15.5 4L8.5 20",
+        "sliders": "M4 7h10M18 7h2M14 5v4M4 17h4M12 17h8M8 15v4",
         "terminal": "M5 7.5l5 4.5l-5 4.5M12.5 17h7",
         "ok": "M5 12.5l4.5 4.5L19 7.5",
     ]
@@ -258,8 +258,14 @@ struct MarkOverlay: View {
     private func body(_ role: MarkRole, hot: Bool, right: Bool) -> some View {
         if !hot {
             HStack(spacing: 8) {
-                Text(role.pick ? (model.shown(role.key).isEmpty ? "없음" : model.shown(role.key)) : role.hint)
-                if role.key == "effort" { Pips(names: model.options("effort").map(\.label), value: model.shown("effort")) }
+                if role.key == "preset" {
+                    let cur = model.activePreset
+                    Pips(names: model.availablePresets.map(\.name), value: cur)
+                    Text(cur).foregroundStyle(cur == "자율" ? AnyShapeStyle(Tok.minus) : AnyShapeStyle(Tok.fg))
+                } else {
+                    Text(role.pick ? (model.shown(role.key).isEmpty ? "없음" : model.shown(role.key)) : role.hint)
+                    if role.key == "effort" { Pips(names: model.options("effort").map(\.label), value: model.shown("effort")) }
+                }
             }
             .font(.system(size: 16.5, weight: .semibold)).tracking(-0.165)
             .foregroundStyle(Tok.fg)
@@ -268,7 +274,9 @@ struct MarkOverlay: View {
             .onTapGesture { self.hot = role.face }
         } else {
             switch role.kind {
-            case .slider: EffortSlider(model: model, role: role)
+            case .slider:
+                if role.key == "preset" { PresetSlider(model: model, role: role, right: right) }
+                else { EffortSlider(model: model, role: role) }
             case .toggle: SpeedToggle(model: model, role: role)
             default: OptionList(model: model, role: role, right: right, close: close)
             }
@@ -313,7 +321,7 @@ struct Pips: View {
     let names: [String]
     let value: String
     var body: some View {
-        let level = names.firstIndex { $0 == value } ?? 0
+        let level = names.firstIndex { $0 == value } ?? -1
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(names.indices, id: \.self) { i in
                 RoundedRectangle(cornerRadius: 1.5)
@@ -333,19 +341,16 @@ struct OptionList: View {
     @State private var appeared = false
 
     var body: some View {
-        let items: [(String, String)] = role.key == "cmd" ? (model.liveCommands[model.ticketID] ?? [])
-            : role.pick ? model.options(role.key).map { ($0.label, "") } : role.items
+        let items: [(String, String)] = role.pick ? model.options(role.key).map { ($0.label, "") } : role.items
         let list = VStack(alignment: right ? .leading : .trailing, spacing: 1) {
             ForEach(Array(items.enumerated()), id: \.offset) { j, item in
                 let on = role.pick && model.shown(role.key) == item.0
                 Button {
                     if role.pick { model.choose(role.key, item.0) }
-                    else { model.useCommand(item.0); close() }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 9) {
                         if !right && role.pick { tick(on) }
-                        if role.key == "cmd" { Text(item.0).font(.system(size: 14, design: .monospaced)) }
-                        else { Text(item.0).font(.system(size: 15.5, weight: on ? .semibold : .regular)) }
+                        Text(item.0).font(.system(size: 15.5, weight: on ? .semibold : .regular))
                         if !item.1.isEmpty { Text(item.1).font(.system(size: 12.5)).foregroundStyle(Tok.muted) }
                         if right && role.pick { tick(on) }
                     }
@@ -362,7 +367,7 @@ struct OptionList: View {
         }
         Group {
             if items.isEmpty {
-                Text(role.key == "cmd" ? "명령 없음" : "없음")
+                Text("없음")
                     .font(.system(size: 13.5))
                     .foregroundStyle(Tok.muted)
                     .padding(.horizontal, 10)
@@ -435,6 +440,103 @@ struct EffortSlider: View {
         .accessibilityAdjustableAction { dir in
             let i = max(0, min(names.count - 1, index + (dir == .increment ? 1 : -1)))
             model.choose("effort", names[i])
+        }
+    }
+}
+
+/// 프리셋: 단일 슬라이더(빠름 · 균형 · 깊음 · 자율). 드래그 중에는 로컬 상태로만 미리 보여 주고 손을 뗄 때 한 번 적용한다.
+struct PresetSlider: View {
+    let model: ZoomModel
+    let role: MarkRole
+    let right: Bool
+    @State private var dragPreset: String?
+
+    private func stepIndex(x: Double, width: Double, count: Int) -> Int {
+        guard width > 0, count > 1 else { return 0 }
+        return Int((clamp01(x / width) * Double(count - 1)).rounded())
+    }
+
+    @ViewBuilder
+    private func sliderTrack(names: [String], current: String, matched: Int?) -> some View {
+        let isMatched = matched != nil
+        let index = matched ?? 0
+        let ratio = (isMatched && names.count > 1) ? Double(index) / Double(names.count - 1) : 0
+        let isAuto = current == "자율"
+        let activeColor: AnyShapeStyle = isAuto ? AnyShapeStyle(Tok.minus) : AnyShapeStyle(Tok.accent)
+        GeometryReader { geo in
+            let w = geo.size.width
+            let fillW = isMatched ? w * ratio : 0
+            let knobX = (w - 16) * ratio
+            ZStack(alignment: .leading) {
+                Capsule().fill(Tok.fg.opacity(0.18)).frame(height: 4)
+                if isMatched {
+                    Capsule().fill(activeColor).frame(width: fillW, height: 4)
+                }
+                HStack {
+                    ForEach(names.indices, id: \.self) { i in
+                        let dotStyle: AnyShapeStyle = (isMatched && i <= index) ? activeColor : AnyShapeStyle(Tok.fg.opacity(0.28))
+                        Circle().fill(dotStyle).frame(width: 5, height: 5)
+                        if i < names.count - 1 { Spacer(minLength: 0) }
+                    }
+                }
+                .padding(.horizontal, 5.5)
+                if isMatched {
+                    Circle()
+                        .fill(.white)
+                        .overlay(Circle().strokeBorder(activeColor, lineWidth: 1.5))
+                        .frame(width: 16, height: 16)
+                        .shadow(color: .black.opacity(0.28), radius: 1.5, y: 1)
+                        .offset(x: knobX)
+                }
+            }
+            .frame(height: 20)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    let chosen = names[stepIndex(x: v.location.x, width: w, count: names.count)]
+                    if dragPreset != chosen { dragPreset = chosen }
+                }
+                .onEnded { v in
+                    let chosen = names[stepIndex(x: v.location.x, width: w, count: names.count)]
+                    dragPreset = nil
+                    model.applyPreset(chosen)
+                })
+        }
+        .frame(height: 20)
+    }
+
+    var body: some View {
+        let names = model.availablePresets.map(\.name)
+        let current = dragPreset ?? model.activePreset
+        let matched = names.firstIndex(of: current)
+        VStack(alignment: right ? .leading : .trailing, spacing: 5) {
+            HStack(spacing: 8) {
+                if !right { Pips(names: names, value: current) }
+                Text(current)
+                    .font(.system(size: 16.5, weight: .semibold)).tracking(-0.165)
+                    .foregroundStyle(current == "자율" ? AnyShapeStyle(Tok.minus) : AnyShapeStyle(Tok.fg))
+                if right { Pips(names: names, value: current) }
+            }
+            .frame(height: 26)
+            sliderTrack(names: names, current: current, matched: matched)
+            if names.count > 1 {
+                HStack { Text(names.first ?? ""); Spacer(); Text(names.last ?? "") }
+                    .font(.system(size: 12)).foregroundStyle(Tok.muted).frame(height: 16)
+            }
+            Text(model.presetSummary(current))
+                .font(.system(size: 11.5)).foregroundStyle(Tok.muted)
+                .lineLimit(1).truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: right ? .leading : .trailing)
+        }
+        .frame(width: 204)
+        .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 4)
+        .onDisappear { dragPreset = nil }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(role.name).accessibilityValue(current)
+        .accessibilityAdjustableAction { dir in
+            let base = matched ?? 0
+            let i = max(0, min(names.count - 1, base + (dir == .increment ? 1 : -1)))
+            model.applyPreset(names[i])
         }
     }
 }

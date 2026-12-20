@@ -37,7 +37,7 @@ struct RailMark: View {
                 model.railPointer = nil
             }
         }
-        .accessibilityLabel("Apis: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한, 명령")
+        .accessibilityLabel("Apis: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한, 프리셋")
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -84,11 +84,6 @@ struct DockField: View {
                     if let m = model.mention, !m.results.isEmpty { model.pickMention(); return .handled }
                     if state.asking?.kind == "perm" || state.asking?.kind == "merge", state.text.trimmingCharacters(in: .whitespaces).isEmpty { return .handled }
                     model.give()
-                    return .handled
-                }
-                .onKeyPress(characters: ["/"], phases: .down) { _ in
-                    guard model.dock.text.isEmpty else { return .ignored }
-                    model.overlayKey = "cmd"; model.overlayOpen = true
                     return .handled
                 }
         }
