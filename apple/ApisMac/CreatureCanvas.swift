@@ -10,6 +10,8 @@ struct CreatureCanvas: NSViewRepresentable {
     let interval: Double?
     /// 테마가 바뀌면 다시 그린다(그림 판은 창의 환경을 물려받지 않는다)
     let scheme: ColorScheme
+    /// 마크 밖 여백 비율(기본 0.5)
+    var pad: Double = CreatureCanvas.pad
     let picture: @MainActor (Double) -> CreaturePicture
 
     /// 마크 밖으로 나가는 것(떠오르는 z, 모자, 폴짝)의 여백
@@ -19,6 +21,7 @@ struct CreatureCanvas: NSViewRepresentable {
 
     func updateNSView(_ view: CreatureNSView, context: Context) {
         view.mk = mk
+        view.pad = pad
         view.make = picture
         view.run(every: interval)
         view.redraw()
@@ -33,6 +36,7 @@ struct CreatureCanvas: NSViewRepresentable {
 
 final class CreatureNSView: NSView {
     var mk = 54.0
+    var pad = CreatureCanvas.pad
     var make: (@MainActor (Double) -> CreaturePicture)?
     private var timer: Timer?
     private var every: Double?
@@ -48,7 +52,7 @@ final class CreatureNSView: NSView {
         guard let layer else { return }
         if picture.superlayer !== layer { layer.addSublayer(picture); layer.masksToBounds = false }
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        let out = mk * CreatureCanvas.pad
+        let out = mk * pad
         picture.frame = CGRect(x: -out, y: -out, width: mk + 2 * out, height: mk + 2 * out)
         picture.contentsScale = window?.backingScaleFactor ?? 2
         picture.contents = image
@@ -73,7 +77,7 @@ final class CreatureNSView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         wantsLayer = true
-        if window == nil { timer?.invalidate(); timer = nil; every = nil } else { redraw() }   // 창에 붙은 첫 모습(멈춘 마크는 타이머가 없다)
+        if window == nil { timer?.invalidate(); timer = nil; every = nil } else if image == nil { redraw() }   // 창에 붙은 첫 모습(이미 그렸으면 중복 래스터화하지 않는다)
     }
 
     /// 지금 화면에 보이는지: 창이 가려지지 않았고 이 판이 스크롤 밖으로 나가지 않았다(칸반의 화면 밖 카드).
@@ -85,7 +89,7 @@ final class CreatureNSView: NSView {
 
     func redraw() {
         guard let make, window != nil else { return }
-        let side = mk * (1 + 2 * CreatureCanvas.pad)
+        let side = mk * (1 + 2 * pad)
         let pic = make(Date().timeIntervalSinceReferenceDate)
         // 그림 판은 창의 환경을 물려받지 않는다: 테마를 직접 건넨다
         renderer.content = AnyView(pic.frame(width: side, height: side).environment(\.colorScheme, pic.scheme))
@@ -97,7 +101,7 @@ final class CreatureNSView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let image else { return }
-        let out = mk * CreatureCanvas.pad
+        let out = mk * pad
         let rect = NSRect(x: -out, y: -out, width: mk + 2 * out, height: mk + 2 * out)
         NSImage(cgImage: image, size: rect.size).draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }

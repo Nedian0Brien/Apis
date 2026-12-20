@@ -25,13 +25,13 @@ struct NewTicketLayer: View {
         let sending = model.homeSending || model.homeFlight || state.reelAt != nil
         ZStack(alignment: .topLeading) {
             NewTicketTop(model: model)
-            // 물음: 마크 위에 크게. 시키면 걷힌다
+            // 물음: 마크 위에 크게. 시키거나 커진 마크가 열리면 걷힌다
             Text(state.question)
                 .font(.system(size: 30, weight: .semibold)).tracking(-0.6)
                 .foregroundStyle(Tok.fg)
                 .fixedSize()
-                .opacity(sending ? 0 : 1)
-                .animation(.easeOut(duration: 0.18), value: sending)
+                .opacity(sending || model.overlayOpen ? 0 : 1)
+                .animation(.easeOut(duration: 0.18), value: sending || model.overlayOpen)
                 .position(x: size.width / 2, y: mark.y - Self.markSize / 2 - 16 - 20)
             VStack(alignment: .leading, spacing: 8) {
                 DockView(
@@ -77,7 +77,7 @@ struct NewTicketLayer: View {
             .buttonStyle(PressStyle())
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("apisWin")) } action: { model.markRects["new"] = $0 }
             .position(mark)
-            .opacity(model.homeFlight ? 0 : 1)
+            .opacity(model.homeFlight || (model.overlayOpen && model.overlayFrom != nil && model.overlayFrom == model.markRects["new"]) ? 0 : 1)
             .help("모델과 설정")
             .accessibilityLabel("Apis: 모델 프로바이더, 모델, 생각 깊이, 속도, 권한, 명령")
             .accessibilityAddTraits(.isButton)

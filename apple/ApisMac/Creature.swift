@@ -446,6 +446,8 @@ struct CreatureView: View {
     var listenBelow = false
     /// 크게 그린 마크: 몸짓을 드물고 작게(CreatureModel.calm)
     var calm = false
+    /// 마크 바깥 여백 비율(떠오르는 z·모자가 없는 큰 마크는 줄여 래스터화 비용을 낮춘다)
+    var pad: Double = CreatureCanvas.pad
     @State private var ownHolder = Holder()
     /// 자리를 옮겨 다니는 마크(받침 ↔ 대화 줄): 그리는 뷰가 바뀌어도 몸짓을 이어 가도록 밖에서 같은 상자를 준다
     var shared: Holder? = nil
@@ -478,7 +480,7 @@ struct CreatureView: View {
         if Self.frozen == nil, clock == nil, drive == nil, !Self.inline {
             // 몸통에서 읽어 둔다: 테마·바탕색이 바뀌면 SwiftUI가 이 뷰를 다시 만들어 판에 새 값이 간다
             let hot = hotFace, scheme = scheme, back = back, backCorner = backCorner, mood = mood, lit = lit, coreLit = coreLit
-            return AnyView(CreatureCanvas(mk: mk, interval: interval, scheme: scheme) { now in
+            return AnyView(CreatureCanvas(mk: mk, interval: interval, scheme: scheme, pad: pad) { now in
                 let m = current(now)
                 var p = m.pose(at: now, mk: mk)
                 Self.light(&p.frame, lit: lit, coreLit: coreLit)

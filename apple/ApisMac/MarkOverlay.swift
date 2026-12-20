@@ -73,6 +73,7 @@ struct MarkOverlay: View {
 
     init(model: ZoomModel, size: CGSize, origin: CGPoint, startSize: Double = ChatMetrics.mark, minX: Double = 0, maxX: Double? = nil, lift: Double = 0) {
         self.model = model; self.size = size; self.origin = origin; self.startSize = startSize; self.minX = minX; self.maxX = maxX ?? size.width; self.lift = lift
+        _hot = State(initialValue: model.overlayKey.flatMap { key in MarkRole.all.first { $0.key == key }?.face })
     }
     @Environment(\.colorScheme) private var scheme
 
@@ -87,23 +88,32 @@ struct MarkOverlay: View {
         let cy = max(12 + up, min(size.height - 12 - down, origin.y - lift))
         let open = model.overlayOpen && shown
 
+        let hazeW = max(1, maxX - minX)
+        let panel = Tok.panel.color(scheme)
         ZStack(alignment: .topLeading) {
             // 바깥을 누르면 닫는다
             Color.black.opacity(0.001).onTapGesture { close() }
 
-            ZStack {
-                // 흐림은 커진 마크와 그 둘레의 글 뒤쪽에만 깔린다(1040 원, 가장 먼 글(위쪽 모델 목록)까지 짙고 가장자리는 풀린다)
-                Circle().fill(.ultraThinMaterial)
-                    // 둘레 글 뒤의 내용(대화, 칸반 줄)이 비쳐 글과 겹치지 않게 짙게 깐다(화면 전체가 아니라 마크 둘레만)
-                    .overlay(Circle().fill(Tok.panel.color(scheme).opacity(scheme == .dark ? 0.85 : 0.88)))
-                    .mask(RadialGradient(colors: [.black, .black, .clear], center: .center, startRadius: 0, endRadius: 520).scaleEffect(1))
-                    .frame(width: 1040, height: 1040)
-                    .mask(Rectangle().frame(width: max(0, maxX - minX) / k, height: 4000).offset(x: ((minX + maxX) / 2 - cx) / k))
-                    .scaleEffect(open ? 1 : 0.25)
-                    .opacity(open ? 1 : 0)
-                    .animation(open ? .timingCurve(0.22, 1, 0.36, 1, duration: 0.46) : .timingCurve(0.4, 0, 0.6, 1, duration: 0.3), value: open)
-                    .allowsHitTesting(false)
+            // 흐림은 가운데 판 [minX, maxX] 안에서만 깔린다.
+            // 1040×1040 scaled .ultraThinMaterial + 4000pt 이중 마스크는 매 프레임 대용량 오프스크린 버퍼를 다시 계산해 열릴 때 버벅인다.
+            RadialGradient(
+                stops: [
+                    .init(color: panel, location: 0),
+                    .init(color: panel.opacity(0.96), location: 0.48),
+                    .init(color: panel.opacity(scheme == .dark ? 0.65 : 0.68), location: 0.78),
+                    .init(color: panel.opacity(0), location: 1),
+                ],
+                center: UnitPoint(x: (cx - minX) / hazeW, y: cy / max(1, size.height)),
+                startRadius: 0,
+                endRadius: 520 * k
+            )
+            .frame(width: hazeW, height: size.height)
+            .position(x: minX + hazeW / 2, y: size.height / 2)
+            .opacity(open ? 1 : 0)
+            .animation(open ? .timingCurve(0.22, 1, 0.36, 1, duration: 0.34) : .timingCurve(0.4, 0, 0.6, 1, duration: 0.22), value: open)
+            .allowsHitTesting(false)
 
+            ZStack {
                 // 큰 마크: 레일 마크의 자리와 크기에서 출발한다
                 bigMark
                     .frame(width: d, height: d)
@@ -129,7 +139,7 @@ struct MarkOverlay: View {
             hoverBox.reach = reach
             hoverBox.window = PaneWindows.shared.mainWindow
             installMonitor()
-            DispatchQueue.main.async { shown = true; if let key = model.overlayKey { hot = MarkRole.all.first { $0.key == key }?.face } }
+            DispatchQueue.main.async { shown = true }
         }
         .onChange(of: CGPoint(x: cx, y: cy)) { _, pt in hoverBox.center = pt }
         .onChange(of: k) { _, v in hoverBox.k = v }
@@ -192,7 +202,8 @@ struct MarkOverlay: View {
     private var bigMark: some View {
         ZStack {
             CreatureView(mood: .awake, seed: 11, back: ThemeColor(light: .clear, dark: .clear), hotFace: hot,
-                         gaze: hot.map { h in let o = MarkRole.all.first { $0.face == h }!.out; return CGSize(width: o.width * 28, height: o.height * 28) })
+                         gaze: hot.map { h in let o = MarkRole.all.first { $0.face == h }!.out; return CGSize(width: o.width * 28, height: o.height * 28) },
+                         pad: 0.15)
             // 면을 누르는 자리(면의 사각형)와 가운데(닫기)
             Canvas { _, _ in }.allowsHitTesting(false)
             ForEach(MarkRole.all) { role in
